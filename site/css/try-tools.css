@@ -1,0 +1,77 @@
+/* Save, share, upload and saved-portfolio controls on the Try page. Uses the site's variables from style.css. */
+.saved-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 8px; }
+.saved-list li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; background: var(--tint); border-radius: 12px; padding: 8px 12px; }
+.saved-list .nm { font-weight: 600; overflow-wrap: anywhere; }
+.saved-list .sub { color: var(--ink-2); font-size: .85rem; }
+.saved-list .acts { display: flex; gap: 6px; }
+.saved-list button { min-height: 36px; padding: 0 12px; font-size: .9rem; }
+.drop { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border: 2px dashed var(--line); border-radius: 14px; padding: 14px; }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+
+/* The plain data date under the chart (issue 225: no highlighted chip). */
+.data-date { margin: 18px 2px 22px; }
+.data-date:empty { display: none; }
+
+/* The sample banner: who the invented people are and, for the household, its three accounts. */
+.sample-note p { margin: 0; }
+.sample-note .sample-accts { list-style: none; padding: 0; margin: 8px 0 6px; display: grid; gap: 4px; }
+.sample-note .sample-accts b { display: inline-block; min-width: 6.5em; }
+
+/* Manual selection: keep the selected investment understandable after the picker closes. */
+.own-action { margin: 12px 0 24px; }
+.own-action p { margin: 8px 0 0; }
+.fund-field { min-width: 0; }
+.fund-picker { min-width: 0; border: 1.5px solid var(--line-strong); border-radius: var(--r-input); background: var(--surface); }
+.fund-picker > summary { padding: 12px; min-height: 48px; cursor: pointer; overflow-wrap: anywhere; font-weight: 600; }
+.fund-picker > summary:focus-visible, .fund-option:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.fund-description { margin: 6px 2px 0; font-size: .85rem; color: var(--ink-2); line-height: 1.45; }
+.fund-picker-body { padding: 0 10px 10px; }
+.fund-picker input[type=search] { width: 100%; min-width: 0; min-height: 48px; padding: 10px; font: inherit; font-size: 16px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-xs); }
+.fund-picker-body > p { margin: 8px 0; }
+.fund-results { display: grid; gap: 6px; max-height: 260px; overflow-y: auto; overscroll-behavior: contain; }
+.fund-results .fund-option { display: grid; justify-content: stretch; justify-items: start; gap: 4px; width: 100%; min-height: 48px; padding: 10px; text-align: left; white-space: normal; border-radius: var(--r-xs); box-shadow: none; background: var(--bg-2); color: var(--ink); }
+.fund-option span { font-weight: 400; font-size: .85rem; color: var(--ink-2); }
+#rows .mix-row { grid-template-columns: minmax(0, 1fr) 80px 44px; align-items: start; }
+#rows .mix-row > input { min-width: 0; width: 100%; }
+.investment-weight { min-width: 0; font-size: .8rem; color: var(--ink-2); }
+.investment-weight input { width: 100%; min-width: 0; font-size: 1rem; }
+@media (max-width: 600px) {
+  #rows .mix-row { grid-template-columns: minmax(0, 1fr) 44px; margin-bottom: 18px; }
+  #rows .mix-row .fund-field { grid-column: 1 / -1; }
+  #rows .mix-row > .investment-weight { width: 110px; }
+}
+
+/* The one invitation after a result (issue 239): a line and a button. */
+.next-step.ns-one .ns-ask { margin: 0; font-size: 1.1rem; }
+.next-step.ns-one .btn { justify-self: start; }
+@media (min-width: 860px) { .next-step.ns-one .btn { justify-self: end; } }
+
+/* The portfolio choices above the result: wrap into rows on narrow screens. */
+.preset-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.preset-row button { min-height: 40px; padding: 0 14px; font-size: .92rem; }
+.preset-row button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); }
+@media (max-width: 559px) {
+  .preset-row { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding-bottom: 2px; }
+  .preset-row::-webkit-scrollbar { display: none; }
+  .preset-row button { flex: 0 0 auto; white-space: nowrap; }
+}
+
+/* the line under the Try headline is empty unless there is a note to show */
+#headline-sub:empty{display:none}
+
+/* headline gap: green when more than the benchmark, red when less */
+.excess[data-tone="more"]{color:var(--good)}
+.excess[data-tone="less"]{color:var(--err)}
+
+/* Try: welcome screen while prices load (owner, 2026-11-27) */
+.splash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  background: var(--bg); color: var(--ink); text-align: center; transition: opacity .55s ease, visibility .55s; }
+.splash.gone { opacity: 0; visibility: hidden; }
+.splash-mark { width: 84px; height: 84px; border-radius: 20px; margin-bottom: 14px; animation: splash-float 2.4s ease-in-out infinite; }
+.splash p { margin: 0; animation: splash-in .6s ease both; } /* visible even where animations do not run */
+.splash-brand { font-size: 2rem; font-weight: 800; letter-spacing: .18em; animation-delay: .15s !important; }
+.splash-tag { color: var(--ink-2); font-size: 1.05rem; animation-delay: .5s !important; }
+.splash-hello { color: var(--accent); font-weight: 700; margin-top: 10px !important; animation-delay: 1s !important; }
+@keyframes splash-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes splash-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .splash-mark, .splash p { animation: none; } }

@@ -1,0 +1,78 @@
+// WHAT IF ANALYSIS (issue 463): one asset, three choices, valued after tax at each year end. Mirrors src/ufo/whatif_forward.py
+// `project` line for line; tests/fixtures/whatif-parity.json pins both. Hypothetical, not a forecast; information, not advice.
+export type Tax={federal:number;niit:number;state:number;recapture:number};
+export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|null;back?:Record<string,number>;windows?:number;from?:string;to?:string;source?:string};
+export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;growth:string;since?:number|null;exclusion?:number;past?:PastStart[]};
+/** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
+export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number};
+export type ResLevers={loan:number;rate:number;term:number;yield:number};
+export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'>;horizon:number;tax:Tax;res:ResLevers;refi?:Refi};
+export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:Omit<ResLevers,'loan'>&{loanShare:number};horizons:number[]}};
+export const OPTIONS=['keep','res','market'] as const;
+export type Option=typeof OPTIONS[number];
+
+export function loanPayment(amount:number,rate:number,years:number){
+ if(amount<=0||years<=0)return 0;
+ const n=Math.round(12*years),r=rate/12;
+ return 12*(r===0?amount/n:amount*r/(1-Math.pow(1+r,-n)));
+}
+export function saleTax(value:number,basis:number,depreciation:number,tax:Tax){
+ const gain=value-basis;if(gain<=0)return 0;
+ const recap=Math.min(Math.max(depreciation,0),gain),extra=tax.niit+tax.state;
+ return recap*(tax.recapture+extra)+(gain-recap)*(tax.federal+extra);
+}
+export type Growth=number|number[];
+export type Refi={year:number;add:number};
+const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
+function property(value:number,bal:number,rate:number,payment:number,yld:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>){
+ const first=bal;let pot=0,v=value;const out=[v-bal-saleTax(v,basis,depr,tax)+pot];unsold?.push(v-bal);
+ for(let t=0;t<horizon;t++){
+  if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
+   let r=rate/12;
+   const left=payment/12<=r*bal?360:r>0?Math.ceil(-Math.log(1-r*bal/(payment/12))/Math.log(1+r)):Math.ceil(bal/(payment/12));
+   rate+=refi.add;r=rate/12;payment=12*bal*r/(1-Math.pow(1+r,-left));
+  }
+  pot+=yld*v;
+  for(let m=0;m<12;m++){if(bal<=0)break;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;}
+  bal=Math.max(bal,0);v*=1+gAt(g,t);out.push(v-bal-saleTax(v,basis,depr,tax)+pot);unsold?.push(v-bal+pot);
+ }
+ if(parts)Object.assign(parts,{start:value-first,growth:v-value,paydown:first-bal,rent:pot,tax:saleTax(v,basis,depr,tax),end:out.at(-1)!});
+ return out;
+}
+/** What selling today leaves: value less the loan and the tax. */
+export const proceeds=(a:Inputs['asset'],tax:Tax)=>a.value-a.loan-saleTax(a.value,a.basis,a.depreciation,tax);
+/** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
+ * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
+export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>):number[]{
+ const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
+ if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.value?a.income/a.value:0,g,a.basis,a.depreciation,h,tax,refi,undefined,parts);
+ const cash=proceeds(a,tax);
+ if(option==='market'){const rate=tax.federal+tax.niit+tax.state,out=[cash];let v=cash;for(let t=0;t<h;t++){v*=1+gAt(g,t);out.push(v-Math.max(v-cash,0)*rate);}if(parts)Object.assign(parts,{start:cash,growth:v-cash,paydown:0,rent:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
+ const r=inp.res,loan=Math.max(r.loan,0),price=cash+loan;
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.yield,g,price,0,h,tax,refi,undefined,parts);
+}
+export type Breakdown={start:number;growth:number;paydown:number;rent:number;tax:number;end:number};
+/** Why an option ends where it does (issue 492): start + growth + paydown + rent - tax = end. Mirrors src/ufo/whatif_forward.py breakdown. */
+export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const parts={} as Breakdown;project(inp,option,g,parts);return parts;}
+/** The keep line as drawn (issue 493): value less the loan, plus rent kept (net of loan payments), while held, before tax; at the
+ * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
+export function held(inp:Inputs,g:Growth):number[]{
+ const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
+ const sold=property(a.value,a.loan,a.rate,a.payment,a.value?a.income/a.value:0,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold);
+ return [...unsold.slice(0,h),sold.at(-1)!];
+}
+export type Paths={lo:number[];mid:number[];hi:number[]};
+/** One path per growth case, for each option given (keys name the option: keep, res or market). */
+export function ranges<K extends string>(inp:Inputs,growth:Record<K,Range&{option?:Option}>,kind:(k:K)=>Option=(k=>k as unknown as Option)):Record<K,Paths>{
+ return Object.fromEntries((Object.keys(growth) as K[]).map(k=>[k,{lo:project(inp,kind(k),growth[k].lo),mid:project(inp,kind(k),growth[k].mid),hi:project(inp,kind(k),growth[k].hi)}])) as Record<K,Paths>;
+}
+export const REFI_TEST:Refi={year:5,add:.02};
+export type StressRow={mid:number;worst:number;crash:number|null;refi:number|null};
+/** After-tax value at the horizon under each stress test (src/ufo/whatif_forward.py stress). */
+export function stress<K extends string>(inp:Inputs,growth:Record<K,{mid:number;worst:number;crash?:number|null}>,kind:(k:K)=>Option=(k=>k as unknown as Option)):Record<K,StressRow>{
+ const h=Math.round(inp.horizon);
+ return Object.fromEntries((Object.keys(growth) as K[]).map(k=>{const g=growth[k],o=kind(k);return [k,{mid:project(inp,o,g.mid).at(-1)!,worst:project(inp,o,g.worst).at(-1)!,
+  crash:g.crash!=null?project(inp,o,[g.crash,...Array(Math.max(0,h-1)).fill(g.mid)]).at(-1)!:null,refi:h>REFI_TEST.year?project({...inp,refi:REFI_TEST},o,g.mid).at(-1)!:null}];})) as Record<K,StressRow>;
+}
+/** Federal long-term rate plus NIIT plus state, the rate on an ordinary gain. */
+export const gainRate=(t:Tax)=>t.federal+t.niit+t.state;

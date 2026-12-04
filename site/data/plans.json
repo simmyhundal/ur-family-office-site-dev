@@ -1,0 +1,68 @@
+{
+  "plans": [
+    {
+      "id": "free",
+      "name": "Free",
+      "price": "$0",
+      "status": "available",
+      "blurb": "In your browser.",
+      "short": "In your browser",
+      "features": [
+        "Your portfolio vs the S&P 500",
+        "Return, risk and Sharpe ratio, explained",
+        "Lessons and samples"
+      ],
+      "checkout_url": "",
+      "tax_included": true
+    },
+    {
+      "id": "plus",
+      "name": "Plus",
+      "price": "$67/year",
+      "status": "selling",
+      "blurb": "A Mac app for all your accounts. It never moves money.",
+      "short": "All your accounts, on your Mac",
+      "features": [
+        "Every account side by side, from files you download",
+        "Compare with simple index portfolios: 30% to 100% stocks, world or US-only",
+        "Your numbers never leave your computer",
+        "Everything in Free"
+      ],
+      "checkout_url": "",
+      "teaser": "plus-demo/",
+      "tax_included": true,
+      "clearance": "Area 67",
+      "wink": "Your accounts, declassified."
+    },
+    {
+      "id": "family",
+      "name": "Family",
+      "price": "$670/year",
+      "status": "alpha",
+      "blurb": "For the whole family.",
+      "short": "The whole family",
+      "features": [
+        "Several people and households",
+        "Homes, rentals and company stakes, with returns",
+        "Bank accounts too",
+        "Everything in Plus"
+      ],
+      "checkout_url": "",
+      "teaser": "plus-demo/",
+      "tax_included": true,
+      "inquire": {
+        "email": "ufo@mypart.llc",
+        "subject": "UFO Family inquiry",
+        "body": "Hi UFO team,\n\nWho's in the family:\nWhat we hold (accounts, homes, business stakes):\nWhat we want to answer:\n\nThanks,"
+      },
+      "featured": true
+    }
+  ],
+  "compare": [
+    { "label": "Portfolio vs the S&P 500", "plans": ["free", "plus", "family"] },
+    { "label": "Every account side by side", "plans": ["plus", "family"] },
+    { "label": "Compare with index portfolios", "plans": ["plus", "family"] },
+    { "label": "Homes, rentals and company stakes", "plans": ["family"] },
+    { "label": "Several people and households", "plans": ["family"] }
+  ]
+}

@@ -1,0 +1,85 @@
+# Source of the public repo's .github/workflows/site.yml: lives in the private repo, copied there by sync-site.yml.
+# Fetches real prices, stamps every asset URL with a build id (cache fix, issue 238), then publishes site/ to GitHub Pages. Needs Settings > Pages > Source: "GitHub Actions" (once).
+name: Publish site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "scripts/fetch_site_prices.py", "scripts/version_site_assets.py", "src/ufo/providers/prices.py", ".github/workflows/site.yml", "frontend/plus/**", "tests/site/**"]
+  schedule:
+    - cron: "17 11 * * 1-5"   # weekdays, so prices stay current
+  workflow_dispatch:
+
+permissions:
+  contents: write   # only to update the "prices" data branch below
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/plus/package-lock.json
+      - run: npm ci --prefix frontend/plus
+      - name: Check shared product UI and published household
+        run: |
+          npm run build --prefix frontend/plus
+          npm test --prefix frontend/plus
+          node --test tests/site/*.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "pydantic>=2.7"
+      - name: Fetch prices (fails the run if too little comes back, so a bad fetch never replaces a good site)
+        run: python scripts/fetch_site_prices.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-prices
+          path: site/data/prices.json
+          retention-days: 14
+      - name: Keep a copy of the prices on the "prices" branch (never blocks the deploy)
+        continue-on-error: true
+        run: |
+          d=$(mktemp -d)
+          cp site/data/prices.json "$d/"
+          git -C "$d" init -q -b prices
+          git -C "$d" config user.name github-actions
+          git -C "$d" config user.email actions@users.noreply.github.com
+          git -C "$d" add prices.json
+          git -C "$d" commit -qm "Prices as of $(date -u +%F)"
+          git -C "$d" push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prices
+      - name: Stamp asset URLs with a build id (GitHub Pages caches every file for 10 minutes; see scripts/version_site_assets.py)
+        run: python scripts/version_site_assets.py site
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true   # may need a token with admin rights; if it fails, enable Pages by hand (Settings > Pages > GitHub Actions)
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      # GitHub Pages sometimes fails on its side ("No artifacts named github-pages", "Fetching artifact metadata failed").
+      # Try up to three times, waiting 1 and then 2 minutes, before failing the run.
+      - id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 60
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+      - if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 120
+      - id: deploy3
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
