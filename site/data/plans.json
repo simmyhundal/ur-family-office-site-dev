@@ -40,6 +40,12 @@
       "price": "$67/month or $670/year",
       "price_monthly": "$67/month",
       "price_annual": "$670/year",
+      "price_monthly_usd": 67,
+      "price_annual_usd": 670,
+      "checkout_options": [
+        { "key": "family_monthly", "label": "$67 a month" },
+        { "key": "family_annual", "label": "$670 a year" }
+      ],
       "status": "alpha",
       "blurb": "For the whole family.",
       "short": "The whole family",
@@ -63,5 +69,46 @@
     { "label": "Compare with index portfolios", "plans": ["plus", "family"] },
     { "label": "Homes, rentals and company stakes", "plans": ["family"] },
     { "label": "Several people and households", "plans": ["family"] }
-  ]
+  ],
+  "worth": {
+    "plan": "family",
+    "title": "How much is better investing worth?",
+    "model_tip": "A simple yearly model: each year the value grows by the return, minus tax on that growth. Real returns go up and down.",
+    "labels": {
+      "start": "Starting value ($)",
+      "ret": "Return today (% a year)",
+      "increase": "Increase (% a year)",
+      "tax": "Average tax rate on investment gains (%)",
+      "years": "Years"
+    },
+    "defaults": { "start": 100000, "ret": 5, "increase": 1, "tax": 20, "years": 20, "year_options": [10, 20, 30] },
+    "line_better": "+{increase} a year",
+    "line_today": "Today",
+    "axis_start": "Now",
+    "axis_end": "Year {years}",
+    "result": "Better investing: {gain} after {years} years. {plan} over {years} years: {total}.",
+    "cost_tip": "{price} × {years} years = {total}. Invested at your return today after tax instead, that money would grow to {fv}.",
+    "invalid": "Enter a starting value above $0, returns of 0% or more, and a tax rate from 0% to 100%.",
+    "disclaimer": "A hypothetical illustration, not a prediction or advice."
+  },
+  "faq": {
+    "title": "Good to know",
+    "plan": "family",
+    "items": [
+      { "q": "Do I pay today?",
+        "a": "No. Reserve {plan} and we'll email you when it's ready. You pay then, on Stripe's secure page.",
+        "a_checkout": "Yes, on Stripe's secure page. If we can't deliver what you paid for, we refund you in full." },
+      { "q": "Monthly or yearly?",
+        "a": "{monthly} a month, or {annual} a year, which saves you {saving}. Cancel anytime; you keep access until the end of what you paid for." },
+      { "q": "Where does my data go?",
+        "a": "Nowhere. UFO runs on your computer and reads the files you download from your banks and brokers. Your numbers never reach us." },
+      { "q": "Can UFO move my money?",
+        "a": "No. It only reads. It never trades, never moves money, and never asks for your bank login." },
+      { "q": "What if I change my mind?",
+        "a": "Email us within 30 days for a full refund, no questions asked.",
+        "link": { "text": "Email us", "href": "signup/" } },
+      { "q": "Is this financial advice?",
+        "a": "No. UFO shows you your own numbers so you can decide. We don't sell investments or take commissions." }
+    ]
+  }
 }

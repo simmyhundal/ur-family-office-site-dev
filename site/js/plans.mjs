@@ -11,8 +11,15 @@ export function inquireHref(plan) {
   return `mailto:${q.email}?subject=${encodeURIComponent(q.subject || "")}&body=${encodeURIComponent(q.body || "")}`;
 }
 
+// A plan sold at several prices (Family: monthly and yearly) lists `checkout_options` [{key, label}]; each key names a
+// link in site.json checkout_urls. Only options whose link is set are returned.
+export const checkoutOptions = (plan, checkoutUrls = {}) =>
+  (plan.checkout_options || []).map((o) => ({ label: o.label, href: httpsUrl((checkoutUrls || {})[o.key]) })).filter((o) => o.href && o.label);
+
 export function planAction(plan, checkoutUrls = {}, root = "", ctaLabel = "") {
   if (plan.id === "free") return { mode: "try", href: root + "try/?sample=1", label: "Try it free", external: false };
+  const options = checkoutOptions(plan, checkoutUrls);
+  if (options.length) return { mode: "checkout", href: options[0].href, label: options[0].label, external: true, options };
   const link = checkoutLink(plan, checkoutUrls);
   if (link) return { mode: "checkout", href: link, label: ctaLabel || "Get " + plan.name, external: true };
   // A plan with a reserve_label (Family) opens the sign-up form with that plan chosen; no payment is taken.

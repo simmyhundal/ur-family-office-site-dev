@@ -9,6 +9,10 @@
   "contact_email": "",
   "signup_endpoint": "https://formspree.io/f/mvkakrvd",
   "show_code_box": false,
-  "checkout_urls": { "plus": "https://buy.stripe.com/fZu4gz2Py8dv8ez50BcEw01" },
+  "checkout_urls": {
+    "plus": "https://buy.stripe.com/fZu4gz2Py8dv8ez50BcEw01",
+    "family_monthly": "https://buy.stripe.com/9B6aEX1Lu79rbqL78JcEw03",
+    "family_annual": "https://buy.stripe.com/6oU8wP4XGfFX2Uf1OpcEw02"
+  },
   "founder": { "name": "Simmy Hundal", "photo": "img/founder.jpg", "linkedin": "" }
 }

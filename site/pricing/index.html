@@ -44,13 +44,13 @@
     <p class="tax-note muted small center" id="tax-note" hidden>Prices include tax.</p>
   </div>
 </div>
-<section class="section" style="padding-bottom:16px" aria-labelledby="faq-h">
+<section class="section" id="worth" aria-labelledby="worth-h" hidden>
+  <div class="wrap" id="worth-box"></div>
+</section>
+<section class="section" style="padding-bottom:16px" aria-labelledby="faq-h" id="faq-section" hidden>
   <div class="wrap">
-    <div class="section-head center reveal"><h2 id="faq-h">Good to know</h2></div>
-    <div class="faq">
-      <div class="reveal"><h3>Am I charged?</h3><p>Only if you buy <span data-plan-name="plus">Plus</span>. You pay on Stripe’s page. After checkout we email you within a day to set up <span data-plan-name="plus">Plus</span> with you on a short call.</p></div>
-      <div class="reveal"><h3>Refunds</h3><p>Changed your mind? Email us within 30 days of purchase for a full refund, no questions asked. Refunds go back to your original payment method. After 30 days you can cancel anytime; <span data-plan-name="plus">Plus</span> keeps working until the end of your paid year. To ask, use the <a href="../signup/">sign-up form</a>.</p></div>
-    </div>
+    <div class="section-head center"><h2 id="faq-h"></h2></div>
+    <div class="faq" id="faq"></div>
   </div>
 </section>
 </main>
@@ -69,6 +69,7 @@
 import { cfg } from "../js/chrome.mjs";
 import { loadJson, esc } from "../js/config.mjs";
 import { planAction, priceLabel, mountPromo, clearanceHtml } from "../js/plans.mjs";
+import { mountWorth, faqHtml } from "../js/worth.mjs";
 const box = document.getElementById("plans"), table = document.getElementById("plan-table");
 try {
   const all = await loadJson(new URL("../data/plans.json", import.meta.url).href);
@@ -85,7 +86,9 @@ try {
   const button = (p, featured) => {
     const a = planAction(p, cfg.checkout_urls, "../", cfg.cta_label);
     const ext = a.external ? ' rel="noopener noreferrer"' : "";
-    return { a, html: `<a class="btn${featured ? "" : " ghost"}${a.mode === "inquire" ? " inquire" : ""}" href="${esc(a.href)}"${ext}>${esc(a.label)}</a>` };
+    // Several prices (Family: monthly and yearly, site.json checkout_urls): one Stripe button each, in a new tab.
+    if (a.options) return { a, html: `<div class="plan-buys">${a.options.map((o) => `<a class="btn${featured ? "" : " ghost"}" href="${esc(o.href)}" target="_blank" rel="noopener noreferrer">${esc(o.label)}</a>`).join("")}</div>` };
+    return { a, html:`<a class="btn${featured ? "" : " ghost"}${a.mode === "inquire" ? " inquire" : ""}" href="${esc(a.href)}"${ext}>${esc(a.label)}</a>` };
   };
   box.innerHTML = plans.map((p) => {
     const [st, on] = STATUS[p.status] || [p.status, ""];
@@ -109,6 +112,15 @@ try {
   table.hidden = false;
   for (const el of box.querySelectorAll(".promo[data-checkout]")) mountPromo(el, el.dataset.checkout);
   document.getElementById("tax-note").hidden = !plans.some((p) => p.tax_included);
+  // The better-investing calculator and the FAQ: copy from plans.json (worth, faq), filled in by worth.mjs.
+  const byId = Object.fromEntries(all.plans.map((p) => [p.id, p]));
+  if (all.worth && byId[all.worth.plan]) { mountWorth(document.getElementById("worth-box"), all.worth, byId[all.worth.plan]); document.getElementById("worth").hidden = false; }
+  if (all.faq && byId[all.faq.plan]) {
+    const fp = byId[all.faq.plan];
+    document.getElementById("faq-h").textContent = all.faq.title;
+    document.getElementById("faq").innerHTML = faqHtml(all.faq, fp, planAction(fp, cfg.checkout_urls).mode === "checkout", "../");
+    document.getElementById("faq-section").hidden = false;
+  }
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
 } catch { box.innerHTML = '<p class="error">Could not load the plans. Reload the page, or <a href="../signup/">sign up</a>.</p>'; }
 </script>

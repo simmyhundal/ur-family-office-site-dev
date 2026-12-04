@@ -841,3 +841,28 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 #family .eyebrow, #family .grad-text, .fam-ic, .fam-card .pv-hook b { color: var(--family-accent); }
 #family .grad-text { background: none; -webkit-text-fill-color: var(--family-accent); }
 #family .btn.big { background: var(--family-accent); border-color: var(--family-accent); color: var(--family-accent-ink); }
+
+/* ---------- pricing: "How much is better investing worth?" (worth.mjs) ---------- */
+/* --previous: the faded, dashed purple the Plus product uses for a secondary series of your own
+   (frontend/plus/src/ui/styles.css and seriesStyle, role "previous": same 45% mix, dash 6 4). */
+:root { --previous: color-mix(in srgb, var(--mix) 45%, transparent); }
+.worth { display: grid; gap: 14px; max-width: 860px; margin: 0 auto; min-width: 0; }
+.worth-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; align-items: end; }
+.worth-inputs .field { grid-column: auto; }
+.worth input { width: 100%; min-width: 0; box-sizing: border-box; }
+.worth-fig { margin: 0; padding: 0; background: none; border: 0; box-shadow: none; min-width: 0; }
+.worth-better { fill: none; stroke: var(--mix); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.worth-today { fill: none; stroke: var(--previous); stroke-width: 2.25; stroke-dasharray: 6 4; stroke-linecap: round; }
+.worth .worth-end { fill: var(--ink); font-weight: 600; font-size: 12px; }
+.worth-key { background: var(--mix); }
+.worth-key.today { background: repeating-linear-gradient(90deg, var(--previous) 0 6px, transparent 6px 10px); }
+.worth-result { margin: 0; font-weight: 600; }
+.worth p.muted { margin: 0; }
+.tip.info { display: inline-grid; place-items: center; width: 1.25em; height: 1.25em; border: 1.5px solid currentColor; border-bottom-style: solid; border-radius: 50%; font: italic 700 .7em/1 Georgia, serif; color: var(--ink-2); vertical-align: .15em; letter-spacing: 0; }
+.tip.info::after { font: 400 .82rem/1.4 var(--font); letter-spacing: 0; }
+.worth-result { position: relative; } .worth-result .tip.info { position: static; } .worth-result .tip.info::after { left: 0; }  /* opens under the whole line */
+/* the title's (i): its text opens centred under the whole heading, so it never runs off a phone screen */
+#worth .section-head { position: relative; } #worth-h .tip.info { position: static; } #worth-h .tip.info::after { left: 50%; transform: translateX(-50%); }
+/* Family sold monthly and yearly: two Stripe buttons, stacked */
+.plan-buys { display: grid; gap: 8px; } .plan-buys .btn { width: 100%; box-sizing: border-box; }
+.plan-table .plan-buys .btn { min-height: 40px; padding: 0 8px; font-size: .78rem; }

@@ -235,10 +235,9 @@ test("Pricing: at most 200 visible words (page text plus the plan cards incl. th
   const cards = plans.map((p) => [p.status, p.name, p.price, p.blurb, ...p.features, p.teaser ? `See the ${p.name} demo →` : "", p.id === "free" ? "Try it free" : "Reserve", p.reserve_note || ""].join(" ")).join(" ");
   const words = (text + " " + cards).split(/\s+/).filter(Boolean).length;
   assert.ok(words <= 200, `Pricing has ${words} words`);
-  assert.equal((html.match(/<h3>/g) || []).length, 2);
-  assert.match(html, /<h3>Am I charged\?<\/h3>/);
-  assert.match(html, /<h3>Refunds<\/h3>/);
-  assert.match(html, /full refund, no questions asked/);
+  // Since the owner-approved FAQ rewrite (2026-12-04), "Good to know" renders from plans.json `faq` (tests/site/worth.test.mjs).
+  assert.equal((html.match(/<h3>/g) || []).length, 0, "no FAQ hard-coded in the page");
+  assert.match(html, /faqHtml\(all\.faq,/);
   for (const gone of ["No card needed", "not a purchase</li>", "never uploaded", "Scheduler", 'class="assure"']) assert.ok(!html.includes(gone), gone);
 });
 
@@ -290,15 +289,16 @@ test("Home Plus wording and caption; refund policy on Terms and Pricing", async 
   assert.ok(!home.includes("in a Mac app") && home.includes('Go with <s>ur gut</s> <span class="brand-word"><b>U</b>r <b>F</b>amily <b>O</b>ffice</span>.'), "owner, 2026-11-27: no 'on your Mac' on Home");
   const terms = await read("terms/");
   assert.match(terms, /<h2>Refunds<\/h2>/);
-  assert.match(terms, /Last updated November 23, 2026/);
-  for (const html of [terms, await read("pricing/")]) assert.match(html, /within 30 days of purchase for a full refund, no questions asked\. Refunds go back to your original payment method\. After 30 days you can cancel anytime; Plus keeps working until the end of your paid year\./);
+  assert.match(terms, /Last updated December 4, 2026/);
+  for (const html of [terms.replace(/<[^>]+>/g, "")]) assert.match(html, /within 30 days of purchase for a full refund, no questions asked\. Refunds go back to your original payment method\. After 30 days you can cancel anytime; Family keeps working until the end of the month or year you paid for\. To ask, use the sign-up form\. Pre-orders: if we can’t deliver what you paid for, we refund you in full\./);
 });
 
 test("no visible 'pre-order' wording remains on the public pages", async () => {
   const fs = await import("node:fs/promises");
   for (const f of ["index.html", "pricing/index.html", "signup/index.html", "terms/index.html", "privacy/index.html", "data/plans.json", "js/plans.mjs"]) {
     const t = await fs.readFile(new URL("../../site/" + f, import.meta.url), "utf8");
-    assert.doesNotMatch(t.replace(/<!--[\s\S]*?-->/g, ""), /pre-?order/i, f);
+    // The one exception (owner, 2026-12-04): the Terms refund sentence for pre-orders.
+    assert.doesNotMatch(t.replace(/<!--[\s\S]*?-->/g, "").replace("Pre-orders: if we can’t deliver what you paid for, we refund you in full.", ""), /pre-?order/i, f);
   }
 });
 
