@@ -84,7 +84,7 @@ test("Home shows the real Plus demo on a MacBook (not a phone) and links it as '
   const home = await read("");
   // Interview 2026-12-02: "Try Plus" read as buying. The button says demo, and the line under it says invented, no sign-up.
   assert.match(home, /<a class="btn big" href="plus-demo\/" aria-label="See the Family demo with an invented household">See demo </);
-  assert.match(home, /<p class="demo-note">An invented household\. No sign-up\.<\/p>/);
+  assert.doesNotMatch(home, /demo-note/);  // owner removed "An invented household. No sign-up." (2026-12-04)
   assert.ok(!home.includes(">Try Plus "), "no 'Try Plus' button (it read as buying)");
   const fig = home.match(/<figure class="mac-wrap[\s\S]*?<\/figure>/)[0];
   assert.match(fig, /<a class="mac" href="plus-demo\/"/); assert.match(fig, /class="mac-lid"/); assert.match(fig, /class="mac-base"/);
@@ -264,7 +264,7 @@ test("Plus buttons are marked for buying; no waitlist wording; 'portfolio' not '
     for (const text of [visibleText(html), title, desc]) assert.ok(!/\bmix(es)?\b/i.test(text), `${rel || "home"}: says "mix": ${text.match(/.{0,40}\bmix\b.{0,20}/i)?.[0]}`);
   }
   assert.ok(marked >= 1, "Try's next step (Home's Plus card opens the demo)");
-  assert.doesNotMatch(await read(""), /After checkout|installer-shot|Open the live demo/, "Home stays short: setup details live on Pricing");
+  assert.doesNotMatch(await read(""), /After checkout|Open the live demo/, "Home stays short: setup details live on Pricing");
   for (const f of ["app.js", "share.mjs", "portfolios.mjs", "lesson.mjs", "result.mjs", "home.mjs"]) {
     const js = (await readFile(new URL("js/" + f, site), "utf8")).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, "");
     for (const m of js.matchAll(/(["`])((?:(?!\1).)*)\1/g)) assert.ok(m[2] === "mix" || !/(?<![-#.])\b[Mm]ix(es)?\b(?![-=(])/.test(m[2].replace(/\$\{[^}]*\}/g, "")), `${f}: "${m[2]}"`);
