@@ -323,3 +323,8 @@ test("cta_label: header and Plus checkout button read it; sign-up state unchange
   assert.equal(planAction(plus, on, "", cfg.cta_label).label, "Join now");
   assert.equal(planAction(plus, {}, "", cfg.cta_label).label, "Get notified");
 });
+
+test("footer shows the one-line description under the name, from site.json", () => {
+  assert.match(footerHtml(mergeConfig({}), ""), /<\/a><p>For families with money in many places, UFO shows how each account/);
+  assert.ok(footerHtml(mergeConfig({ footer_line: "Invented line." }), "").includes("<p>Invented line.</p>"));
+});

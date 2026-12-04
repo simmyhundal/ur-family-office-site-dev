@@ -2,6 +2,8 @@
 export const DEFAULTS = Object.freeze({
   name: "Ur Family Office", wordmark: "UFO", tagline: "Compare past performance. Own the future.", logo: "img/logo.svg",
   legal_name: "Mycorrhiza Partners LLC DBA Ur Family Office",
+  // One line under the name in the footer: the first half of the positioning statement (2026-12-04).
+  footer_line: "For families with money in many places, UFO shows how each account, home and business is really doing against the market.",
   cta_label: "Get UFO", contact_email: "", signup_endpoint: "", checkout_urls: {},
   base_url: "https://simmyhundal.github.io/ur-family-office-site/",
   founder: { name: "", photo: "", linkedin: "" },
@@ -41,6 +43,7 @@ export function mergeConfig(raw) {
     tagline: str(r.tagline, DEFAULTS.tagline),
     logo: sitePath(r.logo, DEFAULTS.logo),
     legal_name: str(r.legal_name, DEFAULTS.legal_name),
+    footer_line: str(r.footer_line, DEFAULTS.footer_line),
     cta_label: str(r.cta_label, DEFAULTS.cta_label),
     contact_email: email(r.contact_email),
     signup_endpoint: httpsUrl(r.signup_endpoint),
@@ -119,7 +122,7 @@ export function headerHtml(cfg, root, current, names = {}) {
 export function footerHtml(cfg, root, current) {
   const contact = cfg.contact_email ? `<a href="mailto:${esc(cfg.contact_email)}">${esc(cfg.contact_email)}</a>` : "";
   return `<div class="wrap foot-grid">
-  <div class="foot-brand"><a class="brand" href="${root}">${mark(cfg, root, 32)}<span class="brand-word">${nameHtml(cfg)}</span></a></div>
+  <div class="foot-brand"><a class="brand" href="${root}">${mark(cfg, root, 32)}<span class="brand-word">${nameHtml(cfg)}</span></a><p>${esc(cfg.footer_line)}</p></div>
   <nav class="foot-col" aria-label="Product"><h2>Product</h2><a href="${root}try/">Try</a><a href="${root}learn/">Learn</a><a href="${root}teach/">For instructors</a><a href="${root}pricing/">Pricing</a></nav>
   <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="${root}about/">About</a><a href="${root}privacy/">Privacy</a><a href="${root}terms/">Terms</a><a href="${root}signup/">Sign up</a>${contact}</nav>
 </div>
