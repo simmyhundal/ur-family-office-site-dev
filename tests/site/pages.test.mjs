@@ -285,7 +285,7 @@ test("Plus buttons are marked for buying; no waitlist wording; 'portfolio' not '
 test("Home Plus wording and caption; refund policy on Terms and Pricing", async () => {
   const home = await read("");
   assert.ok(!/\$67\/YR/i.test(home), "no price label in the hero (issue 464)");
-  assert.match(home, /<figcaption class="mac-cap">Understand past performance\. Own the future\.<\/figcaption>/);
+  assert.match(home, /<figcaption class="mac-cap" data-site="tagline">Compare past performance\. Own the future\.<\/figcaption>/);
   assert.ok(!home.includes("in a Mac app") && home.includes('Go with <s>ur gut</s> <span class="brand-word"><b>U</b>r <b>F</b>amily <b>O</b>ffice</span>.'), "owner, 2026-11-27: no 'on your Mac' on Home");
   const terms = await read("terms/");
   assert.match(terms, /<h2>Refunds<\/h2>/);
