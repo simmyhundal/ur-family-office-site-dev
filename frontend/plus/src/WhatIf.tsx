@@ -51,7 +51,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  // Inputs on top, Outputs below (issue 495): results stay hidden behind a faded stand-in until "Show results", as the old
  // Looking back did (ChoiceGate's pieces). The page may hold `shown` so its Fine print follows it.
  const [own,setOwn]=useState(false),[openAssumptions]=useState(wide),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
- const [loan,setLoan]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[yld,setYld]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null);
+ const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
  const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,dest=pick||RES,mix=mixes.find(m=>m.key===dest);
@@ -64,7 +64,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const keys:Key[]=dest===SPY_KEY?['keep','dest']:['keep','dest','spy'];
  const source:Record<Key,(Range&{label?:string})|undefined>={keep:data.growth[asset.growth],dest:destRange,spy:data.growth.spy};
  const label:Record<Key,string>={keep:asset.name,dest:dest===RES?'Residential investment property':dest===SPY_KEY?'S&P 500':mix?.name.split(' · ')[0]??'Portfolio',spy:'S&P 500'};
- const pickAsset=(v:string)=>{setId(v);setBack('');setLoan(null);setIncome(null);const a=assets.find(x=>x.id===v);if(a)onAsset?.(a);};
+ const pickAsset=(v:string)=>{setId(v);setBack('');setLoan(null);setPrice(null);setRent(null);setIncome(null);const a=assets.find(x=>x.id===v);if(a)onAsset?.(a);};
  const controls=<div className="ui-whatif-controls">
   <SelectField label="Asset to sell" value={asset.id} onChange={pickAsset} options={assets.map(a=>({value:a.id,label:a.owner?`${a.name} · ${a.owner}`:a.name}))}/>
   <SelectField label="Asset to buy" tone="proposal" value={dest} onChange={onDest} options={destOptions(mixes)}/>
@@ -79,13 +79,17 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  </Card>;
  const missing=(msg:string)=>layout(<StatusMessage kind="missing">{msg}</StatusMessage>,undefined,true);
  if(keys.some(k=>!source[k]))return missing('Growth history is unavailable for this choice.');
- const res={loan:loan??Math.max(0,Math.round(cash/10000)*10000),rate:rate??d.res.rate,term:term??d.res.term,yield:yld??d.res.yield};
+ // Residential purchase (issue 513): price = cash down (what the sale leaves) + loan. Set the price and the loan follows, or the loan and
+ // the price follows. Rent is dollars a month; until set it starts at the default share of the price.
+ const resLoan=price!=null?Math.max(0,price-cash):loan??Math.max(0,Math.round(cash/10000)*10000),resPrice=price??cash+resLoan;
+ const rentMonth=rent??Math.round(Math.max(0,cash+resLoan)*d.res.yield/12/10)*10;
+ const res={loan:resLoan,rate:rate??d.res.rate,term:term??d.res.term,income:rentMonth*12},rentGrowth=rentUp??d.rentGrowth;
 
  if(mode==='back'){
   if(!past)return missing(asset.kind==='account'?'Its replay is below: check the account and show results.':'No purchase history to replay for this asset.');
   const n=past.back,actual:Record<Key,number|undefined>={keep:Math.pow(asset.value/past.value,1/n)-1,dest:source.dest?.back?.[String(n)],spy:source.spy?.back?.[String(n)]};
   if(keys.some(k=>actual[k]==null||!Number.isFinite(actual[k]!)))return missing(`Not enough history to look back ${n} years for this choice.`);
-  const inp:Inputs={asset:base,horizon:n,tax,res};
+  const inp:Inputs={asset:base,horizon:n,tax,res,rentGrowth:d.rentGrowth};
   const g=Object.fromEntries(keys.map(k=>[k,{lo:actual[k]!,mid:actual[k]!,hi:actual[k]!}])) as Record<Key,Range>;
   const paths=ranges(inp,g,k=>option[k as Key]),end=(k:Key)=>paths[k].mid[n];
   const years=Array.from({length:n+1},(_,i)=>years0+i);
@@ -99,7 +103,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  }
 
  const growth=Object.fromEntries(keys.map(k=>{const s=source[k]!,m=mids[k]??s.mid,shift=m-s.mid;return [k,{lo:s.lo+shift,mid:m,hi:s.hi+shift,worst:(s.worst??s.lo)+shift,crash:s.crash}];})) as Record<Key,Range&{worst:number}>;
- const inp:Inputs={asset:{...base,income:income??base.income},horizon,tax,res};
+ const inp:Inputs={asset:{...base,income:income??base.income},horizon,tax,res,rentGrowth};
  const paths=ranges(inp,growth,k=>option[k as Key]),tests=stress(inp,growth,k=>option[k as Key]);
  const years=Array.from({length:horizon+1},(_,i)=>years0+i),endYear=Math.floor(years0+horizon);
  const at=(k:Key)=>({lo:paths[k].lo[horizon],hi:paths[k].hi[horizon]}),gap=paths.dest.mid[horizon]-paths.keep.mid[horizon];
@@ -129,8 +133,11 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    {keys.map(k=><div key={k}>{pctField(label[k],growth[k].mid,v=>setMids({...mids,[k]:v}),.1,
     <Info title={label[k]}>{`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from?.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`}</Info>)}</div>)}
   </fieldset>
-  {option.dest==='res'&&<fieldset className="ui-fieldset"><legend>Loan on the residential purchase</legend>
-   <NumberField label="Amount" prefix="$" step={10000} min={0} value={res.loan} onChange={setLoan} info={<Info title="Loan on the purchase">Default: borrow what the sale leaves, at a typical 30-year rate.</Info>}/>
+  {option.dest==='res'&&<fieldset className="ui-fieldset"><legend>Residential purchase</legend>
+   <NumberField label="Purchase price" prefix="$" step={10000} min={0} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
+   <div className="ui-facts"><div><small>Cash down</small><b>{money(cash)}</b></div></div>
+   {price!=null&&price<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
+   <NumberField label="Loan" prefix="$" step={10000} min={0} value={res.loan} onChange={v=>{setLoan(v);setPrice(null);}} info={<Info title="Loan on the purchase">Default: a loan as big as the cash down, at a typical 30-year rate. Change it and the price follows.</Info>}/>
    {pctField('Rate',res.rate,setRate,.125)}
    <NumberField label="Term" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
   </fieldset>}
@@ -141,8 +148,9 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    <p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)}, an estimate.`:`None taken on ${theName(asset.name)}.`}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>
   </fieldset>
   <fieldset className="ui-fieldset"><legend>Net rent, before loan payments</legend>
-   <NumberField label={`${asset.name}, a year`} prefix="$" step={1000} value={income??base.income} onChange={setIncome} info={<Info title="Net rent">Your figures.</Info>}/>
-   {option.dest==='res'&&pctField('Residential, share of price a year',res.yield,setYld,.1,<Info title="Residential net rent">A typical net yield after costs.</Info>)}
+   <NumberField label={`${asset.name}, a month`} prefix="$" step={100} min={0} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Net rent">Dollars a month after costs, as it is today. Your figures.</Info>}/>
+   {option.dest==='res'&&<NumberField label="Residential, a month" prefix="$" step={100} min={0} value={rentMonth} onChange={setRent} info={<Info title="Residential net rent">Dollars a month after costs. Starts at a typical yield on the purchase price until you set it.</Info>}/>}
+   {pctField('Rent increase a year',rentGrowth,setRentUp,.1,<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
   </fieldset>
   </div>
  </Disclosure>;
@@ -162,8 +170,8 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
 }
 /** Fine-print lines for the what-if (the page's one Fine print). */
 export const WHATIF_FINE_PRINT=['What if is hypothetical: past growth rates replayed forward, not a forecast.',
- 'Sell choices are valued as if sold that year, after federal, investment income and state tax on the gain. Looking ahead draws the kept asset at its value less the loan, plus rent kept (after loan payments), until a sale at the end pays that tax; looking back values it after tax. Selling today repays the loan first.',
- 'Net rent less loan payments (principal included) is added up without interest; a shortfall is money you add. Loan paid down adds the principal back. Start today is value less loan; after a sale, also less tax. Portfolios include dividends; property growth is price only, so rent counts once.',
+ 'Sell choices are valued as if sold that year, after federal, investment income and state tax on the gain. Looking ahead draws the kept asset at its value less the loan, plus rent kept (after loan payments), until a sale at the end pays that tax; looking back values it after tax. Selling today repays the loan first. A residential purchase costs the cash the sale leaves (the cash down) plus its loan.',
+ 'Net rent is a dollar amount a month, raised by one yearly increase (it does not follow the property’s value). Net rent less loan payments (principal included) is added up without interest; a shortfall is money you add. Loan paid down adds the principal back. Start today is value less loan; after a sale, also less tax. Portfolios include dividends; property growth is price only, so rent counts once.',
  'Stress tests: each choice’s worst 10-year yearly rate in its history, applied every year of the horizon; its worst 12 months of 2008–09 as year one, then the middle case; any loan refinanced 2 points higher in year 5, paid off over the months it had left.',
  'Not modelled: selling and buying costs, income tax on rent, depreciation after today, a 1031 exchange (which can defer the tax when one investment property is swapped for another), inflation.',
  'Commercial property history starts in 2005, so its range covers about one cycle. A business uses small US companies as a stand-in; an account uses its own return with the S&P 500’s spread. Retirement accounts are left out: withdrawals are taxed as income.',

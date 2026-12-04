@@ -5,9 +5,10 @@ export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|nu
 export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;growth:string;since?:number|null;exclusion?:number;past?:PastStart[]};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number};
-export type ResLevers={loan:number;rate:number;term:number;yield:number};
-export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'>;horizon:number;tax:Tax;res:ResLevers;refi?:Refi};
-export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:Omit<ResLevers,'loan'>&{loanShare:number};horizons:number[]}};
+/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the net rent a year in dollars (issue 513). */
+export type ResLevers={loan:number;rate:number;term:number;income:number};
+export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;refi?:Refi};
+export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number};rentGrowth:number;horizons:number[]}};
 export const OPTIONS=['keep','res','market'] as const;
 export type Option=typeof OPTIONS[number];
 
@@ -24,7 +25,7 @@ export function saleTax(value:number,basis:number,depreciation:number,tax:Tax){
 export type Growth=number|number[];
 export type Refi={year:number;add:number};
 const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
-function property(value:number,bal:number,rate:number,payment:number,yld:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>){
+function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>){
  const first=bal;let pot=0,v=value;const out=[v-bal-saleTax(v,basis,depr,tax)+pot];unsold?.push(v-bal);
  for(let t=0;t<horizon;t++){
   if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
@@ -32,7 +33,7 @@ function property(value:number,bal:number,rate:number,payment:number,yld:number,
    const left=payment/12<=r*bal?360:r>0?Math.ceil(-Math.log(1-r*bal/(payment/12))/Math.log(1+r)):Math.ceil(bal/(payment/12));
    rate+=refi.add;r=rate/12;payment=12*bal*r/(1-Math.pow(1+r,-left));
   }
-  pot+=yld*v;
+  pot+=income*Math.pow(1+rentGrowth,t);
   for(let m=0;m<12;m++){if(bal<=0)break;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;}
   bal=Math.max(bal,0);v*=1+gAt(g,t);out.push(v-bal-saleTax(v,basis,depr,tax)+pot);unsold?.push(v-bal+pot);
  }
@@ -45,11 +46,11 @@ export const proceeds=(a:Inputs['asset'],tax:Tax)=>a.value-a.loan-saleTax(a.valu
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
 export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>):number[]{
  const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
- if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.value?a.income/a.value:0,g,a.basis,a.depreciation,h,tax,refi,undefined,parts);
+ if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts);
  const cash=proceeds(a,tax);
  if(option==='market'){const rate=tax.federal+tax.niit+tax.state,out=[cash];let v=cash;for(let t=0;t<h;t++){v*=1+gAt(g,t);out.push(v-Math.max(v-cash,0)*rate);}if(parts)Object.assign(parts,{start:cash,growth:v-cash,paydown:0,rent:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
  const r=inp.res,loan=Math.max(r.loan,0),price=cash+loan;
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.yield,g,price,0,h,tax,refi,undefined,parts);
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price,0,h,tax,refi,undefined,parts);
 }
 export type Breakdown={start:number;growth:number;paydown:number;rent:number;tax:number;end:number};
 /** Why an option ends where it does (issue 492): start + growth + paydown + rent - tax = end. Mirrors src/ufo/whatif_forward.py breakdown. */
@@ -58,7 +59,7 @@ export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const par
  * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
 export function held(inp:Inputs,g:Growth):number[]{
  const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
- const sold=property(a.value,a.loan,a.rate,a.payment,a.value?a.income/a.value:0,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold);
+ const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold);
  return [...unsold.slice(0,h),sold.at(-1)!];
 }
 export type Paths={lo:number[];mid:number[];hi:number[]};
