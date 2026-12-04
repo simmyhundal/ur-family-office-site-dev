@@ -13,10 +13,12 @@ export function inquireHref(plan) {
 
 export function planAction(plan, checkoutUrls = {}, root = "", ctaLabel = "") {
   if (plan.id === "free") return { mode: "try", href: root + "try/?sample=1", label: "Try it free", external: false };
+  const link = checkoutLink(plan, checkoutUrls);
+  if (link) return { mode: "checkout", href: link, label: ctaLabel || "Get " + plan.name, external: true };
+  // A plan with a reserve_label (Family) opens the sign-up form with that plan chosen; no payment is taken.
+  if (plan.reserve_label) return { mode: "signup", href: root + "signup/?plan=" + encodeURIComponent(plan.id), label: plan.reserve_label, external: false, note: plan.reserve_note || "" };
   const mail = plan.status === "alpha" ? inquireHref(plan) : "";
   if (mail) return { mode: "inquire", href: mail, label: "Inquire", external: false };
-  const link = checkoutLink(plan, checkoutUrls);
-  if (link) return { mode: "checkout", href: link, label: (plan.id === "plus" && ctaLabel) || "Get " + plan.name, external: true };
   return { mode: "signup", href: root + "signup/?plan=" + encodeURIComponent(plan.id), label: plan.status === "available" ? "Get started" : "Get notified", external: false };
 }
 

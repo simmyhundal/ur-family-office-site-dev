@@ -186,7 +186,7 @@ test("query params preselect, unknown ignored", () => {
 
 test("footer carries the legal name; the tagline is the new default", () => {
   const cfg = mergeConfig({});
-  assert.equal(cfg.tagline, "A higher view of your money");
+  assert.equal(cfg.tagline, "Compare past performance. Own the future.");
   assert.equal(cfg.legal_name, "Mycorrhiza Partners LLC DBA Ur Family Office");
   assert.ok(footerHtml(cfg, "").includes("© 2026 Mycorrhiza Partners LLC DBA Ur Family Office"));
   assert.ok(footerHtml(mergeConfig({ legal_name: "Invented Co" }), "").includes("© 2026 Invented Co"));
@@ -202,7 +202,7 @@ test("founder: photo is a path inside the site, LinkedIn https only (empty hides
 test("the shipped site.json has the legal name, tagline and founder", async () => {
   const { readFile } = await import("node:fs/promises");
   const c = mergeConfig(JSON.parse(await readFile(new URL("../../site/data/site.json", import.meta.url), "utf8")));
-  assert.equal(c.tagline, "A higher view of your money");
+  assert.equal(c.tagline, "Compare past performance. Own the future.");
   assert.equal(c.legal_name, "Mycorrhiza Partners LLC DBA Ur Family Office");
   assert.equal(c.founder.name, "Simmy Hundal"); assert.equal(c.founder.photo, "img/founder.jpg");
 });
@@ -291,16 +291,19 @@ test("sign-up page: honeypot field, length limits, no third-party scripts, no 'o
   assert.match(privacy, /Formspree/); assert.match(privacy, /No portfolio data ever leaves your browser/);
 });
 
-test("Family (public alpha, $670/year) is highlighted and inquires by email (owner, issue 508)", async () => {
+test("Family (public alpha, $67/month or $670/year) is highlighted; Plus is hidden; Reserve goes to sign-up (owner, issue 518)", async () => {
   const { readFile } = await import("node:fs/promises");
   const { plans } = JSON.parse(await readFile(new URL("../../site/data/plans.json", import.meta.url), "utf8"));
   const by = Object.fromEntries(plans.map((p) => [p.id, p]));
-  assert.equal(by.plus.price, "$67/year"); assert.equal(by.family.featured, true); assert.ok(!by.free.featured && !by.plus.featured);
-  assert.equal(by.family.status, "alpha"); assert.equal(by.family.price, "$670/year"); assert.equal(priceLabel(by.family), "$670/year");
+  assert.equal(by.plus.price, "$67/year"); assert.equal(by.plus.status, "hidden"); assert.equal(by.family.featured, true); assert.ok(!by.free.featured && !by.plus.featured);
+  assert.equal(by.family.status, "alpha"); assert.equal(by.family.price_monthly, "$67/month"); assert.equal(by.family.price_annual, "$670/year");
+  assert.equal(priceLabel(by.family), "$67/month or $670/year");
   const a = planAction(by.family, {}, "../");
-  assert.equal(a.mode, "inquire"); assert.equal(a.label, "Inquire");
-  assert.match(a.href, /^mailto:ufo@mypart\.llc\?subject=UFO%20Family%20inquiry&body=/);
-  assert.match(decodeURIComponent(a.href), /Who's in the family:[\s\S]*What we hold[\s\S]*What we want to answer:/);
+  assert.equal(a.mode, "signup"); assert.equal(a.label, "Reserve"); assert.equal(a.href, "../signup/?plan=family");
+  assert.equal(a.note, "No payment today. We'll email you when it's ready.");
+  const on = planAction(by.family, { family: "https://buy.stripe.example/f" }, "../", "Get UFO");
+  assert.equal(on.mode, "checkout"); assert.equal(on.label, "Get UFO"); assert.equal(on.href, "https://buy.stripe.example/f"); assert.equal(on.note, undefined);
+  assert.equal(planAction(by.free, {}, "../").label, "Try it free");
   assert.equal(inquireHref({ inquire: { email: "not an email" } }), "", "a bad address never becomes a link");
   assert.doesNotMatch(JSON.stringify(plans), /first 67|limited time/i, "issue 471: that offer is not decided");
 });

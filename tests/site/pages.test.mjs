@@ -116,7 +116,8 @@ test("Plus is $67/year, tax included, with an 'Area 67' clearance tag that never
   const plus = plans.find((p) => p.id === "plus");
   assert.equal(plus.price, "$67/year"); assert.equal(plus.tax_included, true); assert.equal(plus.clearance, "Area 67");
   assert.ok(plans.every((p) => p.tax_included === true));
-  assert.doesNotMatch(JSON.stringify(plans), /month|AREA67|area-?67\b(?! )/i, "annual only; the theme is never written like a code");
+  assert.doesNotMatch(JSON.stringify(plans.filter((p) => p.id !== "family")), /month/i, "Plus is annual only (Family also has a monthly price, issue 518)");
+  assert.doesNotMatch(JSON.stringify(plans), /AREA67|area-?67\b(?! )/i, "the theme is never written like a code");
   const pricing = await read("pricing/");
   assert.equal(pricing.split("Prices include tax.").length - 1, 1, "said once");
   const { clearanceHtml } = await import("../../site/js/plans.mjs");
@@ -226,11 +227,12 @@ test("word budget: Home ≤ 220, Sign up ≤ 100, Try ≤ 240 (issue 239)", asyn
 // Trim part 2 (issue 239): Pricing stays short, and its plans are only the ones on sale or planned.
 test("Pricing: at most 200 visible words (page text plus the plan cards incl. the refund policy), two FAQ questions, no Scheduler plan", async () => {
   const html = await read("pricing/");
-  const { plans } = JSON.parse(await readFile(new URL("data/plans.json", site), "utf8"));
-  assert.deepEqual(plans.map((p) => p.id), ["free", "plus", "family"], "owner, 2026-11-29: list the Family tier");
+  const { plans: all } = JSON.parse(await readFile(new URL("data/plans.json", site), "utf8"));
+  const plans = all.filter((p) => p.status !== "hidden");
+  assert.deepEqual(plans.map((p) => p.id), ["free", "family"], "issue 518: Free and Family only; Plus is hidden");
   const main = html.match(/<main[\s\S]*<\/main>/)[0].replace(/<script[\s\S]*?<\/script>/g, " ").replace(/<svg[\s\S]*?<\/svg>/g, " ");
   const text = main.replace(/<[^>]+>/g, " ").replace("Loading plans…", " ");
-  const cards = plans.map((p) => [p.status, p.name, p.price, p.blurb, ...p.features, p.teaser ? `See the ${p.name} demo →` : "", p.id === "free" ? "Try it free" : "Get Plus"].join(" ")).join(" ");
+  const cards = plans.map((p) => [p.status, p.name, p.price, p.blurb, ...p.features, p.teaser ? `See the ${p.name} demo →` : "", p.id === "free" ? "Try it free" : "Reserve", p.reserve_note || ""].join(" ")).join(" ");
   const words = (text + " " + cards).split(/\s+/).filter(Boolean).length;
   assert.ok(words <= 200, `Pricing has ${words} words`);
   assert.equal((html.match(/<h3>/g) || []).length, 2);
@@ -272,7 +274,7 @@ test("Plus buttons are marked for buying; no waitlist wording; 'portfolio' not '
   const home = await read("");
   for (const text of [plans, visibleText(home)]) assert.ok(!/\bmix\b|optimi[sz]|walk-forward|what-if|strateg/i.test(text), "Plus copy matches the product");
   const plus = JSON.parse(plans).plans.find((p) => p.id === "plus");
-  assert.equal(plus.status, "selling");
+  assert.equal(plus.status, "hidden", "issue 518: off the Pricing page, kept for Home, Try and the demo");
   assert.ok(plus.features.some((f) => /30% to 100% stocks/.test(f) && /world or US-only/.test(f)), "the portfolios Next steps really shows (30/70 to all stocks)");
   assert.match(plus.blurb, /never moves money/, "read-only, said on the card");
   assert.ok(plus.features.includes("Your numbers never leave your computer"));

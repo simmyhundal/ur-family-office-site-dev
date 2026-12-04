@@ -19,7 +19,7 @@
       "id": "plus",
       "name": "Plus",
       "price": "$67/year",
-      "status": "selling",
+      "status": "hidden",
       "blurb": "A Mac app for all your accounts. It never moves money.",
       "short": "All your accounts, on your Mac",
       "features": [
@@ -37,7 +37,9 @@
     {
       "id": "family",
       "name": "Family",
-      "price": "$670/year",
+      "price": "$67/month or $670/year",
+      "price_monthly": "$67/month",
+      "price_annual": "$670/year",
       "status": "alpha",
       "blurb": "For the whole family.",
       "short": "The whole family",
@@ -50,11 +52,8 @@
       "checkout_url": "",
       "teaser": "plus-demo/",
       "tax_included": true,
-      "inquire": {
-        "email": "ufo@mypart.llc",
-        "subject": "UFO Family inquiry",
-        "body": "Hi UFO team,\n\nWho's in the family:\nWhat we hold (accounts, homes, business stakes):\nWhat we want to answer:\n\nThanks,"
-      },
+      "reserve_label": "Reserve",
+      "reserve_note": "No payment today. We'll email you when it's ready.",
       "featured": true
     }
   ],

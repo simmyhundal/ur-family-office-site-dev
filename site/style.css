@@ -784,7 +784,7 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .gut-line .brand-word { font-size: inherit; white-space: nowrap; }
 
 /* Pricing: three plans in one row on desktop (Family added 2026-11-29) */
-@media (min-width: 1000px) { .plans { grid-template-columns: repeat(3, minmax(0, 320px)); } }
+@media (min-width: 1000px) { .plans { grid-template-columns: repeat(auto-fit, minmax(0, 320px)); } }
 
 /* Home: the second card sells Family (issue 464, 2026-12-02); no price yet */
 .mac-wrap .mac-cap { margin-top: 6px; font-weight: 650; font-size: 1.05rem; color: var(--ink-2); max-width: none; }
@@ -810,9 +810,15 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .plan .btn.inquire:hover { background: var(--family-accent-soft); }
 .plan-family.featured { border-top-color: var(--family-accent); background: var(--family-accent-soft); padding-left: 16px; padding-right: 16px; }
 .plan-family .plan-badge { background: var(--family-accent); color: var(--family-accent-ink); left: 16px; }
-.plan-family.featured .btn.inquire { background: var(--family-accent); border-color: var(--family-accent); color: var(--family-accent-ink); }
+.plan-family.featured .btn, .plan-family.featured .btn.inquire { background: var(--family-accent); border-color: var(--family-accent); color: var(--family-accent-ink); }
 
-/* Phones: the three plans side by side in one compact table instead of stacked cards (issue 508). */
+/* Family's two prices (monthly big, annual under it) and the line under its Reserve button */
+.plan .price-box { align-self: start; }
+.plan .price-alt { margin: 0 0 4px; font-weight: 650; color: var(--ink-2); }
+.plan .plan-note, .plan-table .plan-note { display: block; margin: 10px 0 0; text-align: center; font-size: var(--t-sm); color: var(--ink-2); }
+.plan-table .plan-note { font-size: .68rem; margin-top: 6px; }
+
+/* Phones: the plans side by side in one compact table instead of stacked cards (issue 508). */
 .plan-table { display: none; }
 @media (max-width: 599px) {
   #plans:has(.plan) { display: none; }

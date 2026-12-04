@@ -1,6 +1,6 @@
 // Site configuration: defaults, validation and loading. Pure logic, no DOM, so node can test it.
 export const DEFAULTS = Object.freeze({
-  name: "Ur Family Office", wordmark: "UFO", tagline: "A higher view of your money", logo: "img/logo.svg",
+  name: "Ur Family Office", wordmark: "UFO", tagline: "Compare past performance. Own the future.", logo: "img/logo.svg",
   legal_name: "Mycorrhiza Partners LLC DBA Ur Family Office",
   cta_label: "Get UFO", contact_email: "", signup_endpoint: "", checkout_urls: {},
   base_url: "https://simmyhundal.github.io/ur-family-office-site/",
