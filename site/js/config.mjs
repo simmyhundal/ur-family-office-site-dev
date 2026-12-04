@@ -4,7 +4,7 @@ export const DEFAULTS = Object.freeze({
   legal_name: "Mycorrhiza Partners LLC DBA Ur Family Office",
   // One line under the name in the footer: the first half of the positioning statement (2026-12-04).
   footer_line: "For families with money in many places, UFO shows how each account, home and business is really doing against the market.",
-  cta_label: "Get UFO", contact_email: "", signup_endpoint: "", checkout_urls: {},
+  cta_label: "Get UFO", cta_plan: "family", contact_email: "", signup_endpoint: "", checkout_urls: {},
   base_url: "https://simmyhundal.github.io/ur-family-office-site/",
   founder: { name: "", photo: "", linkedin: "" },
 });
@@ -45,6 +45,8 @@ export function mergeConfig(raw) {
     legal_name: str(r.legal_name, DEFAULTS.legal_name),
     footer_line: str(r.footer_line, DEFAULTS.footer_line),
     cta_label: str(r.cta_label, DEFAULTS.cta_label),
+    // The plan the header button opens on the pricing page (a plan id from plans.json).
+    cta_plan: /^[a-z][a-z0-9-]*$/.test(str(r.cta_plan, "")) ? str(r.cta_plan, "") : DEFAULTS.cta_plan,
     contact_email: email(r.contact_email),
     signup_endpoint: httpsUrl(r.signup_endpoint),
     checkout_urls: checkout,
@@ -115,7 +117,7 @@ export function headerHtml(cfg, root, current, names = {}) {
   return `<div class="wrap head-row">
   <a class="brand" href="${root}" aria-label="${esc(cfg.name)}, home">${mark(cfg, root, 36)}<span class="brand-word" aria-hidden="true"><span class="brand-full">${nameHtml(cfg)}</span><span class="brand-short">${esc(cfg.wordmark)}</span></span></a>
   <nav class="main-nav" aria-label="Main">${links}</nav>
-  <a class="nav-cta" href="${root}pricing/#plus">${esc(cfg.cta_label)}</a>
+  <a class="nav-cta" href="${root}pricing/#${cfg.cta_plan}">${esc(cfg.cta_label)}</a>
 </div>`;
 }
 // `current` is the page's nav key; the price and cash-rate note shows only on the Try page, where the numbers are.

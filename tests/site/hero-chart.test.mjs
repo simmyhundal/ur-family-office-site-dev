@@ -31,7 +31,7 @@ test("the screen is the shared Plus chart, inert inside the demo link, with the 
   const home = await read("index.html");
   const fig = home.match(/<figure class="mac-wrap[\s\S]*?<\/figure>/)[0];
   assert.match(fig, /<span class="hx" id="hx" aria-hidden="true" inert><\/span>/);
-  assert.match(fig, /class="shot-tag">See the UFO <span data-plan-name="plus">Plus<\/span> demo</);
+  assert.doesNotMatch(fig, /shot-tag/);
   assert.match(fig, /<figcaption class="mac-cap">Understand past performance\. Own the future\.<\/figcaption>/);
   const js = await read("js/home.mjs");
   assert.match(js, /import\("\.\/hero-chart\.mjs"\)/);

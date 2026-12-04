@@ -83,13 +83,13 @@ test("the owner is not described as an MBA student (About, site.json)", async ()
 test("Home shows the real Plus demo on a MacBook (not a phone) and links it as 'See demo'", async () => {
   const home = await read("");
   // Interview 2026-12-02: "Try Plus" read as buying. The button says demo, and the line under it says invented, no sign-up.
-  assert.match(home, /<a class="btn big" href="plus-demo\/" aria-label="See the Plus demo with an invented household">See demo </);
+  assert.match(home, /<a class="btn big" href="plus-demo\/" aria-label="See the Family demo with an invented household">See demo </);
   assert.match(home, /<p class="demo-note">An invented household\. No sign-up\.<\/p>/);
   assert.ok(!home.includes(">Try Plus "), "no 'Try Plus' button (it read as buying)");
   const fig = home.match(/<figure class="mac-wrap[\s\S]*?<\/figure>/)[0];
   assert.match(fig, /<a class="mac" href="plus-demo\/"/); assert.match(fig, /class="mac-lid"/); assert.match(fig, /class="mac-base"/);
   assert.match(fig, /<img src="img\/plus-mac-light\.png"[^>]*width="1280" height="800"/); assert.match(fig, /srcset="img\/plus-mac-dark\.png"/);
-  assert.match(fig, /on a Mac/); assert.match(fig, /<span class="shot-tag">See the UFO Plus demo<\/span>/);
+  assert.match(fig, /on a Mac/); assert.doesNotMatch(fig, /shot-tag/);  // no nudge banner on the laptop (owner, 2026-12-04)
   assert.doesNotMatch(home.match(/<section class="section plus-band"[\s\S]*?<\/section>/)[0], /phone/i, "no phone preview of Plus (decision 0014: a Mac app)");
   assert.doesNotMatch(home, /plus-demo-(light|dark)|class="phone/);
   const css = await readFile(new URL("style.css", site), "utf8");
@@ -311,7 +311,7 @@ test("every 'Have a code?' box obeys show_code_box (issue 339)", async () => {
 });
 
 // Header CTA is site.json cta_label ("Get UFO") and opens the Plus card on Pricing, on every page; the footer keeps "Sign up".
-test("header CTA: Get UFO -> pricing/#plus on every page", async () => {
+test("header CTA: Get UFO -> pricing/#family (site.json cta_plan) on every page", async () => {
   const { readdir } = await import("node:fs/promises");
   const pages = [];
   const walk = async (dir) => { for (const e of await readdir(new URL(dir, site), { withFileTypes: true })) {
@@ -323,7 +323,7 @@ test("header CTA: Get UFO -> pricing/#plus on every page", async () => {
     const m = html.match(/<a class="nav-cta"[^>]*>[^<]*<\/a>/);
     if (!m) continue;
     const up = "../".repeat(rel.split("/").filter(Boolean).length);
-    assert.equal(m[0], `<a class="nav-cta" href="${up}pricing/#plus">Get UFO</a>`, rel || "home");
+    assert.equal(m[0], `<a class="nav-cta" href="${up}pricing/#family">Get UFO</a>`, rel || "home");
     n++;
   }
   assert.ok(n >= 9, `checked ${n} pages`);

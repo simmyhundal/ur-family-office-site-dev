@@ -317,7 +317,7 @@ test("the Family accent is one CSS variable, never a literal colour in Family ru
 // Issue 517: one setting names the main call-to-action.
 test("cta_label: header and Plus checkout button read it; sign-up state unchanged", () => {
   const cfg = mergeConfig({ cta_label: "Join now" });
-  assert.match(headerHtml(cfg, "", "home"), /class="nav-cta" href="pricing\/#plus">Join now</);
+  assert.match(headerHtml(cfg, "", "home"), /class="nav-cta" href="pricing\/#family">Join now</);
   assert.equal(mergeConfig({}).cta_label, "Get UFO");
   const plus = { id: "plus", name: "Plus", status: "selling" }, on = { plus: "https://buy.stripe.example/x" };
   assert.equal(planAction(plus, on, "", cfg.cta_label).label, "Join now");
@@ -327,4 +327,9 @@ test("cta_label: header and Plus checkout button read it; sign-up state unchange
 test("footer shows the one-line description under the name, from site.json", () => {
   assert.match(footerHtml(mergeConfig({}), ""), /<\/a><p>For families with money in many places, UFO shows how each account/);
   assert.ok(footerHtml(mergeConfig({ footer_line: "Invented line." }), "").includes("<p>Invented line.</p>"));
+});
+
+test("header button opens the plan named by cta_plan; a bad value falls back to family", () => {
+  assert.match(headerHtml(mergeConfig({ cta_plan: "free" }), "", "home"), /href="pricing\/#free"/);
+  assert.match(headerHtml(mergeConfig({ cta_plan: "x\" onclick" }), "", "home"), /href="pricing\/#family"/);
 });

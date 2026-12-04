@@ -7,6 +7,7 @@
   "base_url": "https://simmyhundal.github.io/ur-family-office-site/",
   "footer_line": "For families with money in many places, UFO shows how each account, home and business is really doing against the market.",
   "cta_label": "Get UFO",
+  "cta_plan": "family",
   "contact_email": "",
   "signup_endpoint": "https://formspree.io/f/mvkakrvd",
   "show_code_box": false,
