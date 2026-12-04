@@ -1,0 +1,71 @@
+// WHAT IF ANALYSIS, cash flow (issue 494): under Fine print, one table a year for each choice (middle case), so every figure in
+// the results tables can be traced to rows here. Rows come from whatif-model.ts `cashflow` (mirrors src/ufo/whatif_forward.py);
+// nothing is calculated here. Reuses DataTable, Term and the shared money formatter.
+import {DataTable,type Role} from './ui/components';
+import {Term} from './ui/definitions';
+import {money,percent} from './ui/format';
+import type {CashRow} from './whatif-model';
+
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number};
+type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number};
+
+const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
+/** A figure that explains itself on hover or tap. */
+const T=({title,body,children}:{title:string;body:string;children:string})=><Term title={title} body={body}>{children}</Term>;
+
+/** The reasons the figures change from year to year, in plain words (one short line each). */
+export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'>,c:Ctx):string[]{
+ const rows=s.rows,h=rows.length-1,first=rows[1];
+ if(!first)return [];
+ if(!s.property)return [`Value grows ${percent(s.growth)} a year; the tax on a sale is on the gain only.`];
+ const out:string[]=[];
+ out.push(first.rent>0?`Rent starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year.`:'No rent is counted.');
+ if(rows[0].loan>0){
+  const paid=rows.find(r=>r.year>0&&r.loan<=.005);
+  out.push(first.payments>0?`Loan payments are ${money(first.payments)} a year${paid&&paid.year<h?`; the loan is paid off in ${c.year(paid.year)}, so they stop`:paid?'; the loan is paid off in the last year':`; the loan is not paid off by ${c.year(h)}`}.`:'The loan needs no payments.');
+ }
+ if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: loan interest and depreciation cover it.');
+ else{
+  const last=rows.filter(r=>r.depreciation>0).at(-1);
+  out.push(`Tax on rent is ${percent(c.rentRate)} of rent less loan interest and depreciation${rows[0].loan>0?', so it rises as interest falls':''}${last&&last.year<h?`; depreciation runs out after ${c.year(last.year)}`:''}.`);
+ }
+ out.push(`Sale proceeds follow the property’s value, growing ${percent(s.growth)} a year.`);
+ return out;
+}
+
+function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
+ const {rows,property}=s,sum=(f:(r:CashRow)=>number)=>rows.reduce((t,r)=>t+f(r),0),last=rows.at(-1)!;
+ const name=s.label;
+ const head=(text:string,body:string)=><th><T title={`${name}: ${text.toLowerCase()}`} body={body}>{text}</T></th>;
+ return <>
+  <DataTable label={`Cash flow each year: ${name}`}>
+   <thead><tr><th>Year</th>
+    {property&&<>{head('Rent','Net rent for the year, before loan payments and tax. It rises by the yearly rent increase.')}
+     {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
+     {head('Tax on rent','Rent less that year’s loan interest and depreciation (never below zero), taxed at the rate for rent.')}
+     {head('Kept so far','Rent less loan payments less tax on rent, added up from the start with no interest.')}</>}
+    {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}
+    {head('Tax on sale','Tax if sold at the end of the year: on the gain over what it cost, with depreciation taxed back as recapture.')}
+    {head('Cash if sold','Sale proceeds, less tax on sale, plus what was kept from rent. The figures in the results tables are these.')}</tr></thead>
+   <tbody>{rows.map(r=><tr key={r.year}><th>{r.year===0?first:c.year(r.year)}</th>
+    {property&&<>
+     <td>{r.year===0?'—':<T title={`Rent, ${c.year(r.year)}`} body={r.year===1?'Net rent today.':`${percent(c.rentGrowth)} more than the year before.`}>{signed(r.rent)}</T>}</td>
+     <td>{r.year===0?'—':<T title={`Loan payments, ${c.year(r.year)}`} body={`${money(r.interest)} interest and ${money(r.payments-r.interest)} principal. Loan left: ${money(r.loan)}.`}>{signed(-r.payments)}</T>}</td>
+     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.`}>{signed(-r.rentTax)}</T>}</td>
+     <td>{r.year===0?'—':signed(r.kept)}</td></>}
+    <td><T title={`Sale proceeds, ${c.year(r.year)}`} body={property?`Value ${money(r.value)} less loan ${money(r.loan)}.`:`Value ${money(r.value)}.`}>{money(r.value-r.loan)}</T></td>
+    <td>{signed(-r.saleTax)}</td>
+    <td><b>{money(r.cash)}</b></td></tr>)}
+   {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td><td>—</td><td>—</td><td>—</td></tr>}
+   </tbody></DataTable>
+  {flowNotes(s,c).map((x,i)=><p key={i} className="ui-caption">{x}</p>)}</>;
+}
+
+/** The Fine print's Cash flow section: one table a year for each choice, middle case. `year(i)` names year i, `first` row 0. */
+export function CashFlow({specs,first,year,rentGrowth,rentRate,note}:{specs:FlowSpec[];first:string;year:Ctx['year'];rentGrowth:number;rentRate:number;note:string}){
+ const c:Ctx={year,rentGrowth,rentRate};
+ return <section className="ui-cashflow" aria-labelledby="whatif-cashflow"><h3 id="whatif-cashflow" className="ui-cashflow-title">Cash flow</h3>
+  <p className="ui-caption">{note}</p>
+  {specs.map(s=><div key={s.key} className="ui-cashflow-option" data-tone={s.role}><h4>{s.label}</h4><FlowTable s={s} first={first} c={c}/></div>)}
+ </section>;
+}

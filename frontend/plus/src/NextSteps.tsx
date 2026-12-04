@@ -125,20 +125,22 @@ export function NextSteps({data,benchmark,initial}:{data:NextData;initial?:{pick
  // WHAT IF ANALYSIS (issue 463): one destination dropdown for the page (`pick`: a portfolio, or residential real estate),
  // and one toggle. Looking back shows the history replay below; looking ahead shows the forward ranges and stress tests.
  const [mode,setMode]=useState<'back'|'ahead'>('ahead'),[shown,setShown]=useState(false);
+ // The Fine print's Cash flow (issue 494) is drawn by the What if card into this slot.
+ const [flowSlot,setFlowSlot]=useState<HTMLElement|null>(null);
  const onAsset=(a:WhatIfAsset)=>{if(a.kind==='account'){const acct=a.id.replace(/^account-/,'');if(accounts.some(x=>x.id===acct))setChosen([acct]);}};
- const card=whatif?<WhatIf data={whatif} mixes={list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)}/>:null;
+ const card=whatif?<WhatIf data={whatif} mixes={list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot}/>:null;
  // Looking ahead's Fine print is part of its outputs: hidden until "Show results" (issue 495).
  const fine=!whatif||mode==='back'||shown;
  if(!n&&!whatif)return null;
  if(!n)return <CardStack className="next-steps"><PageHeader title="What if"/>{card}
-  {fine&&<Disclosure variant="card" title="Fine print">{WHATIF_FINE_PRINT.map((x,i)=><p key={i}>{x}</p>)}</Disclosure>}</CardStack>;
+  {fine&&<Disclosure variant="card" title="Fine print">{WHATIF_FINE_PRINT.map((x,i)=><p key={i}>{x}</p>)}<div ref={setFlowSlot}/></Disclosure>}</CardStack>;
  const mix=list.find(m=>m.key===pick);
  const standins=mix?.compare?.standins??[];
  const confirm=()=>{remembered={pick,chosen};setConfirmed(true);};
  return <CardStack className="next-steps">
  <PageHeader title="What if"/>
  {card}
- {n.error?<><StatusMessage kind="error">{n.error}</StatusMessage>{whatif&&fine&&<Disclosure variant="card" title="Fine print">{WHATIF_FINE_PRINT.map((x,i)=><p key={i}>{x}</p>)}</Disclosure>}</>:<>
+ {n.error?<><StatusMessage kind="error">{n.error}</StatusMessage>{whatif&&fine&&<Disclosure variant="card" title="Fine print">{WHATIF_FINE_PRINT.map((x,i)=><p key={i}>{x}</p>)}<div ref={setFlowSlot}/></Disclosure>}</>:<>
  {(mode==='back'||!whatif)&&<>
  <ChoiceGate heading="Your choice" confirmed={confirmed&&!!mix} canConfirm={!!mix} confirmLabel="Show results" onConfirm={confirm} onChange={()=>setConfirmed(false)}
   summary={mix?`${title(mix)} · ${chosen.length} of ${accounts.length} accounts`:''}
@@ -156,7 +158,7 @@ export function NextSteps({data,benchmark,initial}:{data:NextData;initial?:{pick
   <AdoptionTracking tracking={n.adoptionTracking} accounts={accounts}/></section>}
  </>}
  {fine&&<Disclosure variant="card" title="Fine print">
-  {whatif&&WHATIF_FINE_PRINT.map((x,i)=><p key={'w'+i}>{x}</p>)}
+  {whatif&&WHATIF_FINE_PRINT.map((x,i)=><p key={'w'+i}>{x}</p>)}{whatif&&<div ref={setFlowSlot}/>}
   {standins.length?<p>Stand-ins before a fund existed: {standins.map(s=>`${s.standin} for ${s.fund} before ${formatDate(s.before)}`).join('; ')}.</p>:null}
   {mix?.compare?.current_left_out?.length?<p>Left out of your portfolio (no prices): {mix.compare.current_left_out.join(', ')}. Cash and accounts without fund holdings are left out too.</p>:<p>Your portfolio here is your priced funds at today’s weights; cash and accounts without fund holdings are left out.</p>}
   {n.history_note&&<p>{n.history_note}</p>}{n.assumptions?.length?<ul>{n.assumptions.map((x,i)=><li key={i}>{x}</li>)}</ul>:null}

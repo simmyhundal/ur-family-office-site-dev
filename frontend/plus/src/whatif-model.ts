@@ -28,21 +28,27 @@ export function saleTax(value:number,basis:number,depreciation:number,tax:Tax){
 export type Growth=number|number[];
 export type Refi={year:number;add:number};
 const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
-function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0){
+/** One year of cash flow (issue 494; src/ufo/whatif_forward.py cashflow): row 0 is today. `rent` before tax; `payments` all loan payments (principal
+ * included); `interest` and `depreciation` shelter the rent; `kept` is rent less payments less rent tax so far; `value`, `loan` and `saleTax` if sold
+ * that year end; `cash` = value - loan - saleTax + kept, the figure `project` gives for that year. */
+export type CashRow={year:number;rent:number;payments:number;interest:number;depreciation:number;rentTax:number;kept:number;value:number;loan:number;saleTax:number;cash:number};
+function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0,rows?:CashRow[]){
  // Rent is taxed each year (issue 514) at ordinary + NIIT + state on what is left after that year's loan interest and depreciation (no credit for a loss);
  // each year's depreciation lowers the basis and adds to what the sale recaptures.
  const first=bal,rentRate=tax.ordinary+tax.niit+tax.state;let pot=0,v=value,accrued=0,rentTax=0;const out=[v-bal-saleTax(v,basis,depr,tax)+pot];unsold?.push(v-bal);
+ rows?.push({year:0,rent:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:pot,value:v,loan:bal,saleTax:saleTax(v,basis,depr,tax),cash:out[0]});
  for(let t=0;t<horizon;t++){
   if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
    let r=rate/12;
    const left=payment/12<=r*bal?360:r>0?Math.ceil(-Math.log(1-r*bal/(payment/12))/Math.log(1+r)):Math.ceil(bal/(payment/12));
    rate+=refi.add;r=rate/12;payment=12*bal*r/(1-Math.pow(1+r,-left));
   }
-  const rent=income*Math.pow(1+rentGrowth,t);let interest=0;
-  for(let m=0;m<12;m++){if(bal<=0)break;interest+=bal*rate/12;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;}
+  const rent=income*Math.pow(1+rentGrowth,t);let interest=0,paid=0;
+  for(let m=0;m<12;m++){if(bal<=0)break;interest+=bal*rate/12;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;paid+=due;}
   const step=Math.min(deprYear,Math.max(deprLeft-accrued,0)),dueTax=Math.max(rent-interest-step,0)*rentRate;
   pot+=rent-dueTax;accrued+=step;rentTax+=dueTax;
-  bal=Math.max(bal,0);v*=1+gAt(g,t);out.push(v-bal-saleTax(v,basis-accrued,depr+accrued,tax)+pot);unsold?.push(v-bal+pot);
+  bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v,basis-accrued,depr+accrued,tax);out.push(v-bal-soldTax+pot);unsold?.push(v-bal+pot);
+  rows?.push({year:t+1,rent,payments:paid,interest,depreciation:step,rentTax:dueTax,kept:pot,value:v,loan:bal,saleTax:soldTax,cash:out.at(-1)!});
  }
  if(parts)Object.assign(parts,{start:value-first,growth:v-value,paydown:first-bal,rent:pot+rentTax,rentTax,tax:saleTax(v,basis-accrued,depr+accrued,tax),end:out.at(-1)!});
  return out;
@@ -51,15 +57,18 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
 export const proceeds=(a:Inputs['asset'],tax:Tax)=>a.value-a.loan-saleTax(a.value,a.basis,a.depreciation,tax);
 /** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
-export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>):number[]{
+export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>,rows?:CashRow[]):number[]{
  const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
- if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0);
+ if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows);
  const cash=proceeds(a,tax);
- if(option==='market'){const rate=tax.federal+tax.niit+tax.state,out=[cash];let v=cash;for(let t=0;t<h;t++){v*=1+gAt(g,t);out.push(v-Math.max(v-cash,0)*rate);}if(parts)Object.assign(parts,{start:cash,growth:v-cash,paydown:0,rent:0,rentTax:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
+ if(option==='market'){const rate=tax.federal+tax.niit+tax.state,out=[cash];let v=cash;rows?.push({year:0,rent:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:cash,loan:0,saleTax:0,cash});
+  for(let t=0;t<h;t++){v*=1+gAt(g,t);out.push(v-Math.max(v-cash,0)*rate);rows?.push({year:t+1,rent:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v,loan:0,saleTax:v-out.at(-1)!,cash:out.at(-1)!});}if(parts)Object.assign(parts,{start:cash,growth:v-cash,paydown:0,rent:0,rentTax:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
  const r=inp.res,loan=Math.max(r.loan,0),price=cash+loan;
  const building=price*(r.building??BUILDING_SHARE);
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price,0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building);
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price,0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows);
 }
+/** The year-by-year cash flow behind one option's after-tax value (issue 494); row 0 is today, then one row a year. Mirrors src/ufo/whatif_forward.py cashflow. */
+export function cashflow(inp:Inputs,option:Option,g:Growth):CashRow[]{const rows:CashRow[]=[];project(inp,option,g,undefined,rows);return rows;}
 export type Breakdown={start:number;growth:number;paydown:number;rent:number;rentTax:number;tax:number;end:number};
 /** Why an option ends where it does (issues 492, 514): start + growth + paydown + rent - rentTax - tax = end; rent is before tax, tax is the tax on the sale. Mirrors src/ufo/whatif_forward.py breakdown. */
 export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const parts={} as Breakdown;project(inp,option,g,parts);return parts;}

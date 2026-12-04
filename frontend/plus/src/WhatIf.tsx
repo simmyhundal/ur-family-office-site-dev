@@ -3,12 +3,14 @@
 // ranges, with levers and stress tests; "Looking back" replays the same choice from 5 or 10 years ago on what actually
 // happened (hindsight). Figures from whatif-model.ts, which mirrors src/ufo/whatif_forward.py. Nothing here moves money.
 import {useState,type ReactNode} from 'react';
+import {createPortal} from 'react-dom';
 import {Card,SelectField,SegmentedControl,NumberField,Disclosure,DataTable,StatusMessage,Takeaway,CheckRow,type Role,type Option as SelectOption} from './ui/components';
 import {BandChart} from './ui/charts';
 import {InputsPanel,OutputsSection} from './ui/ChoiceGate';
 import {money} from './ui/format';
 import {Info,Term,IRR} from './ui/definitions';
-import {ranges,stress,proceeds,held,breakdown,REFI_TEST,type Option,type WhatIfData,type WhatIfAsset,type Range,type Tax,type Inputs} from './whatif-model';
+import {CashFlow,type FlowSpec} from './WhatIfCashFlow';
+import {ranges,stress,proceeds,held,breakdown,cashflow,REFI_TEST,type Option,type WhatIfData,type WhatIfAsset,type Range,type Tax,type Inputs} from './whatif-model';
 import type {Mix} from './next-model';
 
 export const RES='res';
@@ -41,9 +43,9 @@ export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>,gap:number,w
 /** True when two low–high ranges overlap. */
 export const overlaps=(a:{lo:number;hi:number},b:{lo:number;hi:number})=>a.lo<=b.hi&&b.lo<=a.hi;
 
-type Props={data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void};
+type Props={data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void;flowSlot?:HTMLElement|null};
 
-export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow}:Props){
+export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow,flowSlot}:Props){
  const assets=data?.assets??[];
  const [id,setId]=useState(assets[0]?.id??''),[back,setBack]=useState(''),[horizon,setHorizon]=useState(10);
  const [mids,setMids]=useState<Partial<Record<Key,number>>>({});
@@ -73,11 +75,15 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
    :<div className="ui-whatif-horizon"><span className="ui-label">Years ahead</span><SegmentedControl label="Years ahead" options={d.horizons.map(y=>[String(y),`${y} years`] as const)} value={String(horizon)} onChange={v=>setHorizon(+v)}/></div>}
  </div>;
  const toggle=<SegmentedControl label="Looking back or ahead" options={[['back','Looking back'],['ahead','Looking ahead']]} value={mode} onChange={v=>onMode(v as 'back'|'ahead')}/>;
- const layout=(outputs:JSX,assumptions?:JSX,ready=shown)=><Card className="ui-whatif" aria-labelledby="whatif-title">{title}
+ // The Cash flow section (issue 494) is drawn into the page's one Fine print (`flowSlot`), from the same inputs as the results.
+ const layout=(outputs:JSX,assumptions?:JSX,ready=shown,flow?:JSX)=><><Card className="ui-whatif" aria-labelledby="whatif-title">{title}
   <InputsPanel heading="Inputs" level={3}>{toggle}{controls}{assumptions}
    {!ready&&<button type="button" className="ui-panel-go" onClick={show}>Show results</button>}</InputsPanel>
   <OutputsSection heading="Outputs" level={3} ready={ready}>{outputs}</OutputsSection>
- </Card>;
+ </Card>{ready&&flow&&flowSlot?createPortal(flow,flowSlot):null}</>;
+ const rentRate=tax.ordinary+tax.niit+tax.state;
+ const flowOf=(inp:Inputs,rate:(k:Key)=>number,first:string,note:string)=><CashFlow first={first} note={note} rentGrowth={inp.rentGrowth} rentRate={rentRate} year={i=>Math.floor(years0)+i}
+  specs={keys.map(k=>({key:k,label:label[k],role:ROLE[k],rows:cashflow(inp,option[k],rate(k)),property:option[k]!=='market',growth:rate(k)} as FlowSpec))}/>;
  const missing=(msg:string)=>layout(<StatusMessage kind="missing">{msg}</StatusMessage>,undefined,true);
  if(keys.some(k=>!source[k]))return missing('Growth history is unavailable for this choice.');
  // Residential purchase (issue 513): price = cash down (what the sale leaves) + loan. Set the price and the loan follows, or the loan and
@@ -100,7 +106,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
    <BandChart years={years} highlight="dest" label={`After-tax value of each choice from ${Math.floor(years0)} to today, on actual growth`} bands={keys.map(k=>({key:k,label:label[k],role:ROLE[k],...paths[k]}))}/>
    <DataTable label="After-tax value today"><thead><tr><th>Today, after tax</th><th>Value</th><th><IRR/></th></tr></thead>
     <tbody>{keys.map(k=><tr key={k} data-tone={ROLE[k]} aria-current={k==='dest'||undefined}><th>{label[k]}</th><td><b>{money(end(k))}</b></td><td>{paths[k].mid[0]>0&&end(k)>0?pct(Math.pow(end(k)/paths[k].mid[0],1/n)-1):'—'}</td></tr>)}</tbody></DataTable>
-  </>);
+  </>,undefined,shown,flowOf(inp,k=>actual[k]!,'Start','Each year as if sold at its end, on the actual growth since the start: hindsight. The last row is the figure in the results table. Dollars are rounded.'));
  }
 
  const growth=Object.fromEntries(keys.map(k=>{const s=source[k]!,m=mids[k]??s.mid,shift=m-s.mid;return [k,{lo:s.lo+shift,mid:m,hi:s.hi+shift,worst:(s.worst??s.lo)+shift,crash:s.crash}];})) as Record<Key,Range&{worst:number}>;
@@ -170,7 +176,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
   <tr><th>Cash after sale</th>{why.map(w=><td key={w.k}><b>{money(w.end)}</b></td>)}</tr></tbody></DataTable>
  <DataTable label={`Stress tests: after-tax value in ${endYear}`}><thead><tr><th>Stress test, {endYear}</th>{keys.map(k=><th key={k} data-tone={ROLE[k]}>{label[k]}</th>)}</tr></thead>
   <tbody>{(['mid','worst','crash','refi'] as const).map(t=><tr key={t}><th>{ROWS[t]}</th>{keys.map(k=>cell(k,t,t!=='refi'||loans[k]))}</tr>)}</tbody></DataTable>
- </>,assumptions);
+ </>,assumptions,shown,flowOf(inp,k=>growth[k].mid,'Today','Middle case, each year as if sold at its end. The last row is the Middle figure in the tables above; Low, High and the stress tests run the same rows at other growth rates. Dollars are rounded.'));
 }
 /** Fine-print lines for the what-if (the page's one Fine print). */
 export const WHATIF_FINE_PRINT=['What if is hypothetical: past growth rates replayed forward, not a forecast.',

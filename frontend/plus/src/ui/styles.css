@@ -110,6 +110,9 @@
 .plus-ui .ui-whatif-levers{display:grid;gap:8px}.plus-ui .ui-whatif-levers fieldset{display:grid;gap:10px}.plus-ui .ui-whatif tr[aria-current] th{font-weight:750}
 @media(min-width:700px){.plus-ui .ui-whatif-levers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}}
 @media(max-width:699px){.plus-ui .ui-whatif-delta{display:block}.plus-ui .ui-whatif td{white-space:nowrap}}
+/* What if, Cash flow (issue 494): one table a year per choice, scrolling sideways inside its own box on a phone. */
+.plus-ui .ui-cashflow{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.plus-ui .ui-cashflow-title{margin:0 0 4px;font-size:15px}.plus-ui .ui-cashflow-option{margin-top:16px}.plus-ui .ui-cashflow-option>h4{margin:0 0 6px;font-size:14px;color:var(--ui-tone)}
+.plus-ui .ui-cashflow .ui-table th,.plus-ui .ui-cashflow .ui-table td{white-space:nowrap;padding:8px 8px}.plus-ui .ui-cashflow .ui-table tbody th,.plus-ui .ui-cashflow .ui-table thead th:first-child{text-align:left}
 /* Definitions popover and its triggers (ui/definitions.tsx) */
 .pop{position:fixed;z-index:60;max-width:min(300px,calc(100vw - 16px));background:var(--ink);color:var(--bg);padding:10px 12px;border-radius:2px;font:400 13px/1.45 var(--t-body,inherit);box-shadow:var(--shadow-up)}
 .pop b{display:block;font-weight:700;font-size:13.5px;margin-bottom:2px}

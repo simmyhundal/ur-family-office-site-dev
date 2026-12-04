@@ -54,6 +54,14 @@ test('public household runs all three shared tabs and changes benchmark, period 
   assert.match(next.textContent!,/What if/);assert.ok(!next.querySelector('.ui-gate'),'looking ahead hides the replay');
   // Looking ahead starts with results and Fine print hidden until "Show results" (issue 495).
   assert.doesNotMatch(next.textContent!,/Fine print|Stress test/);assert.ok(next.querySelector('.ui-panel-go'));
+  // The Cash flow section (issue 494) waits for "Show results" in Looking back too, where Fine print is already open.
+  const tab=(name:string)=>([...next.querySelectorAll('button')].find(b=>b.textContent===name) as HTMLButtonElement).click();
+  tab('Looking back');await until(()=>!!next.querySelector('.ui-gate'));assert.ok(!next.querySelector('.ui-cashflow'));
+  tab('Looking ahead');await until(()=>!next.querySelector('.ui-gate'));assert.ok(!next.querySelector('.ui-cashflow'));
+  // Showing the results adds it under the page's one Fine print: a table a year for each choice.
+  (next.querySelector('.ui-panel-go') as HTMLButtonElement).click();
+  await until(()=>!!next.querySelector('details .ui-cashflow'));
+  assert.ok(next.querySelectorAll('.ui-cashflow table').length>=2);assert.equal((next.textContent!.match(/Fine print/g)??[]).length,1);
   ([...next.querySelectorAll('button')].find(b=>b.textContent==='Looking back') as HTMLButtonElement).click();
   await until(()=>!!next.querySelector('.ui-gate'));
   assert.ok(next.querySelector('.ui-gate.blur'),'the replay starts locked until a choice is confirmed');
