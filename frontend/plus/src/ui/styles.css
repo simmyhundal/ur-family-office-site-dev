@@ -130,4 +130,5 @@
 .pop b{display:block;font-weight:700;font-size:13.5px;margin-bottom:2px}
 .plus-ui .ui-info{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;padding:0;vertical-align:-3px;border:1px solid var(--line-2);border-radius:50%;background:none;color:var(--ink-2);font:italic 600 12px/1 Georgia,serif;cursor:help;position:relative}
 .plus-ui .ui-info::before{content:"i"}.plus-ui .ui-info::after{content:"";position:absolute;inset:-9px}
+.plus-ui .ui-benchmark-pick{display:flex;align-items:center;min-width:0}.plus-ui .ui-benchmark-pick .ui-select-field{flex:1 1 auto}.plus-ui .ui-benchmark-pick .ui-info{flex:none}.plus-ui .ui-metric-detail .ui-info{margin-left:4px}
 .plus-ui .ui-term{cursor:help;text-decoration:underline dotted var(--ink-3);text-underline-offset:3px;text-decoration-thickness:1px}

@@ -1,8 +1,8 @@
 import {useMemo} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
-import {FamilyMark,PeopleToggles,Card,CardStack,PageHeader,Disclosure,SelectField,tupleOptions,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords} from './ui/components';
-import {RoiExhibit} from './ui/roi';
+import {FamilyMark,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage} from './ui/components';
+import {RoiExhibit,BenchmarkSelect} from './ui/roi';
 import {hasFamily,viewKey,whoWords,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,formatDate,periodWords} from './ui/format';
@@ -28,9 +28,9 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
  return <CardStack className="overview">
  <PageHeader title="Overview"/>
  {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel}/></>}
- <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${benchmark}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><SelectField label="Benchmark" tone="benchmark" hideLabel value={benchmark} options={tupleOptions(data.benchmarks)} onChange={onBenchmark}/></div>
+ <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${benchmark}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark} hideLabel/></div>
  <RoiExhibit layout="value" benchmark={benchmark} own={{value:view.value,irr:view.irr,basis:view.annualized?'/year':undefined}} bench={{value:view.comparison?.value,irr:view.comparison?.irr}}
-  between={<PeriodSelector value={period} onChange={onPeriod}/>}
+  between={<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/></>}
   chart={{label:'Portfolio and benchmark value over the selected period',resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel:who?.title??'Your portfolio',own:view.series[0]?.values??[],estimated:view.estimated,
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values}}/>
@@ -38,7 +38,7 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
  </Card>
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
- {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><p className="ui-caption">{who?who.title:'Your accounts only'}, {span}.</p>{(()=>{
+ {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage>{(()=>{
  const s=view.sources!,rows:[string,number,string][]=[['Starting balance',s.opening,'var(--k5)'],['Deposits',s.deposits,'var(--accent)'],['Withdrawals',-s.withdrawals,'var(--k3)'],[s.gain>=0?'Investment gain':'Investment loss',s.gain,s.gain>=0?'var(--up)':'var(--down)']],max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
  return <>{rows.map(([label,value,color])=><div className="ui-source-row" key={label}><span>{label}</span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></div>)}<div className="ui-source-total"><span>Current value</span><span className="own-value">{money(s.value)}</span></div></>;
  })()}</Card>}

@@ -73,3 +73,14 @@ test('scatter labels stay present near plot edges and crowded portfolio markers'
  const html=renderToStaticMarkup(React.createElement(RiskScatterChart,{points,label:'Risk',xTitle:'Risk',yTitle:'Return'}));
  const dom=new JSDOM(html);try{const groups=[...dom.window.document.querySelectorAll('g')].filter(g=>g.querySelector('title'));assert.deepEqual(groups.map(g=>g.querySelector('text')?.textContent),['1','2','P']);}finally{dom.window.close();}
 });
+
+test('the IRR meaning is written once in the source and the benchmark (i) reads page data (issue 547)',async()=>{
+ const {readdirSync}=await import('node:fs');
+ const files=(d:string):string[]=>readdirSync(new URL(`../src/${d}`,import.meta.url),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(`${d}${e.name}/`):[`${d}${e.name}`]).filter(f=>/\.tsx?$/.test(f));
+ const hits=files('').filter(f=>/counting when money went in and out/.test(readFileSync(new URL(`../src/${f}`,import.meta.url),'utf8')));
+ assert.deepEqual(hits,['ui/definitions.tsx']);
+ const {BenchmarkInfo}=await import('../src/ui/definitions');
+ const data={benchmarks:[['IDX','Index']] as [string,string][],benchmarkHolds:{IDX:'Invented holdings.'}};
+ assert.match(renderToStaticMarkup(createElement(BenchmarkInfo,{symbol:'IDX',data})),/data-def-body="Invented holdings\."/);
+ assert.equal(renderToStaticMarkup(createElement(BenchmarkInfo,{symbol:'OTHER',data})),'');
+});

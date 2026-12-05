@@ -3,10 +3,10 @@
 // an optional excess line and an optional value chart of the holding against the benchmark with the same payments.
 // Props choose the elements; callers supply data and slots. Information, not investment advice.
 import type {ReactNode} from 'react';
-import {MetricPair,ComparisonSummary,StatusMessage} from './components';
+import {MetricPair,ComparisonSummary,StatusMessage,SelectField,tupleOptions} from './components';
 import {TimeSeriesChart} from './charts';
 import {money,percent} from './format';
-import {IRR} from './definitions';
+import {IrrInfo,BenchmarkInfo} from './definitions';
 
 export type RoiChart={dates:string[];own:(number|null)[];bench?:(number|null)[];ownLabel:string;benchLabel:string;ownKey?:string;benchKey?:string;label:string;estimated?:boolean[];quality?:'estimated';resetKey?:string;zeroBaseline?:boolean};
 export type RoiProps={
@@ -15,6 +15,8 @@ export type RoiProps={
  bench:{irr:number|null|undefined;value?:number|null};
  /** 'value': balance with IRR beneath, labels hidden (Overview). 'irr': IRR beside the benchmark's IRR (Details). */
  layout:'value'|'irr';
+ /** Next to the benchmark's name in the figures (what the fund holds); the caller builds it from the page data. */
+ benchInfo?:ReactNode;
  /** Show "Excess ±x%"; a missing comparison shows `missing` instead. */
  excess?:number|null;showExcess?:boolean;missing?:ReactNode;
  /** Between the figures and the chart (Overview's period buttons). */
@@ -22,10 +24,15 @@ export type RoiProps={
  /** The value chart; undefined = no chart element at all, null = chart wanted but unavailable. */
  chart?:RoiChart|null;
 };
-export function RoiExhibit({benchmark,own,bench,layout,excess,showExcess=false,missing,between,chart}:RoiProps){
+/** The benchmark picker with an (i) beside it saying what the chosen fund holds (Overview and Details share it). */
+export function BenchmarkSelect({data,value,onChange,hideLabel}:{data:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>};value:string;onChange(symbol:string):void;hideLabel?:boolean}){
+ return <span className="ui-benchmark-pick"><SelectField label="Benchmark" tone="benchmark" hideLabel={hideLabel} value={value} options={tupleOptions(data.benchmarks)} onChange={onChange}/><BenchmarkInfo symbol={value} data={data}/></span>;
+}
+export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,chart}:RoiProps){
+ const unit=own.basis==='/year'?'a year':'for the period';
  const pair=layout==='value'
-  ?<MetricPair left={{label:own.label??'Your investments',hideLabel:true,value:money(own.value),detail:<span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{<IRR>{percent(own.irr,true)}</IRR>}</span>}} right={{label:benchmark,hideLabel:true,tone:'benchmark',value:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{<IRR>{percent(bench.irr,true)}</IRR>}</span>}}/>
-  :<MetricPair left={{label:<><IRR/>{own.since??''}</>,value:percent(own.irr,true),basis:own.basis}} right={{label:<>{benchmark} <IRR/>{own.since??''}</>,tone:'benchmark',value:percent(bench.irr,true),basis:own.basis}}/>;
+  ?<MetricPair left={{label:own.label??'Your investments',hideLabel:true,value:money(own.value),detail:<span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{percent(own.irr,true)} <small className="ui-metric-basis">IRR {unit}</small><IrrInfo/></span>}} right={{label:benchmark,hideLabel:true,tone:'benchmark',value:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{percent(bench.irr,true)} <small className="ui-metric-basis">IRR {unit}</small></span>}}/>
+  :<MetricPair left={{label:<>IRR<IrrInfo/>{own.since??''}</>,value:percent(own.irr,true),basis:own.basis}} right={{label:<>{benchmark}{benchInfo} IRR{own.since??''}</>,tone:'benchmark',value:percent(bench.irr,true),basis:own.basis}}/>;
  return <>{pair}
   {showExcess&&(excess!=null||missing===undefined?<ComparisonSummary difference={excess}>Excess {percent(excess,true)}</ComparisonSummary>:missing??null)}
   {between}

@@ -1,12 +1,18 @@
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from 'react';
 // Hover (or tap) definitions: one tooltip for a whole tab (Tax, Family). Terms carry data-def="key". `Info` and `Term`
 // carry their own words (computed text, such as a stress cell's rates) and are shown by the one app-wide `inline` instance.
-export const IRR_DEF:[string,string]=['IRR (internal rate of return)','The yearly return that accounts for when money went in and out.'];
+export const IRR_DEF:[string,string]=['IRR (internal rate of return)','Your yearly return, counting when money went in and out. Like an interest rate on everything you put in.'];
 const own=(title:string,body:string)=>({'data-def':'inline','data-def-title':title,'data-def-body':body,'aria-description':body});
 /** An (i) button: tap or hover for where a figure comes from. The glyph is CSS, so it adds no text to labels. */
 export function Info({title,children}:{title:string;children:string}){return <button type="button" className="ui-info" aria-label={`About ${title}`} {...own(title,children)}/>;}
 /** A figure or word with a dotted underline that explains itself. */
 export function Term({title,body,children}:{title:string;body:string;children:ReactNode}){return <span className="ui-term" tabIndex={0} {...own(title,body)}>{children}</span>;}
+/** The (i) beside an IRR label or figure: the one place the plain-words meaning is shown outside What if's dotted terms. */
+export const IrrInfo=()=><Info title={IRR_DEF[0]}>{IRR_DEF[1]}</Info>;
+/** The (i) beside a benchmark's name: what the fund holds, from the page data (`benchmarkHolds`). Nothing when the data has none. */
+export function BenchmarkInfo({symbol,data}:{symbol:string;data:{benchmarks:readonly (readonly [string,string])[];benchmarkHolds?:Record<string,string>}}){
+ const holds=data.benchmarkHolds?.[symbol];return holds?<Info title={data.benchmarks.find(([s])=>s===symbol)?.[1]??symbol}>{holds}</Info>:null;
+}
 export const IRR=({children='IRR'}:{children?:ReactNode})=><Term title={IRR_DEF[0]} body={IRR_DEF[1]}>{children}</Term>;
 export function useDefinitions(DEFS:Record<string,[string,string]>,inline=false){
  const opened=useRef(0);

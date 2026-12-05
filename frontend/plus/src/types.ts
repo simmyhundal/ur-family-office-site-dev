@@ -19,6 +19,8 @@ export type DashboardData = {
   schema_version: 1;
   benchmark: string;
   benchmarks: [string, string][];
+  /** What each benchmark fund holds, in plain words, by symbol (shown in an (i) beside its name). */
+  benchmarkHolds?: Record<string, string>;
   windows: [string, string][];
   overview: {
     windows?: Record<string, OverviewWindow>;

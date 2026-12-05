@@ -28,3 +28,27 @@ test('axis labels follow rounded money steps, with a tighter short-period range'
  const broad=moneyAxis([0,265000,335000],true);assert.equal(broad.step,100000);assert.deepEqual(broad.ticks,[0,100000,200000,300000,400000]);
  const short=moneyAxis([250000,265000,335000],false);assert.ok(short.lo>=200000);assert.ok(short.step<=50000);assert.ok(short.ticks.every(v=>v%short.step===0));
 });
+
+// First-visit confusions (issue 547): what the benchmark holds, what IRR means, and what period the figures cover.
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {Overview} from '../src/Overview';
+import {IRR_DEF} from '../src/ui/definitions';
+const noop=()=>{};
+const page=(period:string,extra:object={})=>renderToStaticMarkup(React.createElement(Overview,{data:{...data,benchmarkHolds:{IDX:'About 3,600 invented companies.'},...extra} as never,benchmark:'IDX',period,onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+test('Overview: an (i) by the benchmark says what it holds, read from the page data',()=>{
+ const h=page('1y');
+ assert.match(h,/data-def-title="Index"[^>]*data-def-body="About 3,600 invented companies\."/);
+ assert.doesNotMatch(page('1y',{benchmarkHolds:undefined}),/invented companies/);
+});
+test('Overview: IRR is labelled next to each figure and explained once in the shared wording',()=>{
+ const h=page('1y');
+ assert.equal((h.match(/IRR a year<\/small>/g)??[]).length,2);
+ assert.ok(h.includes(`data-def-body="${IRR_DEF[1]}"`));
+ assert.equal(IRR_DEF[1],'Your yearly return, counting when money went in and out. Like an interest rate on everything you put in.');
+});
+test('Overview: the dates the gains and returns cover show next to them, from the data',()=>{
+ assert.match(page('1y'),/Covers Nov 14, 2025 – Nov 14, 2026/);
+ assert.match(page('ytd'),/Covers Dec 31, 2025 – Nov 14, 2026/);
+ assert.match(page('inception'),/Covers Jan 1, 2020 – Nov 14, 2026/);
+});
