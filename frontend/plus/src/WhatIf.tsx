@@ -10,7 +10,7 @@ import {InputsPanel,OutputsSection} from './ui/ChoiceGate';
 import {money} from './ui/format';
 import {Info,Term,IRR} from './ui/definitions';
 import {CashFlow,type FlowSpec} from './WhatIfCashFlow';
-import {capRateOf,ranges,stress,proceeds,held,breakdown,cashflow,REFI_TEST,type Option,type WhatIfData,type WhatIfAsset,type Range,type Tax,type Inputs} from './whatif-model';
+import {capRateOf,SELLING_KINDS,ranges,stress,proceeds,held,breakdown,cashflow,REFI_TEST,type Option,type WhatIfData,type WhatIfAsset,type Range,type Tax,type Inputs} from './whatif-model';
 import type {Mix} from './next-model';
 
 export const RES='res';
@@ -53,12 +53,14 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  // Inputs on top, Outputs below (issue 495): results stay hidden behind a faded stand-in until "Show results", as the old
  // Looking back did (ChoiceGate's pieces). The page may hold `shown` so its Fine print follows it.
  const [own,setOwn]=useState(false),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
- const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null),[keepCost,setKeepCost]=useState<number|null>(null),[resCost,setResCost]=useState<number|null>(null),[divIn,setDiv]=useState<number|null>(null);
+ const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null),[keepCost,setKeepCost]=useState<number|null>(null),[resCost,setResCost]=useState<number|null>(null),[divIn,setDiv]=useState<number|null>(null),[sellIn,setSell]=useState<number|null>(null),[closeIn,setClose]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
  const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,dest=pick||RES,mix=mixes.find(m=>m.key===dest);
  const pasts=asset.past??[],past=mode==='back'?(pasts.find(p=>String(p.back)===back)??pasts[0]):undefined;
- const base=past?{...asset,...past}:asset,years0=past?past.year:now(data.asof);
+ // Selling costs (issue 564) apply to a property sold, not to a business or an account; closing costs (issue 515) to the residential purchase.
+ const sell=sellIn??d.sellCost??0,closing=closeIn??d.closeCost??0,sellsAsset=SELLING_KINDS.includes(asset.kind);
+ const base={...(past?{...asset,...past}:asset),sellCost:sellsAsset?sell:0},years0=past?past.year:now(data.asof);
  const tax:Tax={federal:taxIn?.federal??d.tax.federal,ordinary:taxIn?.ordinary??d.tax.ordinary,niit:(taxIn?.niit??true)?d.tax.niit:0,state:taxIn?.state??d.tax.state,recapture:d.tax.recapture};
  const taxNow={federal:tax.federal,ordinary:tax.ordinary,niit:tax.niit>0,state:tax.state};
  const cash=proceeds(base,tax);
@@ -83,14 +85,16 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  </Card>{ready&&flow&&flowSlot?createPortal(flow,flowSlot):null}</>;
  const rentRate=tax.ordinary+tax.niit+tax.state;
  const flowOf=(inp:Inputs,rate:(k:Key)=>number,first:string,note:string)=><CashFlow first={first} note={note} rentGrowth={inp.rentGrowth} rentRate={rentRate} year={i=>Math.floor(years0)+i}
-  specs={keys.map(k=>({key:k,label:label[k],role:ROLE[k],rows:cashflow(inp,option[k],rate(k)),property:option[k]!=='market',growth:rate(k)} as FlowSpec))}/>;
+  specs={keys.map(k=>({key:k,label:label[k],role:ROLE[k],rows:cashflow(inp,option[k],rate(k)),property:option[k]!=='market',growth:rate(k),closing:option[k]==='res'?closingPaid:0} as FlowSpec))}/>;
  const missing=(msg:string)=>layout(<StatusMessage kind="missing">{msg}</StatusMessage>,undefined,true);
  if(keys.some(k=>!source[k]))return missing('Growth history is unavailable for this choice.');
  // Residential purchase (issue 513): price = cash down (what the sale leaves) + loan. Set the price and the loan follows, or the loan and
  // the price follows. Rent is dollars a month; until set it starts at the default share of the price.
- const resLoan=price!=null?Math.max(0,price-cash):loan??Math.max(0,Math.round(cash/10000)*10000),resPrice=price??cash+resLoan;
- const rentMonth=rent??Math.round(Math.max(0,cash+resLoan)*d.res.yield/12/10)*10;
- const res={loan:resLoan,rate:rate??d.res.rate,term:term??d.res.term,income:rentMonth*12,building:d.res.building,life:d.res.life,runCost:resCost??d.runCost??0},rentGrowth=rentUp??d.rentGrowth,dividend=divIn??d.dividend??0;
+ // Closing costs come out of the cash the sale leaves: the cash down is that cash less them, and the price is (cash + loan) / (1 + closing).
+ const resLoan=price!=null?Math.max(0,price*(1+closing)-cash):loan??Math.max(0,Math.round(cash/10000)*10000),resPrice=price??(cash+resLoan)/(1+closing);
+ const buyPrice=(cash+resLoan)/(1+closing),closingPaid=buyPrice*closing;
+ const rentMonth=rent??Math.round(Math.max(0,buyPrice)*d.res.yield/12/10)*10;
+ const res={loan:resLoan,rate:rate??d.res.rate,term:term??d.res.term,income:rentMonth*12,building:d.res.building,life:d.res.life,runCost:resCost??d.runCost??0,sellCost:sell,closing},rentGrowth=rentUp??d.rentGrowth,dividend=divIn??d.dividend??0;
 
  if(mode==='back'){
   if(!past)return missing(asset.kind==='account'?'Its replay is below: check the account and show results.':'No purchase history to replay for this asset.');
@@ -117,12 +121,12 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const line=cash<=0?'Selling today would not cover the loan and tax.':overlaps(at('dest'),at('keep'))?'Middle case, all after tax. Ranges overlap: no clear winner.':'Middle case, all after tax. Ranges do not overlap.';
  // The kept asset is drawn at its value less the loan, plus rent kept, until it is sold at the end; sell choices start at the cash left today.
  const drawn={...paths,keep:{lo:held(inp,growth.keep.lo),mid:held(inp,growth.keep.mid),hi:held(inp,growth.keep.hi)}};
-const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:Math.round(b.start),growth:Math.round(b.growth),rent:Math.round(b.rent),costs:Math.round(b.costs),rentTax:Math.round(b.rentTax),divTax:Math.round(b.divTax),paydown:Math.round(b.paydown),end:Math.round(b.end)};
+const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:Math.round(b.start),growth:Math.round(b.growth),rent:Math.round(b.rent),costs:Math.round(b.costs),closing:Math.round(b.closing),selling:Math.round(b.selling),rentTax:Math.round(b.rentTax),divTax:Math.round(b.divTax),paydown:Math.round(b.paydown),end:Math.round(b.end)};
   // Tax takes the rounding, so each column adds up to the middle figure as shown.
-  return {k,property:option[k]!=='market',...r,tax:r.start+r.growth+r.rent+r.paydown-r.costs-r.rentTax-r.divTax-r.end};});
- const WHY=[['Start today','start'],['Price growth','growth'],['Rent less loan payments','rent'],['Running costs','costs'],['Tax on rent','rentTax'],['Dividend tax','divTax'],['Loan paid down','paydown'],['Tax on sale','tax']] as const;
+  return {k,property:option[k]!=='market',...r,tax:r.start+r.growth+r.rent+r.paydown-r.costs-r.rentTax-r.divTax-r.closing-r.selling-r.end};});
+ const WHY=[['Start today','start'],['Closing costs','closing'],['Price growth','growth'],['Rent less loan payments','rent'],['Running costs','costs'],['Tax on rent','rentTax'],['Dividend tax','divTax'],['Loan paid down','paydown'],['Selling costs','selling'],['Tax on sale','tax']] as const;
  const signed=(v:number)=>v>0?'+'+money(v):v<0?'−'+money(-v):money(0);
- const cellOf=(w:typeof why[number],f:typeof WHY[number][1])=>(!w.property&&(f==='rent'||f==='costs'||f==='rentTax'||f==='paydown'))||(w.property&&f==='divTax')?'—':f==='start'?money(w.start):f==='tax'?signed(-w.tax):f==='costs'?signed(-w.costs):f==='rentTax'?signed(-w.rentTax):f==='divTax'?signed(-w.divTax):signed(w[f]);
+ const cellOf=(w:typeof why[number],f:typeof WHY[number][1])=>(!w.property&&(f==='rent'||f==='costs'||f==='rentTax'||f==='paydown'||f==='selling'))||(w.property&&f==='divTax')||(f==='closing'&&w.k!=='dest')?'—':f==='start'?money(w.start):f==='tax'?signed(-w.tax):f==='costs'?signed(-w.costs):f==='rentTax'?signed(-w.rentTax):f==='divTax'?signed(-w.divTax):f==='closing'?signed(-w.closing):f==='selling'?signed(-w.selling):signed(w[f]);
  // Assumptions sliders (issue 556): bounds in shown units; dollar bounds come from today's cash and rent, never the live value, so a thumb never jumps.
  const pctField=(text:string,v:number,set:(v:number)=>void,[min,max,step]:[number,number,number],tone:Tone,info?:JSX,name?:string)=><SliderField info={info} label={text} name={name} tone={tone} value={v*100} unit="%" min={min} max={max} step={step} onChange={x=>set(x/100)}/>;
  const RUN_COST_INFO=<Info title="Running costs a year">Property tax, insurance, repairs, management and HOA, as a share of the property’s value.</Info>;
@@ -136,7 +140,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
   const loanRate=option[k]==='keep'?asset.rate:res.rate;
   const rates=t==='worst'?`Growth ${pct(g.worst)} a year, all ${horizon} years.`:t==='crash'?`Growth ${pct(g.crash!)} in year one, then ${pct(g.mid)} a year.`:`Growth ${pct(g.mid)} a year.`+(t==='refi'?` Loan rate ${pct(loanRate)}, then ${pct(loanRate+REFI_TEST.add)} from year ${REFI_TEST.year}.`:'');
   const b=breakdown(t==='refi'?{...inp,refi:REFI_TEST}:inp,option[k],series);
-  return `${rates} Tax on sale: ${money(b.tax)}.${b.rentTax>0?` Tax on rent: ${money(b.rentTax)}.`:''}${b.divTax>0?` Tax on dividends: ${money(b.divTax)}.`:''}`;};
+  return `${rates} ${b.selling>0?`Selling costs: ${money(b.selling)}. `:''}Tax on sale: ${money(b.tax)}.${b.rentTax>0?` Tax on rent: ${money(b.rentTax)}.`:''}${b.divTax>0?` Tax on dividends: ${money(b.divTax)}.`:''}`;};
  const ROWS:Record<Test,string>={mid:'Middle case',worst:`Worst 10-year yearly rate, every year for ${horizon} years`,crash:'2008-style crash in year one',refi:`Loan rate +${REFI_TEST.add*100} points at year ${REFI_TEST.year}`};
  const cell=(k:Key,t:Test,has=true)=>{const v=tests[k][t];if(v==null||!has)return <td key={k}>—</td>;
   const figure=<Term title={`${label[k]}: ${ROWS[t].toLowerCase()}`} body={used(k,t)}>{money(v)}</Term>;
@@ -155,11 +159,12 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    {k==='dest'&&option.dest==='res'&&<>
     <h4 className="ui-whatif-sub">Residential purchase</h4>
     <SliderField label="Purchase price" tone="proposal" prefix="$" step={10000} min={0} max={top} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
-    <div className="ui-facts"><div><small>Cash down</small><b>{money(cash)}</b></div></div>
-    {price!=null&&price<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
+    <div className="ui-facts"><div><small>Cash down</small><b>{money(cash-closingPaid)}</b></div>{closing>0&&<div><small>Closing costs<Info title="Closing costs paid">The closing-cost share of the price, paid out of the sale proceeds.</Info></small><b>{money(closingPaid)}</b></div>}</div>
+    {price!=null&&price*(1+closing)<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
     <SliderField label="Loan" tone="proposal" prefix="$" step={10000} min={0} max={top} value={res.loan} onChange={v=>{setLoan(v);setPrice(null);}} info={<Info title="Loan on the purchase">Default: a loan as big as the cash down, at a typical 30-year rate. Change it and the price follows.</Info>}/>
     {pctField('Rate',res.rate,setRate,[2,12,.125],'proposal',undefined,'Loan rate')}
     <SliderField label="Term" name="Loan term" tone="proposal" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
+    {pctField('Closing costs',closing,setClose,[0,5,.25],'proposal',<Info title="Closing costs">Loan fees, title, escrow and inspections when you buy, as a share of the price. Paid from the sale proceeds and added to your cost basis.</Info>,'Residential: closing costs')}
     <SliderField label="Residential, a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title="Residential rent">Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.</Info>}/>
     {pctField('Running costs a year',res.runCost,setResCost,[0,5,.1],'proposal',RUN_COST_INFO,'Residential: running costs a year')}
     {capRate(res.income,resPrice,res.runCost,'proposal')}
@@ -172,6 +177,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option, to the S&P 500’s dividends each year and to rent, after running costs, in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>)}
    <p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>
    {pctField('Rent increase a year',rentGrowth,setRentUp,[0,10,.1],'neutral',<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
+   {(sellsAsset||option.dest==='res')&&pctField('Selling costs',sell,setSell,[0,10,.5],'neutral',<Info title="Selling costs">Agent commission and transfer tax when a property is sold, as a share of the price. Lowers the taxable gain too.</Info>)}
   </fieldset>
   </div>
  </Disclosure>;
@@ -191,10 +197,11 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
 }
 /** Fine-print lines for the what-if (the page's one Fine print). */
 export const WHATIF_FINE_PRINT=['What if is hypothetical: past growth rates replayed forward, not a forecast.',
- 'Every choice is valued after tax, the same way, as if sold that year: federal, investment income and state tax on the gain, and on depreciation taken as recapture. Looking ahead draws the kept asset at its value less the loan, plus rent kept (after loan payments), until a sale at the end pays that tax; looking back values it after tax. Selling today repays the loan first. A residential purchase costs the cash the sale leaves (the cash down) plus its loan.',
+ 'Every choice is valued after tax, the same way, as if sold that year: federal, investment income and state tax on the gain, and on depreciation taken as recapture. Looking ahead draws the kept asset at its value less the loan, plus rent kept (after loan payments), until a sale at the end pays that tax; looking back values it after tax. Selling today repays the loan first. A residential purchase is paid for with the cash the sale leaves plus its loan.',
+ 'Selling costs (agent commission and transfer tax, a share of the price) come off the price of any property sold, today or at the end, before tax, and lower the taxable gain too; the S&P 500 and other portfolios have none, and neither does a business or an account sold today. Closing costs (loan fees, title, escrow and inspections, a share of the price) are paid when residential is bought, out of the sale proceeds, so the cash down is smaller for the same loan; they are added to what the property cost, which lowers the gain at sale. Both are placeholders, not quotes.',
  'Rent is a dollar amount a month before running costs, raised by one yearly increase (it does not follow the property’s value). Running costs are a yearly share of the property’s value (property tax, insurance, repairs, management and HOA together; each property has its own, a placeholder), so they grow with its value; they come off the rent each year, and the S&P 500 has none. Rent less running costs and loan payments (principal included) is added up without interest; a shortfall is money you add. Loan paid down adds the principal back. Start today is value less loan; after a sale, also less tax. Portfolios include dividends; property growth is price only, so rent counts once.',
  'Tax on rent, the same in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation, at the federal rate on rent plus NIIT plus state, paid out of the rent. A year with a loss gives no credit and nothing carries forward. A property depreciates straight-line on 80% of its price (27.5 years residential, 39 commercial) until that is used up; the kept property from what it has taken so far, the residential purchase from its price. Each year’s depreciation lowers the basis, so the sale taxes it back at the recapture rate. The S&P 500’s dividends (a share of its return, a placeholder yield) are taxed each year at the long-term rate plus NIIT plus state, then reinvested and added to what it cost, so the sale taxes only the rest of the gain; any other portfolio you pick uses the same yield.',
  'Stress tests: each choice’s worst 10-year yearly rate in its history, applied every year of the horizon; its worst 12 months of 2008–09 as year one, then the middle case; any loan refinanced 2 points higher in year 5, paid off over the months it had left.',
- 'Not modelled: selling and buying costs, passive-loss limits, a 1031 exchange (which can defer the tax when one investment property is swapped for another), inflation.',
+ 'Not modelled: passive-loss limits, a 1031 exchange (which can defer the tax when one investment property is swapped for another), inflation.',
  'Commercial property history starts in 2005, so its range covers about one cycle. A business uses small US companies as a stand-in; an account uses its own return with the S&P 500’s spread. Retirement accounts are left out: withdrawals are taxed as income.',
  'Looking back uses what actually happened, as one steady rate a year: hindsight. Its IRR runs from the cash a sale at the start would have left to the value today, with rent and any shortfall counted at the end. The asset’s own past value is an estimate (purchase price grown evenly to today’s).'];

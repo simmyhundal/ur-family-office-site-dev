@@ -3,15 +3,17 @@
 /** `federal` is the long-term rate on a gain; `ordinary` the federal rate on rent (issue 514). NIIT and state apply to both. */
 export type Tax={federal:number;ordinary:number;niit:number;state:number;recapture:number};
 export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|null;back?:Record<string,number>;windows?:number;from?:string;to?:string;source?:string};
-export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[]};
+export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[]};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
-/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560). */
-export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number};
-export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'deprYear'|'deprLeft'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;refi?:Refi};
-export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number};rentGrowth:number;runCost?:number;dividend?:number;horizons:number[]}};
+/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564). */
+export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number};
+export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;refi?:Refi};
+export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number};rentGrowth:number;runCost?:number;dividend?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
+/** The kinds sold through an agent (issue 564): a business or an account sold today pays no selling costs here. Mirrors SELLING_KINDS in the Python model. */
+export const SELLING_KINDS=['home','rental','commercial'];
 export const OPTIONS=['keep','res','market'] as const;
 export type Option=typeof OPTIONS[number];
 
@@ -29,15 +31,16 @@ export type Growth=number|number[];
 export type Refi={year:number;add:number};
 const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
 /** One year of cash flow (issue 494; src/ufo/whatif_forward.py cashflow): row 0 is today. `rent` before costs and tax; `costs` the running costs; `payments` all loan payments (principal
- * included); `interest` and `depreciation` shelter the rent; `kept` is rent less payments less rent tax so far; `value`, `loan` and `saleTax` if sold
- * that year end; `cash` = value - loan - saleTax + kept, the figure `project` gives for that year. */
-export type CashRow={year:number;rent:number;costs:number;payments:number;interest:number;depreciation:number;rentTax:number;kept:number;value:number;loan:number;saleTax:number;cash:number;divTax:number};
-function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0,rows?:CashRow[],runCost=0){
+ * included); `interest` and `depreciation` shelter the rent; `kept` is rent less payments less rent tax so far; `value`, `loan`, `sellCost` (selling costs, issue 564) and `saleTax` if sold
+ * that year end; `cash` = value - sellCost - loan - saleTax + kept, the figure `project` gives for that year. */
+export type CashRow={year:number;rent:number;costs:number;payments:number;interest:number;depreciation:number;rentTax:number;kept:number;value:number;loan:number;sellCost:number;saleTax:number;cash:number;divTax:number};
+function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0,rows?:CashRow[],runCost=0,sell=0,closing=0){
  // Rent is taxed each year (issue 514) at ordinary + NIIT + state on what is left after that year's loan interest and depreciation (no credit for a loss);
  // each year's depreciation lowers the basis and adds to what the sale recaptures. Running costs (issue 560) are runCost x the value at the start of the year,
- // taken off the rent before tax (deductible; no credit for a loss).
- const first=bal,rentRate=tax.ordinary+tax.niit+tax.state;let pot=0,v=value,accrued=0,rentTax=0,costsSum=0;const out=[v-bal-saleTax(v,basis,depr,tax)+pot];unsold?.push(v-bal);
- rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:pot,value:v,loan:bal,saleTax:saleTax(v,basis,depr,tax),cash:out[0],divTax:0});
+ // taken off the rent before tax (deductible; no credit for a loss). Selling costs (issue 564): `sell` x the value comes off the price when sold, and the gain is measured on what is left.
+ // `closing` (issue 515) is the closing cost already paid at purchase, part of `basis`; it only shows in the breakdown.
+ const first=bal,rentRate=tax.ordinary+tax.niit+tax.state;let pot=0,v=value,accrued=0,rentTax=0,costsSum=0;const out=[v-v*sell-bal-saleTax(v*(1-sell),basis,depr,tax)+pot];unsold?.push(v-bal);
+ rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:saleTax(v*(1-sell),basis,depr,tax),cash:out[0],divTax:0});
  for(let t=0;t<horizon;t++){
   if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
    let r=rate/12;
@@ -48,41 +51,42 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
   for(let m=0;m<12;m++){if(bal<=0)break;interest+=bal*rate/12;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;paid+=due;}
   const step=Math.min(deprYear,Math.max(deprLeft-accrued,0)),costs=runCost*v,dueTax=Math.max(rent-costs-interest-step,0)*rentRate;
   pot+=rent-costs-dueTax;accrued+=step;rentTax+=dueTax;costsSum+=costs;
-  bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v,basis-accrued,depr+accrued,tax);out.push(v-bal-soldTax+pot);unsold?.push(v-bal+pot);
-  rows?.push({year:t+1,rent,costs,payments:paid,interest,depreciation:step,rentTax:dueTax,kept:pot,value:v,loan:bal,saleTax:soldTax,cash:out.at(-1)!,divTax:0});
+  bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v*(1-sell),basis-accrued,depr+accrued,tax);out.push(v-v*sell-bal-soldTax+pot);unsold?.push(v-bal+pot);
+  rows?.push({year:t+1,rent,costs,payments:paid,interest,depreciation:step,rentTax:dueTax,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:soldTax,cash:out.at(-1)!,divTax:0});
  }
- if(parts)Object.assign(parts,{start:value-first,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,tax:saleTax(v,basis-accrued,depr+accrued,tax),end:out.at(-1)!});
+ if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax),end:out.at(-1)!});
  return out;
 }
-/** What selling today leaves: value less the loan and the tax. */
-export const proceeds=(a:Inputs['asset'],tax:Tax)=>a.value-a.loan-saleTax(a.value,a.basis,a.depreciation,tax);
+/** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. */
+export const proceeds=(a:Inputs['asset'],tax:Tax)=>{const net=a.value*(1-(a.sellCost??0));return net-a.loan-saleTax(net,a.basis,a.depreciation,tax);};
 /** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
 export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>,rows?:CashRow[]):number[]{
  const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
- if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0);
+ if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0);
  const cash=proceeds(a,tax);
  if(option==='market'){
   // The S&P 500 (issue 558): its dividend (a share of the value, part of the total return) is taxed each year at the gain rate; what is left is reinvested and added to the basis.
   const rate=gainRate(tax),dy=inp.dividend??0,out=[cash];let v=cash,basis=cash,divSum=0;
-  rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:cash,loan:0,saleTax:0,cash,divTax:0});
+  rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:cash,loan:0,sellCost:0,saleTax:0,cash,divTax:0});
   for(let t=0;t<h;t++){const div=v*dy,divTax=div*rate;v=v*(1+gAt(g,t))-divTax;basis+=div-divTax;divSum+=divTax;out.push(v-Math.max(v-basis,0)*rate);
-   rows?.push({year:t+1,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v,loan:0,saleTax:v-out.at(-1)!,cash:out.at(-1)!,divTax});}
-  if(parts)Object.assign(parts,{start:cash,growth:v-cash+divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:divSum,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
- const r=inp.res,loan=Math.max(r.loan,0),price=cash+loan;
+   rows?.push({year:t+1,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v,loan:0,sellCost:0,saleTax:v-out.at(-1)!,cash:out.at(-1)!,divTax});}
+  if(parts)Object.assign(parts,{start:cash,growth:v-cash+divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:divSum,closing:0,selling:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
+ // Closing costs (issue 515) come out of the cash the sale leaves, so for the loan as set the price is (cash + loan) / (1 + closing); they are added to the basis.
+ const r=inp.res,loan=Math.max(r.loan,0),close=r.closing??0,price=(cash+loan)/(1+close),paid=price*close;
  const building=price*(r.building??BUILDING_SHARE);
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price,0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows,r.runCost??0);
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price+paid,0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows,r.runCost??0,r.sellCost??0,paid);
 }
 /** The year-by-year cash flow behind one option's after-tax value (issue 494); row 0 is today, then one row a year. Mirrors src/ufo/whatif_forward.py cashflow. */
 export function cashflow(inp:Inputs,option:Option,g:Growth):CashRow[]{const rows:CashRow[]=[];project(inp,option,g,undefined,rows);return rows;}
-export type Breakdown={start:number;growth:number;paydown:number;rent:number;costs:number;rentTax:number;divTax:number;tax:number;end:number};
-/** Why an option ends where it does (issues 492, 514): start + growth + paydown + rent - costs - rentTax - divTax - tax = end; rent is before costs and tax, divTax the tax paid each year on the S&P 500's dividends (issue 558; growth is before it), tax the tax on the sale. Mirrors src/ufo/whatif_forward.py breakdown. */
+export type Breakdown={start:number;growth:number;paydown:number;rent:number;costs:number;rentTax:number;divTax:number;closing:number;selling:number;tax:number;end:number};
+/** Why an option ends where it does (issues 492, 514, 564, 515): start + growth + paydown + rent - costs - rentTax - divTax - closing - selling - tax = end; start is what the sale leaves (closing costs are paid out of it), closing the closing costs on buying residential, selling the selling costs on the final sale; rent is before costs and tax, divTax the tax paid each year on the S&P 500's dividends (issue 558; growth is before it), tax the tax on the sale. Mirrors src/ufo/whatif_forward.py breakdown. */
 export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const parts={} as Breakdown;project(inp,option,g,parts);return parts;}
 /** The keep line as drawn (issue 493): value less the loan, plus rent kept (net of loan payments), while held, before tax; at the
  * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
 export function held(inp:Inputs,g:Growth):number[]{
  const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
- const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0);
+ const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0);
  return [...unsold.slice(0,h),sold.at(-1)!];
 }
 export type Paths={lo:number[];mid:number[];hi:number[]};
