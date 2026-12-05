@@ -52,3 +52,87 @@ test('Overview: the dates the gains and returns cover show next to them, from th
  assert.match(page('ytd'),/Covers Dec 31, 2025 – Nov 14, 2026/);
  assert.match(page('inception'),/Covers Jan 1, 2020 – Nov 14, 2026/);
 });
+
+// Tap a total to see what is behind it (issue 550). Invented accounts; every figure on the page adds up from its lines.
+import {JSDOM} from 'jsdom';
+import {createRoot} from 'react-dom/client';
+import {flushSync} from 'react-dom';
+import {TotalBreakdown} from '../src/ui/components';
+import {breakdownLines} from '../src/ui/format';
+import type {Sources,SourcePart} from '../src/types';
+const part=(label:string,opening:number,deposits:number,withdrawals:number,value:number):SourcePart=>({label,opening,deposits,withdrawals,value,gain:+(value-opening-deposits+withdrawals).toFixed(2)});
+const parts=[part('Joint brokerage',600.4,100.2,0,760.65),part('Roth IRA',300.3,50.1,20.2,370.3),part('Rollover IRA',399.45,0,0,169.05)];
+const sum=(k:keyof SourcePart)=>+parts.reduce((s,p)=>s+(p[k] as number),0).toFixed(2);
+const sources:Sources={opening:sum('opening'),deposits:sum('deposits'),withdrawals:sum('withdrawals'),gain:sum('gain'),value:sum('value'),parts};
+const withParts=(p=parts,s=sources)=>({overview:{...data.overview,value:s.value,windows:{'1y':{...one,value:s.value,sources:{...s,parts:p}},ytd:{...one,value:s.value,sources:{...s,parts:p}},inception:{...one,value:s.value,sources:{...s,parts:p}}}}});
+const dollars=(t:string)=>Number(t.replace(/[−-]/,'-').replace(/[$,]/g,''));
+/** Every breakdown on the page: the figure on its button, and the lines in its panel with the Total line last. */
+function breakdowns(html:string){
+ const doc=new JSDOM(html).window.document;
+ return [...doc.querySelectorAll('button[aria-expanded][aria-controls]')].map(b=>{
+  const panel=doc.getElementById(b.getAttribute('aria-controls')!)!,lis=[...panel.querySelectorAll('ul[aria-label] > li')];
+  const total=lis.at(-1)!,lines=lis.slice(0,-1).map(li=>dollars(li.lastElementChild!.textContent!));
+  return {text:b.textContent!,expanded:b.getAttribute('aria-expanded'),hidden:panel.hasAttribute('hidden'),lines,total:dollars(total.lastElementChild!.textContent!),totalLabel:total.firstElementChild!.textContent,label:panel.querySelector('ul')!.getAttribute('aria-label')!};
+ });
+}
+test('Overview: the balance and every "where your money came from" row opens the accounts behind it, adding up to the figure',()=>{
+ const b=breakdowns(page('1y',withParts()));
+ assert.equal(b.length,6);  // balance, starting balance, deposits, withdrawals, investment gain, current value
+ for(const x of b){
+  assert.equal(x.expanded,'false');assert.ok(x.hidden);assert.equal(x.totalLabel,'Total');assert.ok(x.lines.length>=1);
+  assert.equal(x.lines.reduce((s,v)=>s+v,0),x.total,x.label);
+  assert.ok(x.text.includes('$'+Math.abs(x.total).toLocaleString('en-US')),x.label+': the button shows the figure it opens');
+ }
+ assert.deepEqual(b.map(x=>x.total),[1300,1300,150,-20,Math.round(sum('gain')),1300]);
+ assert.deepEqual(b.map(x=>x.lines.length),[3,3,2,1,3,3]);  // a line worth $0 (no withdrawals from two accounts) is left out
+ assert.match(b[0].label,/your portfolio/);assert.match(b[3].label,/withdrawals/);
+});
+test('Overview: lines that do not make up the total, or no lines at all, leave the figure plain (no button)',()=>{
+ assert.equal(breakdowns(page('1y')).length,0);
+ // Dropping an account: only figures it did not contribute to (deposits, withdrawals) still add up; the rest stay plain.
+ assert.deepEqual(breakdowns(page('1y',withParts(parts.slice(0,2)))).map(x=>x.label),['What deposits is made of','What withdrawals is made of']);
+ assert.doesNotMatch(page('1y'),/aria-expanded/);
+});
+test('breakdownLines: whole dollars that add up to the total shown, largest first; zero lines dropped; null when it does not add up',()=>{
+ const l=breakdownLines([{label:'a',value:1.4},{label:'b',value:1.4},{label:'c',value:1.4},{label:'z',value:0}],4.2)!;
+ assert.equal(l.reduce((s,i)=>s+i.value,0),4);assert.deepEqual(l.map(i=>i.label).sort(),['a','b','c']);
+ const n=breakdownLines([{label:'out',value:-20.2},{label:'out2',value:-5.3}],-25.5)!;assert.equal(n.reduce((s,i)=>s+i.value,0),-25);
+ assert.equal(breakdownLines([{label:'a',value:10}],12),null);assert.equal(breakdownLines([],0),null);assert.equal(breakdownLines([{label:'a',value:1}],NaN),null);
+});
+test('a total toggles its list with aria-expanded, by click (and so by keyboard on the native button)',()=>{
+ const dom=new JSDOM('<div id="r"></div>');Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
+ const root=createRoot(dom.window.document.getElementById('r')!);
+ flushSync(()=>root.render(React.createElement(TotalBreakdown,{label:'deposits',total:150,items:[{label:'One',value:100},{label:'Two',value:50}],children:'Deposits $150'})));
+ const btn=dom.window.document.querySelector('button')!,panel=dom.window.document.getElementById(btn.getAttribute('aria-controls')!)!;
+ assert.equal(btn.getAttribute('aria-expanded'),'false');assert.ok(panel.hidden);
+ flushSync(()=>btn.click());
+ assert.equal(btn.getAttribute('aria-expanded'),'true');assert.ok(!panel.hidden);assert.equal(panel.querySelectorAll('li').length,3);
+ flushSync(()=>btn.click());
+ assert.equal(btn.getAttribute('aria-expanded'),'false');assert.ok(panel.hidden);
+ assert.equal(dom.window.document.querySelectorAll('button').length,1);flushSync(()=>root.unmount());
+});
+// The family's groups (Public markets, Real estate, ...) on the money map: invented block, lines from the same figures as the totals.
+const family={people:[{id:'you',name:'You',sub:'A',accts:3},{id:'par',name:'Mom & Dad',sub:'B',accts:2}],
+ base:{you:{pub:1300,cash:800,cry:55},par:{pub:5000,cash:2100,cry:0}},
+ homes:[{p:'you',name:'Starter home',value:2000,bal:500},{p:'par',name:'Family house',value:7000,bal:0}],
+ banks:[{p:'you',name:'Joint checking',balance:300},{p:'you',name:'Savings',balance:500},{p:'par',name:'Parents savings',balance:2100}],
+ crypto:[{p:'you',name:'Bitcoin',flows:[],value:55}],stakes:[{p:'par',name:'The studio',pct:50,rev:1,mult:1,value:900}],now:2026.9};
+const famPage=(on:Record<string,boolean>,fam=family)=>renderToStaticMarkup(React.createElement(Overview,{data:{...data,...withParts(),family:fam} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop,sel:{on},setSel:noop}));
+test('Overview money map: each group total opens the accounts and assets behind it, adding up to the group',()=>{
+ const html=famPage({you:true,par:true}),doc=new JSDOM(html).window.document;
+ const groups=breakdowns(html).filter(x=>/^What (public markets|real estate|private business|bank cash|crypto) is made of$/.test(x.label));
+ // The map is drawn twice (wide and narrow), so each group appears twice; both lists are identical.
+ assert.equal(groups.length,10);
+ const byLabel=new Map(groups.map(g=>[g.label,g]));assert.equal(byLabel.size,5);
+ for(const g of groups){assert.equal(g.lines.reduce((s,v)=>s+v,0),g.total,g.label);assert.ok(g.lines.length>=1);}
+ assert.equal(byLabel.get('What public markets is made of')!.total,6300);
+ assert.equal(byLabel.get('What public markets is made of')!.lines.length,3+0+1);  // You's three accounts, Mom & Dad's accounts as one line
+ assert.equal(byLabel.get('What real estate is made of')!.total,8500);
+ assert.equal(byLabel.get('What bank cash is made of')!.total,2900);
+ const pubPanel=[...doc.querySelectorAll('.ui-breakdown-list')].find(u=>u.getAttribute('aria-label')==='What public markets is made of')!;
+ assert.match(pubPanel.textContent!,/Joint brokerage/);assert.match(pubPanel.textContent!,/Mom & Dad’s investment accounts \(2\)/);
+});
+test('Overview money map: choosing one person lists only their pieces',()=>{
+ const g=breakdowns(famPage({you:true,par:false})).filter(x=>x.label==='What real estate is made of');
+ assert.equal(g.length,2);assert.equal(g[0].total,1500);assert.deepEqual(g[0].lines,[1500]);
+});

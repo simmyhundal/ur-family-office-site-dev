@@ -5,7 +5,9 @@ export type Benchmark = {
   values?: number[];
 };
 
-export type Sources = {opening:number;deposits:number;withdrawals:number;gain:number;value:number};
+/** One account or asset's share of each figure; the parts add up to the totals (src/ufo/performance/dashboard.py). */
+export type SourcePart = {label:string;opening:number;deposits:number;withdrawals:number;gain:number;value:number};
+export type Sources = {opening:number;deposits:number;withdrawals:number;gain:number;value:number;parts?:SourcePart[]};
 
 export type OverviewWindow = {
   sources?: Sources;

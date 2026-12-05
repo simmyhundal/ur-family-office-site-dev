@@ -1,11 +1,13 @@
 import {useMemo} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
-import {FamilyMark,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage} from './ui/components';
-import {RoiExhibit,BenchmarkSelect} from './ui/roi';
+import {FamilyMark,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
+import {RoiExhibit,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {hasFamily,viewKey,whoWords,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,formatDate,periodWords} from './ui/format';
+import {kindBreakdowns} from './overview-breakdown';
+import type {Sources} from './types';
 type Names={family:string;plus:string};
 type Props={data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
@@ -15,6 +17,18 @@ function selected(data:DashboardData,sel?:Selection){
  if(!hasFamily(data)||!sel||!data.overview)return {shown:data,fv:undefined};
  const fv=data.family.views?.[viewKey(sel.on)];
  return {shown:fv?{...data,overview:{...data.overview,irr:fv.irr,value:fv.value,months:fv.months,values:fv.values,estimated:fv.estimated,benchmarks:fv.benchmarks,windows:fv.windows}}:data,fv};
+}
+/** The hero figures; the balance is a button that opens the accounts and assets it is made of (issue 550). */
+function HeroFigures({label,sources,roi}:{label:string;sources:Sources|null;roi:RoiProps}){
+ const b=useBreakdown({label,total:roi.own.value,items:sources?.parts?.map(p=>({label:p.label,value:p.value}))});
+ return <RoiExhibit {...roi} own={{...roi.own,valueNode:b.enabled?b.trigger(<>{money(roi.own.value)}<BreakdownChevron/></>,'ui-breakdown-value'):undefined}} afterFigures={b.panel}/>;
+}
+/** "Where your money came from": each row (and the current value) opens the accounts and assets behind its figure. */
+function SourcesRows({s}:{s:Sources}){
+ const rows:[string,number,string,'opening'|'deposits'|'withdrawals'|'gain'][]=[['Starting balance',s.opening,'var(--k5)','opening'],['Deposits',s.deposits,'var(--accent)','deposits'],['Withdrawals',-s.withdrawals,'var(--k3)','withdrawals'],[s.gain>=0?'Investment gain':'Investment loss',s.gain,s.gain>=0?'var(--up)':'var(--down)','gain']],max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
+ const items=(k:keyof Omit<Sources,'parts'>,sign=1)=>s.parts?.map(p=>({label:p.label,value:sign*p[k]}));
+ return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
+  <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
 export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
  const names:Names=(data as {planNames?:Names}).planNames??{family:'',plus:''};
@@ -27,21 +41,18 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
  const lede=compareWords(who?.subject??'Your investments are',view.comparison&&view.irr!=null&&view.comparison.irr!=null?view.irr-view.comparison.irr:null,benchmark,view.annualized&&period!=='1y'?`a year ${span}`:span);
  return <CardStack className="overview">
  <PageHeader title="Overview"/>
- {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel}/></>}
+ {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/></>}
  <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${benchmark}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark} hideLabel/></div>
- <RoiExhibit layout="value" benchmark={benchmark} own={{value:view.value,irr:view.irr,basis:view.annualized?'/year':undefined}} bench={{value:view.comparison?.value,irr:view.comparison?.irr}}
-  between={<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/></>}
-  chart={{label:'Portfolio and benchmark value over the selected period',resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
+ <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchmark,own:{value:view.value,irr:view.irr,basis:view.annualized?'/year':undefined},bench:{value:view.comparison?.value,irr:view.comparison?.irr},
+  between:<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/></>,
+  chart:{label:'Portfolio and benchmark value over the selected period',resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel:who?.title??'Your portfolio',own:view.series[0]?.values??[],estimated:view.estimated,
-   benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values}}/>
+   benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values}}}/>
  <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {benchmark} month-end prices with dividends reinvested. IRR {view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
  </Card>
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
- {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage>{(()=>{
- const s=view.sources!,rows:[string,number,string][]=[['Starting balance',s.opening,'var(--k5)'],['Deposits',s.deposits,'var(--accent)'],['Withdrawals',-s.withdrawals,'var(--k3)'],[s.gain>=0?'Investment gain':'Investment loss',s.gain,s.gain>=0?'var(--up)':'var(--down)']],max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
- return <>{rows.map(([label,value,color])=><div className="ui-source-row" key={label}><span>{label}</span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></div>)}<div className="ui-source-total"><span>Current value</span><span className="own-value">{money(s.value)}</span></div></>;
- })()}</Card>}
+ {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
  <Disclosure variant="card" title="Fine print"><p>Periods under a year are cumulative; longer ones are annualized. The benchmark gets the same opening balance and payments. Dashed purple: reconstructed history.</p>{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. Bank balances have no history, so each is held flat (0% return).</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
  </CardStack>;
 }

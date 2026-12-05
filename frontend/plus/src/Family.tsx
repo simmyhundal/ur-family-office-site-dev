@@ -1,7 +1,8 @@
 // Family: the family tab (docs/mocks/mothership-v2.html). Parents' and children's assets together, with the people toggles.
 // Shown only when the page data carries a `family` block. Invented figures in the demo. Information, not investment advice.
 import {useMemo,useState,type ReactNode} from 'react';
-import {Card,CardStack,PageHeader,Takeaway,Disclosure} from './ui/components';
+import {Card,CardStack,PageHeader,Takeaway,Disclosure,TotalBreakdown,BreakdownChevron} from './ui/components';
+import type {BreakdownItem} from './ui/format';
 import {useDefinitions,IRR_DEF} from './ui/definitions';
 import {useWidth} from './tax-sankey';
 import {amounts,advisorPaths,bizIrr,bizValue,hasHistory,homeCash,homeEq,kinds,pct,people,sum,usd,usdK,usdM,type Amounts,type FamilyData,type Selection} from './family-model';
@@ -42,12 +43,15 @@ function Sankey({ps,A,tot,width,kd}:{ps:{id:string;name:string}[];A:Record<strin
   <rect x={xR} y={RY} width={NW} height={Math.max(2,RH)} className="tot"/><text x={xR+NW+10} y={RY+RH/2+8} className="sk-big">{usdK(tot)}</text></svg>;
 }
 
-function SankeyList({ps,A,tot,kd}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds}){
+/** `drill` (Overview only, issue 550): each group's lines by kind key; the group's row then opens them. The Family tab passes none. */
+function SankeyList({ps,A,tot,kd,drill}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>}){
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0);
  return <>{ps.length>1&&<div className="sk-key">{ps.map((p,i)=><span key={p.id}><i style={{background:PERSON_TYPE('var(--ink-3)',i===0)}}/>{p.name}</span>)}</div>}
-  {T.map(t=><div className="skn-row" key={t.k}><span><i className="sw2" style={{background:t.c}}/>{t.name}</span>
+  {drill&&<p className="ui-caption">Tap a total to see what is in it.</p>}
+  {T.map(t=>{const row=<><span><i className="sw2" style={{background:t.c}}/>{t.name}{drill&&<BreakdownChevron/>}</span>
    <small>{ps.filter(p=>A[p.id][t.k]>0).map(p=>`${p.name} ${usdK(A[p.id][t.k])}`).join(' · ')}</small><b>{usdK(t.v)}</b>
-   <span className="bar" style={{display:'flex'}}>{ps.map((p,i)=><i key={p.id} style={{width:`${(A[p.id][t.k]/tot*100).toFixed(1)}%`,background:PERSON_TYPE(t.c,i===0)}}/>)}</span></div>)}
+   <span className="bar" style={{display:'flex'}}>{ps.map((p,i)=><i key={p.id} style={{width:`${(A[p.id][t.k]/tot*100).toFixed(1)}%`,background:PERSON_TYPE(t.c,i===0)}}/>)}</span></>;
+   return drill?<TotalBreakdown key={t.k} label={t.name.toLowerCase()} total={t.v} items={drill[t.k]} className="skn-row">{row}</TotalBreakdown>:<div className="skn-row" key={t.k}>{row}</div>;})}
   <div className="skn-total"><span>Total</span><span>{usd(tot)}</span></div></>;
 }
 
@@ -73,7 +77,7 @@ function AdvisorChart({d}:{d:FamilyData}){
 
 /** "Where the family's money is": who holds what, by kind (a Sankey; a list on phones).
  * Overview's first exhibit (issue 462) and the Family tab's; Family-only, so it carries the Family colour. */
-export function MoneyMapCard({data,sel,className}:{data:FamilyData;sel:Selection;className?:string}){
+export function MoneyMapCard({data,sel,className,drill}:{data:FamilyData;sel:Selection;className?:string;drill?:Record<string,BreakdownItem[]>}){
  const [ref,w]=useWidth();
  const ps=people(data,sel);if(!ps.length)return null;
  const kd=kinds(data),A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id);});
@@ -81,7 +85,8 @@ export function MoneyMapCard({data,sel,className}:{data:FamilyData;sel:Selection
  const two=ps.length===2,onlyYou=ps.length===1&&ps[0].id==='you';
  return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${two?'family':onlyYou?'your':'Mom & Dad’s'} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
    <div className="sk"><div className="sk-wide" ref={ref} role="img" aria-label={ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd}/></div>
-    <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd}/></div></div></Card>;
+    <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div></div>
+   {drill&&<div className="sk-wide sk-drill"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div>}</Card>;
 }
 
 export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:string}}){

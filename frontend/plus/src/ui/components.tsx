@@ -1,5 +1,5 @@
 import {useId,useState,type ReactNode,type HTMLAttributes} from 'react';
-import {PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput} from './format';
+import {PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput,breakdownLines,type BreakdownItem} from './format';
 export type Tone='portfolio'|'benchmark'|'proposal'|'previous'|'neutral';
 export type Quality='observed'|'estimated'|'modeled';
 /** One colour per series everywhere (issue 264): your portfolio purple, the benchmark orange (dashed), a proposed mix blue, other references gray (dotted). */
@@ -56,6 +56,23 @@ export function StatusMessage({children,kind='info'}:{children:ReactNode;kind?:'
 export function DataQualityBadge({children}:{children:ReactNode}){return <span className="ui-quality">{children}</span>;}
 /** The dates a figure covers. `lead` opens the range as a sentence ("Covers Nov 13, 2025 – Nov 13, 2026"); `precision` 'day' keeps a YTD window's Dec 31 start honest. */
 export function DataCoverage({from,to,lead,precision='month',children}:{from?:string;to?:string;lead?:string;precision?:'month'|'day';children?:ReactNode}){return <p className="ui-caption">{from&&to?`${lead?lead+' ':''}${formatDate(from,precision)} – ${formatDate(to,precision)}`:to?`As of ${formatDate(to,'day')}`:from?`Since ${formatDate(from)}`:''}{children&&<>{from||to?' · ':''}{children}</>}</p>;}
+/** Tap a total to see what is behind it (issue 550). The trigger is a button with aria-expanded; the panel is an inline list of the accounts
+ * or assets with their figures, ending in a Total line that is the total shown. The list is always in the page (hidden while closed).
+ * No button when the items do not make up the total, or there are none: the figure stays plain. `trigger(content,className)` and `panel`
+ * are separate so a figure inside another component (a Metric) can open a panel placed elsewhere. */
+export function useBreakdown({label,total,items,totalLabel='Total'}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string}){
+ const id=useId(),[open,setOpen]=useState(false);
+ const lines=items&&total!=null?breakdownLines(items,total):null;
+ const trigger=(content:ReactNode,className='')=>lines?<button type="button" className={`ui-breakdown-toggle ${className}`} aria-expanded={open} aria-controls={id} onClick={()=>setOpen(o=>!o)}>{content}</button>:<span className={className}>{content}</span>;
+ const panel=lines?<div id={id} className="ui-breakdown-panel" hidden={!open}><ul className="ui-breakdown-list" aria-label={`What ${label} is made of`}>{lines.map(l=><li key={l.label}><span>{l.label}</span><span className="own-value">{money(l.value)}</span></li>)}<li className="ui-breakdown-total"><span>{totalLabel}</span><span>{money(Math.round(total as number))}</span></li></ul></div>:null;
+ return {trigger,panel,enabled:!!lines};
+}
+export const BreakdownChevron=()=><svg className="ui-breakdown-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>;
+/** A total that opens its breakdown: the children are the figure (a row), the panel opens right below it. */
+export function TotalBreakdown({label,total,items,totalLabel,className='',children}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string;className?:string;children:ReactNode}){
+ const b=useBreakdown({label,total,items,totalLabel});
+ return <div className="ui-breakdown">{b.trigger(children,className)}{b.panel}</div>;
+}
 export function DataTable({children,label}:{children:ReactNode;label:string}){return <div className="ui-table-scroll" role="region" aria-label={label} tabIndex={0}><table className="ui-table"><caption className="ui-sr">{label}</caption>{children}</table></div>;}
 export function AllocationBreakdown({weights,names={},tone='portfolio'}:{weights:Record<string,number>;names?:Record<string,string>;tone?:Tone}){return <ul className="ui-allocation" data-tone={tone}>{Object.entries(weights).map(([s,w])=><li key={s}><span>{names[s]??s}</span><strong className="own-value">{percent(w)}</strong><span className="ui-allocation-track"><i style={{width:`${Math.max(0,Math.min(100,w*100))}%`}}/></span></li>)}</ul>;}
 export type LegendItem={label:string;role:Role;quality?:Quality;marker?:'line'|'dot'|'ring'};

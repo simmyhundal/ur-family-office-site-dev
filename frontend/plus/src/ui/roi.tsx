@@ -11,7 +11,9 @@ import {IrrInfo,BenchmarkInfo} from './definitions';
 export type RoiChart={dates:string[];own:(number|null)[];bench?:(number|null)[];ownLabel:string;benchLabel:string;ownKey?:string;benchKey?:string;label:string;estimated?:boolean[];quality?:'estimated';resetKey?:string;zeroBaseline?:boolean};
 export type RoiProps={
  benchmark:string;
- own:{irr:number|null|undefined;value?:number|null;basis?:string;label?:string;since?:string};
+ own:{irr:number|null|undefined;value?:number|null;basis?:string;label?:string;since?:string;
+  /** The balance as a ReactNode in place of the plain figure (Overview: a button that opens what the balance is made of, issue 550). 'value' layout only. */
+  valueNode?:ReactNode};
  bench:{irr:number|null|undefined;value?:number|null};
  /** 'value': balance with IRR beneath, labels hidden (Overview). 'irr': IRR beside the benchmark's IRR (Details). */
  layout:'value'|'irr';
@@ -21,6 +23,8 @@ export type RoiProps={
  excess?:number|null;showExcess?:boolean;missing?:ReactNode;
  /** Between the figures and the chart (Overview's period buttons). */
  between?:ReactNode;
+ /** Directly under the figures (the panel a `valueNode` button opens). */
+ afterFigures?:ReactNode;
  /** The value chart; undefined = no chart element at all, null = chart wanted but unavailable. */
  chart?:RoiChart|null;
 };
@@ -28,12 +32,12 @@ export type RoiProps={
 export function BenchmarkSelect({data,value,onChange,hideLabel}:{data:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>};value:string;onChange(symbol:string):void;hideLabel?:boolean}){
  return <span className="ui-benchmark-pick"><SelectField label="Benchmark" tone="benchmark" hideLabel={hideLabel} value={value} options={tupleOptions(data.benchmarks)} onChange={onChange}/><BenchmarkInfo symbol={value} data={data}/></span>;
 }
-export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,chart}:RoiProps){
+export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,afterFigures,chart}:RoiProps){
  const unit=own.basis==='/year'?'a year':'for the period';
  const pair=layout==='value'
-  ?<MetricPair left={{label:own.label??'Your investments',hideLabel:true,value:money(own.value),detail:<span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{percent(own.irr,true)} <small className="ui-metric-basis">IRR {unit}</small><IrrInfo/></span>}} right={{label:benchmark,hideLabel:true,tone:'benchmark',value:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{percent(bench.irr,true)} <small className="ui-metric-basis">IRR {unit}</small></span>}}/>
+  ?<MetricPair left={{label:own.label??'Your investments',hideLabel:true,value:own.valueNode??money(own.value),detail:<span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{percent(own.irr,true)} <small className="ui-metric-basis">IRR {unit}</small><IrrInfo/></span>}} right={{label:benchmark,hideLabel:true,tone:'benchmark',value:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{percent(bench.irr,true)} <small className="ui-metric-basis">IRR {unit}</small></span>}}/>
   :<MetricPair left={{label:<>IRR<IrrInfo/>{own.since??''}</>,value:percent(own.irr,true),basis:own.basis}} right={{label:<>{benchmark}{benchInfo} IRR{own.since??''}</>,tone:'benchmark',value:percent(bench.irr,true),basis:own.basis}}/>;
- return <>{pair}
+ return <>{pair}{afterFigures}
   {showExcess&&(excess!=null||missing===undefined?<ComparisonSummary difference={excess}>Excess {percent(excess,true)}</ComparisonSummary>:missing??null)}
   {between}
   {chart===undefined?null:chart?<TimeSeriesChart label={chart.label} resetKey={chart.resetKey} dates={chart.dates} zeroBaseline={chart.zeroBaseline}
