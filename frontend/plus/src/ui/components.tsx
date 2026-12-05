@@ -1,5 +1,5 @@
-import {useId,type ReactNode,type HTMLAttributes} from 'react';
-import {PERIODS,percent,money,formatDate,comparisonTone} from './format';
+import {useId,useState,type ReactNode,type HTMLAttributes} from 'react';
+import {PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput} from './format';
 export type Tone='portfolio'|'benchmark'|'proposal'|'previous'|'neutral';
 export type Quality='observed'|'estimated'|'modeled';
 /** One colour per series everywhere (issue 264): your portfolio purple, the benchmark orange (dashed), a proposed mix blue, other references gray (dotted). */
@@ -33,6 +33,19 @@ export function PeriodSelector({value,onChange}:{value:string;onChange(value:str
 /** A labelled number box with a unit after it ('%', '$', 'years'). Percent fields take and give whole-number percents. */
 export function NumberField({label,value,onChange,unit,step=1,min,max,prefix,info}:{info?:ReactNode;label:string;value:number;onChange(value:number):void;unit?:string;prefix?:string;step?:number;min?:number;max?:number}){
  const id=useId();return <label htmlFor={id} className="ui-number-field"><span className="ui-label">{label}{info}</span><span className="ui-number-wrap">{prefix&&<span aria-hidden="true">{prefix}</span>}<input id={id} aria-label={label} type="number" inputMode="decimal" value={Number.isFinite(value)?(step>=1?Math.round(value):+value.toFixed(3)):''} step={step} min={min} max={max} onChange={e=>{const v=parseFloat(e.target.value);if(Number.isFinite(v))onChange(v);}}/>{unit&&<span aria-hidden="true">{unit}</span>}</span></label>;}
+/** A bounded number (issue 556): a range slider with an editable number box beside it, label and (i) note above. The slider wears the
+ * section's series colour through `tone` (keep purple, buy blue, S&P 500 orange, shared neutral). Only the thumb stays inside min–max:
+ * the box shows thousands separators, takes free typing, and on blur or Enter clamps what was typed to min–max (invalid text goes back
+ * to the last value). A value set from outside (the prop) outside min–max is shown as it is. `name` is the accessible name when the visible label repeats across sections. */
+export function SliderField({label,value,onChange,min,max,step=1,unit,prefix,info,tone='neutral',name}:{label:string;value:number;onChange(value:number):void;min:number;max:number;step?:number;unit?:string;prefix?:string;info?:ReactNode;tone?:Tone;name?:string}){
+ const id=useId(),aria=name??label,ok=Number.isFinite(value),dec=step>=1?0:3,num=ok?+value.toFixed(dec):NaN;
+ const said=ok?`${prefix??''}${groupedNumber(num,dec)}${unit?(unit==='%'?'%':' '+unit):''}`:'';
+ const [draft,setDraft]=useState<string|null>(null);
+ const set=(raw:string)=>{const v=parseFloat(raw);if(Number.isFinite(v))onChange(v);};
+ const commit=()=>{if(draft==null)return;const v=parseNumberInput(draft,min,max,dec);setDraft(null);if(v!=null&&v!==num)onChange(v);};
+ return <div className="ui-slider-field" data-tone={tone}><span className="ui-slider-head"><label htmlFor={id} className="ui-label">{label}</label>{info}</span>
+  <span className="ui-slider-row"><input type="range" className="ui-slider" aria-label={aria} aria-valuetext={said} min={min} max={max} step={step} value={ok?Math.min(max,Math.max(min,value)):min} onChange={e=>{setDraft(null);set(e.target.value);}}/>
+  <span className="ui-number-wrap">{prefix&&<span aria-hidden="true">{prefix}</span>}<input id={id} aria-label={aria} type="text" inputMode="decimal" autoComplete="off" value={draft??(ok?groupedNumber(num,dec):'')} onChange={e=>setDraft(e.target.value)} onFocus={e=>e.target.select()} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')commit();else if(e.key==='Escape')setDraft(null);}}/>{unit&&<span aria-hidden="true">{unit}</span>}</span></span></div>;}
 /** 'inline' is quiet fine print; 'section' is a collapsed block of the page whose title reads as a section heading (the site's h3). */
 export function Disclosure({title,children,variant='inline',defaultOpen=false}:{title:string;children:ReactNode;variant?:'inline'|'card'|'section';defaultOpen?:boolean}){return <details className={`ui-disclosure ${variant==='card'?'card ui-card':''}${variant==='section'?'ui-disclosure-section':''}`} open={defaultOpen||undefined}><summary><span>{title}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div className="ui-disclosure-content">{children}</div></details>;}
 export type MetricSpec={label:ReactNode;value:ReactNode;detail?:ReactNode;basis?:string;tone?:Tone;className?:string;hideLabel?:boolean};

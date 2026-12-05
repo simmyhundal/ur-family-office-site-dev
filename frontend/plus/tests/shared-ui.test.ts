@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {money,percent,decimal,formatDate,duration} from '../src/ui/format';
-import {seriesStyle} from '../src/ui/components';
+import {money,percent,decimal,formatDate,duration,groupedNumber,parseNumberInput} from '../src/ui/format';
+import {seriesStyle,SliderField} from '../src/ui/components';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
 
 test('one formatting policy handles dates, precision, missing values and negative zero',()=>{
  assert.equal(money(1234.56),'$1,235');assert.equal(money(-.1),'$0');
@@ -21,6 +23,27 @@ test('series role and data quality share the same line and legend semantics',()=
  assert.equal(seriesStyle('previous','modeled').dash,'6 4');
  assert.equal(seriesStyle('portfolio','estimated').color,seriesStyle('portfolio','observed').color);
  assert.notEqual(seriesStyle('portfolio').color,seriesStyle('benchmark').color);
+});
+
+// SliderField (issue 556): one value in the slider and the box, spoken with its unit, coloured by tone; a typed value past max stays as typed.
+test('SliderField shows one value in its slider and number box, with unit, tone and kept out-of-range values',()=>{
+ const html=(p:Partial<Parameters<typeof SliderField>[0]>)=>renderToStaticMarkup(createElement(SliderField,{label:'Invented price',value:250000,onChange(){},min:0,max:500000,step:10000,prefix:'$',tone:'proposal',...p}));
+ const a=html({});
+ assert.match(a,/data-tone="proposal"/);
+ assert.match(a,/type="range"[^>]*aria-valuetext="\$250,000"[^>]*value="250000"/);
+ assert.match(a,/aria-label="Invented price" type="text" inputMode="decimal"[^>]*value="250,000"/);
+ const pct=html({label:'Invented rate',value:6.125,min:2,max:12,step:.125,prefix:undefined,unit:'%',name:'Invented loan rate'});
+ assert.match(pct,/aria-label="Invented loan rate" aria-valuetext="6\.125%"/);assert.match(pct,/<label for="[^"]+" class="ui-label">Invented rate<\/label>/);
+ const far=html({value:900000});
+ assert.match(far,/type="range"[^>]*value="500000"/);assert.match(far,/type="text"[^>]*value="900,000"/);
+ assert.match(html({label:'Invented term',value:30,min:1,max:40,step:1,prefix:undefined,unit:'years'}),/aria-valuetext="30 years"/);
+});
+
+test('number boxes group thousands, parse typed text, clamp, and reject invalid text',()=>{
+ assert.equal(groupedNumber(817491),'817,491');assert.equal(groupedNumber(6.125,3),'6.125');assert.equal(groupedNumber(30),'30');assert.equal(groupedNumber(NaN),'');
+ assert.equal(parseNumberInput('1,250,000',0,5e6),1250000);assert.equal(parseNumberInput('$817,491',0,5e6),817491);assert.equal(parseNumberInput('6.125%',2,12,3),6.125);
+ assert.equal(parseNumberInput('9,000,000',0,5e6),5e6);assert.equal(parseNumberInput('-5',0,100),0);
+ for(const bad of ['','abc','1.2.3','12k','$'])assert.equal(parseNumberInput(bad,0,100),null);
 });
 
 test('product tabs compose shared controls, tables, disclosures and charts',()=>{

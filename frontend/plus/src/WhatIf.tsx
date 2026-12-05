@@ -4,7 +4,7 @@
 // happened (hindsight). Figures from whatif-model.ts, which mirrors src/ufo/whatif_forward.py. Nothing here moves money.
 import {useState,type ReactNode} from 'react';
 import {createPortal} from 'react-dom';
-import {Card,SelectField,SegmentedControl,NumberField,Disclosure,DataTable,StatusMessage,Takeaway,CheckRow,type Role,type Option as SelectOption} from './ui/components';
+import {Card,SelectField,SegmentedControl,SliderField,Disclosure,DataTable,StatusMessage,Takeaway,CheckRow,type Role,type Tone,type Option as SelectOption} from './ui/components';
 import {BandChart} from './ui/charts';
 import {InputsPanel,OutputsSection} from './ui/ChoiceGate';
 import {money} from './ui/format';
@@ -17,6 +17,8 @@ export const RES='res';
 type Key='keep'|'dest'|'spy';
 type JSX=ReactNode;
 const ROLE:Record<Key,Role>={keep:'portfolio',dest:'proposal',spy:'benchmark'};
+/** Each Assumptions section's small kicker over the choice's name (issue 556). */
+const KICKER:Record<Key,string>={keep:'Asset to sell',dest:'Asset to buy',spy:'Compared with'};
 const SPY_KEY='fixed:SPY-100';
 const short=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(a/1e6).toFixed(2)+'M':'$'+Math.round(a/1e3)+'K';};
 const pct=(r:number)=>(r*100).toFixed(1)+'%';
@@ -121,7 +123,9 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  const WHY=[['Start today','start'],['Price growth','growth'],['Rent less loan payments','rent'],['Tax on rent','rentTax'],['Loan paid down','paydown'],['Tax on sale','tax']] as const;
  const signed=(v:number)=>v>0?'+'+money(v):v<0?'−'+money(-v):money(0);
  const cellOf=(w:typeof why[number],f:typeof WHY[number][1])=>!w.property&&(f==='rent'||f==='rentTax'||f==='paydown')?'—':f==='start'?money(w.start):f==='tax'?signed(-w.tax):f==='rentTax'?signed(-w.rentTax):signed(w[f]);
- const pctField=(text:string,v:number,set:(v:number)=>void,step=.1,info?:JSX)=><NumberField info={info} label={text} value={v*100} unit="%" step={step} onChange={x=>set(x/100)}/>;
+ // Assumptions sliders (issue 556): bounds in shown units; dollar bounds come from today's cash and rent, never the live value, so a thumb never jumps.
+ const pctField=(text:string,v:number,set:(v:number)=>void,[min,max,step]:[number,number,number],tone:Tone,info?:JSX,name?:string)=><SliderField info={info} label={text} name={name} tone={tone} value={v*100} unit="%" min={min} max={max} step={step} onChange={x=>set(x/100)}/>;
+ const top=Math.max(500000,Math.ceil(Math.max(0,cash)*4/100000)*100000),rentTop=(month:number)=>Math.max(5000,Math.ceil(month*3/1000)*1000);
  const loans:Record<Key,boolean>={keep:asset.loan>0,dest:option.dest==='res'&&res.loan>0,spy:false};
  // Each stress cell says the rate(s) it used and the tax paid on selling at the end.
  type Test='mid'|'worst'|'crash'|'refi';
@@ -136,29 +140,28 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
   return <td key={k}>{t==='mid'?<b>{figure}</b>:<>{figure}<span className="ui-caption ui-whatif-delta"> {v>=tests[k].mid?'+':'−'}{short(v-tests[k].mid)}</span></>}</td>;};
  const assumptions=<Disclosure title="Assumptions" variant="section">
   <div className="ui-whatif-levers">
-  <fieldset className="ui-fieldset"><legend>Growth a year, middle case</legend>
-   {keys.map(k=><div key={k}>{pctField(label[k],growth[k].mid,v=>setMids({...mids,[k]:v}),.1,
-    <Info title={label[k]}>{`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from?.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`}</Info>)}</div>)}
-  </fieldset>
-  {option.dest==='res'&&<fieldset className="ui-fieldset"><legend>Residential purchase</legend>
-   <NumberField label="Purchase price" prefix="$" step={10000} min={0} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
-   <div className="ui-facts"><div><small>Cash down</small><b>{money(cash)}</b></div></div>
-   {price!=null&&price<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
-   <NumberField label="Loan" prefix="$" step={10000} min={0} value={res.loan} onChange={v=>{setLoan(v);setPrice(null);}} info={<Info title="Loan on the purchase">Default: a loan as big as the cash down, at a typical 30-year rate. Change it and the price follows.</Info>}/>
-   {pctField('Rate',res.rate,setRate,.125)}
-   <NumberField label="Term" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
-  </fieldset>}
-  <fieldset className="ui-fieldset"><legend>Tax, the same for every choice</legend>
+  {keys.map(k=><fieldset key={k} className="ui-fieldset ui-whatif-group" data-tone={ROLE[k]}><legend><i className="ui-swatch" aria-hidden="true"/><span><small>{KICKER[k]}</small>{label[k]}</span></legend>
+   {pctField('Growth a year, middle case',growth[k].mid,v=>setMids({...mids,[k]:v}),[-10,15,.1],ROLE[k] as Tone,
+    <Info title={label[k]}>{`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from?.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`}</Info>,`${label[k]}: growth a year, middle case`)}
+   {k==='keep'&&<SliderField label={`${asset.name}, a month`} tone="portfolio" prefix="$" step={100} min={0} max={rentTop(base.income/12)} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Net rent">Dollars a month after costs, before loan payments and tax, as it is today. Your figures.</Info>}/>}
+   {k==='dest'&&option.dest==='res'&&<>
+    <h4 className="ui-whatif-sub">Residential purchase</h4>
+    <SliderField label="Purchase price" tone="proposal" prefix="$" step={10000} min={0} max={top} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
+    <div className="ui-facts"><div><small>Cash down</small><b>{money(cash)}</b></div></div>
+    {price!=null&&price<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
+    <SliderField label="Loan" tone="proposal" prefix="$" step={10000} min={0} max={top} value={res.loan} onChange={v=>{setLoan(v);setPrice(null);}} info={<Info title="Loan on the purchase">Default: a loan as big as the cash down, at a typical 30-year rate. Change it and the price follows.</Info>}/>
+    {pctField('Rate',res.rate,setRate,[2,12,.125],'proposal',undefined,'Loan rate')}
+    <SliderField label="Term" name="Loan term" tone="proposal" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
+    <SliderField label="Residential, a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title="Residential net rent">Dollars a month after costs, before loan payments and tax. Starts at a typical yield on the purchase price until you set it.</Info>}/>
+   </>}
+  </fieldset>)}
+  <fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
    <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
    <SelectField label="Federal rate on rent" info={<Info title="Federal rate on rent">Federal income tax on net rent, in both property choices: each year’s rent less that year’s loan interest and depreciation, never below zero. A placeholder bracket; pick yours.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
-   <CheckRow checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale and net rent, when income is above $250K filing jointly ($200K single).</Info></>}/>
-   {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),.1,<Info title="State rate">{`Applies to the gain on sale in every option and to net rent in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>)}
+   <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale and net rent, when income is above $250K filing jointly ($200K single).</Info></>}/>
+   {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option and to net rent in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>)}
    <p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>
-  </fieldset>
-  <fieldset className="ui-fieldset"><legend>Net rent, before loan payments and tax</legend>
-   <NumberField label={`${asset.name}, a month`} prefix="$" step={100} min={0} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Net rent">Dollars a month after costs, as it is today. Your figures.</Info>}/>
-   {option.dest==='res'&&<NumberField label="Residential, a month" prefix="$" step={100} min={0} value={rentMonth} onChange={setRent} info={<Info title="Residential net rent">Dollars a month after costs. Starts at a typical yield on the purchase price until you set it.</Info>}/>}
-   {pctField('Rent increase a year',rentGrowth,setRentUp,.1,<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
+   {pctField('Rent increase a year',rentGrowth,setRentUp,[0,10,.1],'neutral',<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
   </fieldset>
   </div>
  </Disclosure>;

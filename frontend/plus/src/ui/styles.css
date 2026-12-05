@@ -110,6 +110,17 @@
 @media(min-width:700px){.plus-ui .ui-whatif-controls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .plus-ui .ui-whatif-levers{display:grid;gap:8px}.plus-ui .ui-whatif-levers fieldset{display:grid;gap:10px}.plus-ui .ui-whatif tr[aria-current] th{font-weight:750}
 @media(min-width:700px){.plus-ui .ui-whatif-levers{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 24px}}
+/* SliderField (issue 556): range plus editable number box; the section's series colour comes in through data-tone (--ui-tone). */
+.plus-ui .ui-slider-field{display:grid;gap:4px;min-width:0}.plus-ui .ui-slider-head{display:flex;align-items:center;gap:4px;min-width:0}
+.plus-ui .ui-slider-row{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:12px;align-items:center}
+.plus-ui .ui-slider{width:100%;min-width:0;height:28px;margin:0;accent-color:var(--ui-tone);cursor:pointer}.plus-ui .ui-slider:focus-visible{outline:2px solid var(--ui-tone);outline-offset:3px}
+.plus-ui .ui-slider-field .ui-number-wrap:focus-within{outline-color:var(--ui-tone)}
+/* What if Assumptions: one section per choice, edged and tinted in its chart line's colour; the shared section is neutral. */
+.plus-ui fieldset.ui-whatif-group{margin:16px 0 0;padding:12px 14px 14px;border-left:4px solid var(--ui-tone);border-radius:var(--t-radius-sm,10px);background:color-mix(in srgb,var(--ui-tone) 6%,var(--surface));align-content:start;gap:12px}
+.plus-ui fieldset.ui-whatif-group legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;font-size:16px;font-weight:700;color:var(--ink)}
+.plus-ui .ui-whatif-group legend small{display:block;font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--ui-tone)}
+.plus-ui .ui-swatch{flex:none;width:12px;height:12px;border-radius:50%;background:var(--ui-tone)}
+.plus-ui .ui-whatif-sub{margin:4px 0 -4px;font-size:13px;font-weight:650;color:var(--ink-2)}
 @media(max-width:699px){.plus-ui .ui-whatif-delta{display:block}.plus-ui .ui-whatif td{white-space:nowrap}}
 /* What if, Cash flow (issue 494): one table a year per choice, scrolling sideways inside its own box on a phone. */
 .plus-ui .ui-cashflow{margin-top:16px;padding-top:12px;border-top:1px solid var(--line)}.plus-ui .ui-cashflow-title{margin:0 0 4px;font-size:15px}.plus-ui .ui-cashflow-option{margin-top:16px}.plus-ui .ui-cashflow-option>h4{margin:0 0 6px;font-size:14px;color:var(--ui-tone)}
