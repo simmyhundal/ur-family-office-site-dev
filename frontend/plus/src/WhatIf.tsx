@@ -27,17 +27,20 @@ export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 const theName=(name:string)=>'the '+name.toLowerCase().replace(/^the /,'');
 const now=(asof:string)=>+asof.slice(0,4)+(+asof.slice(5,7)-1)/12;
 
-/** Where the money goes, in a few words: 'residential', 'the S&P 500', 'US large cap 60/40'. */
-export function destWords(dest:string,mix?:Pick<Mix,'name'|'key'>){return dest===RES?'residential':mix?.key===SPY_KEY?'the S&P 500':(mix?.name.split(' · ')[0]??'the portfolio');}
+/** Where the money goes, in a few words: 'a rental property', 'the S&P 500', 'US large cap 60/40'. */
+export function destWords(dest:string,mix?:Pick<Mix,'name'|'key'>){return dest===RES?'a rental property':mix?.key===SPY_KEY?'the S&P 500':(mix?.name.split(' · ')[0]??'the portfolio');}
 /** The destination dropdown's options: residential real estate, then the page's portfolios in their own order and groups. */
 export function destOptions(mixes:Pick<Mix,'key'|'name'|'group'>[]):SelectOption[]{return [{value:RES,label:'Residential investment property',group:'Real estate'},...mixes.map(m=>({value:m.key,label:m.name,group:m.group??'Portfolios'}))];}
 
-/** The headline (14 words at most): selling for the destination against keeping the asset, middle case, in dollars. */
-export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>,gap:number,when:string,mix?:Pick<Mix,'name'|'key'>){
- const say=(d:string,k:string)=>Math.abs(gap)<500?`Selling for ${d} ends level with keeping ${k} ${when}`:`Selling for ${d} ends ${short(gap)} ${gap>0?'ahead of':'behind'} keeping ${k} ${when}`;
+/** The headline (16 words at most): the sale named first, then the dollar result against keeping, middle case. `when` is the horizon in years looking ahead ("leaves you $78K worse off in 10 years") or 'today' looking back ("Had you sold ..., you'd be $78K better off today"). Within $500 it says about even. */
+export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>,gap:number,when:number|'today',mix?:Pick<Mix,'name'|'key'>){
+ const back=when==='today',evenish=Math.abs(gap)<500,off=gap>0?'better':'worse';
+ const say=(d:string,k:string)=>back
+  ?`Had you sold ${k} for ${d}, you'd be ${evenish?'about even':`${short(gap)} ${off} off`} today`
+  :`Selling ${k} for ${d} ${evenish?'ends about even':`leaves you ${short(gap)} ${off} off`} in ${when} years`;
  let text=say(destWords(dest,mix),theName(asset.name));
- if(words(text)>14)text=say(destWords(dest,mix),'it');
- if(words(text)>14)text=say('the portfolio','it');
+ if(words(text)>16)text=say(destWords(dest,mix),'it');
+ if(words(text)>16)text=say('the portfolio','it');
  return text;
 }
 /** True when two low–high ranges overlap. */
@@ -158,7 +161,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
     <Info title={label[k]}>{`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from?.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`}</Info>,`${label[k]}: growth a year, middle case`)}
    {option[k]==='market'&&(k==='spy'||dest===SPY_KEY)&&pctField('Dividends a year',dividend,setDiv,[0,4,.1],ROLE[k] as Tone,<Info title="Dividends a year">The part of the S&P 500’s return paid as dividends. Taxed every year at the long-term rate, then reinvested.</Info>,'S&P 500: dividends a year')}
    {k==='keep'&&<>
-    <SliderField label={`${asset.name}, a month`} tone="portfolio" prefix="$" step={100} min={0} max={rentTop(base.income/12)} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Rent">Dollars a month before running costs, loan payments and tax, as it is today. Your figures.</Info>}/>
+    <SliderField label="Rent a month" name={`${asset.name}: rent a month`} tone="portfolio" prefix="$" step={100} min={0} max={rentTop(base.income/12)} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Rent">Dollars a month before running costs, loan payments and tax, as it is today. Your figures.</Info>}/>
     {inp.asset.runCost!=null&&<>{pctField('Running costs a year',inp.asset.runCost,setKeepCost,[0,5,.1],'portfolio',RUN_COST_INFO,`${asset.name}: running costs a year`)}
      {capRate(inp.asset.income,inp.asset.value,inp.asset.runCost,'portfolio')}</>}
    </>}
@@ -173,7 +176,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
     {pctField('Rate',res.rate,setRate,[2,12,.125],'proposal',undefined,'Loan rate')}
     <SliderField label="Term" name="Loan term" tone="proposal" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
     {pctField('Closing costs',closing,setClose,[0,5,.25],'proposal',<Info title="Closing costs">Loan fees, title, escrow and inspections when you buy, as a share of the price. Paid from the sale proceeds and added to your cost basis.</Info>,'Residential: closing costs')}
-    <SliderField label="Residential, a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title="Residential rent">Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.</Info>}/>
+    <SliderField label="Rent a month" name="Residential: rent a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title="Residential rent">Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.</Info>}/>
     {pctField('Running costs a year',res.runCost,setResCost,[0,5,.1],'proposal',RUN_COST_INFO,'Residential: running costs a year')}
     {capRate(res.income,resPrice,res.runCost,'proposal')}
     <CheckRow tone="proposal" checked={segOn} onChange={setSegOn} title={<>Cost segregation<Info title="Cost segregation">An engineering study splits the building into parts that wear out faster (appliances, flooring, landscaping), so more of the cost is deducted in the first years. More of it is taxed back when you sell. Needs a study and a tax adviser.</Info></>}/>
@@ -194,7 +197,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
   </div>
  </Disclosure>;
  return layout(<>
- <Takeaway tone={gap>=0?'up':'down'}>{headline(dest,asset,gap,`by ${endYear}`,mix)}</Takeaway>
+ <Takeaway tone={gap>=0?'up':'down'}>{headline(dest,asset,gap,horizon,mix)}</Takeaway>
  <p className="ui-caption">{line}</p>
  <BandChart years={years} highlight="dest" label={`Each choice from ${Math.floor(years0)} to ${endYear}, middle line and range: kept asset net of its loan plus rent until sold, sell choices after tax`} marker={{year:years.at(-1)!,value:paths.keep.mid[horizon],label:'Keep: sold, after tax',role:ROLE.keep}} bands={keys.map(k=>({key:k,label:label[k],role:ROLE[k],...drawn[k]}))}/>
  <p className="ui-caption">All endings are cash in the bank after tax.</p>

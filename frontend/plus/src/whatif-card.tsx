@@ -19,11 +19,11 @@ export const DESIGN={w:560,h:424};
 const KEYS:Key[]=['keep','dest','spy'];
 const ROLE:Record<Key,Role>={keep:'portfolio',dest:'proposal',spy:'benchmark'};
 
-/** The demo's two lines above the chart: its headline (selling for residential against keeping) and whether the ranges overlap. */
+/** The demo's two lines above the chart: its headline (selling for a rental property against keeping) and whether the ranges overlap. */
 export function cardText(item:CardItem,d:CardData){
  const h=d.horizon,end=(k:Key)=>({lo:item.bands[k].lo[h],hi:item.bands[k].hi[h]}),endYear=Math.floor(d.start+h);
  const gap=item.bands.dest.mid[h]-item.bands.keep.mid[h];
- return {gap,endYear,title:headline(RES,item,gap,`by ${endYear}`),
+ return {gap,endYear,title:headline(RES,item,gap,h),
   line:item.cash<=0?'Selling today would not cover the loan and tax.':overlaps(end('dest'),end('keep'))?'Middle case, all after tax. Ranges overlap: no clear winner.':'Middle case, all after tax. Ranges do not overlap.'};
 }
 
