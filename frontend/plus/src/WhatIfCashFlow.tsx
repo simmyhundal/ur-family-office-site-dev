@@ -24,10 +24,11 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'>,c:Ctx):str
   const paid=rows.find(r=>r.year>0&&r.loan<=.005);
   out.push(first.payments>0?`Loan payments are ${money(first.payments)} a year${paid&&paid.year<h?`; the loan is paid off in ${c.year(paid.year)}, so they stop`:paid?'; the loan is paid off in the last year':`; the loan is not paid off by ${c.year(h)}`}.`:'The loan needs no payments.');
  }
- if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: loan interest and depreciation cover it.');
+ if(first.costs>0)out.push(`Running costs start at ${money(first.costs)} a year and grow with the property’s value.`);
+ if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: running costs, loan interest and depreciation cover it.');
  else{
   const last=rows.filter(r=>r.depreciation>0).at(-1);
-  out.push(`Tax on rent is ${percent(c.rentRate)} of rent less loan interest and depreciation${rows[0].loan>0?', so it rises as interest falls':''}${last&&last.year<h?`; depreciation runs out after ${c.year(last.year)}`:''}.`);
+  out.push(`Tax on rent is ${percent(c.rentRate)} of rent less running costs, loan interest and depreciation${rows[0].loan>0?', so it rises as interest falls':''}${last&&last.year<h?`; depreciation runs out after ${c.year(last.year)}`:''}.`);
  }
  out.push(`Sale proceeds follow the property’s value, growing ${percent(s.growth)} a year.`);
  return out;
@@ -40,23 +41,25 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
  return <>
   <DataTable label={`Cash flow each year: ${name}`}>
    <thead><tr><th>Year</th>
-    {property&&<>{head('Rent','Net rent for the year, before loan payments and tax. It rises by the yearly rent increase.')}
+    {property&&<>{head('Rent','Rent for the year, before running costs, loan payments and tax. It rises by the yearly rent increase.')}
+     {head('Running costs','Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
-     {head('Tax on rent','Rent less that year’s loan interest and depreciation (never below zero), taxed at the rate for rent.')}
-     {head('Kept so far','Rent less loan payments less tax on rent, added up from the start with no interest.')}</>}
+     {head('Tax on rent','Rent less that year’s running costs, loan interest and depreciation (never below zero), taxed at the rate for rent.')}
+     {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest.')}</>}
     {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}
     {head('Tax on sale','Tax if sold at the end of the year: on the gain over what it cost, with depreciation taxed back as recapture.')}
     {head('Cash if sold','Sale proceeds, less tax on sale, plus what was kept from rent. The figures in the results tables are these.')}</tr></thead>
    <tbody>{rows.map(r=><tr key={r.year}><th>{r.year===0?first:c.year(r.year)}</th>
     {property&&<>
-     <td>{r.year===0?'—':<T title={`Rent, ${c.year(r.year)}`} body={r.year===1?'Net rent today.':`${percent(c.rentGrowth)} more than the year before.`}>{signed(r.rent)}</T>}</td>
+     <td>{r.year===0?'—':<T title={`Rent, ${c.year(r.year)}`} body={r.year===1?'Rent today.':`${percent(c.rentGrowth)} more than the year before.`}>{signed(r.rent)}</T>}</td>
+     <td>{r.year===0?'—':<T title={`Running costs, ${c.year(r.year)}`} body="The running-cost rate times the property’s value at the start of the year.">{signed(-r.costs)}</T>}</td>
      <td>{r.year===0?'—':<T title={`Loan payments, ${c.year(r.year)}`} body={`${money(r.interest)} interest and ${money(r.payments-r.interest)} principal. Loan left: ${money(r.loan)}.`}>{signed(-r.payments)}</T>}</td>
-     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.`}>{signed(-r.rentTax)}</T>}</td>
+     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.`}>{signed(-r.rentTax)}</T>}</td>
      <td>{r.year===0?'—':signed(r.kept)}</td></>}
     <td><T title={`Sale proceeds, ${c.year(r.year)}`} body={property?`Value ${money(r.value)} less loan ${money(r.loan)}.`:`Value ${money(r.value)}.`}>{money(r.value-r.loan)}</T></td>
     <td>{signed(-r.saleTax)}</td>
     <td><b>{money(r.cash)}</b></td></tr>)}
-   {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td><td>—</td><td>—</td><td>—</td></tr>}
+   {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.costs))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td><td>—</td><td>—</td><td>—</td></tr>}
    </tbody></DataTable>
   {flowNotes(s,c).map((x,i)=><p key={i} className="ui-caption">{x}</p>)}</>;
 }
