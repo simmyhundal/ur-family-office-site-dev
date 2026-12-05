@@ -17,7 +17,8 @@ const T=({title,body,children}:{title:string;body:string;children:string})=><Ter
 export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'>,c:Ctx):string[]{
  const rows=s.rows,h=rows.length-1,first=rows[1];
  if(!first)return [];
- if(!s.property)return [`Value grows ${percent(s.growth)} a year; the tax on a sale is on the gain only.`];
+ if(!s.property)return [rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
+  :`Value grows ${percent(s.growth)} a year; the tax on a sale is on the gain only.`];
  const out:string[]=[];
  out.push(first.rent>0?`Rent starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year.`:'No rent is counted.');
  if(rows[0].loan>0){
@@ -36,7 +37,7 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'>,c:Ctx):str
 
 function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
  const {rows,property}=s,sum=(f:(r:CashRow)=>number)=>rows.reduce((t,r)=>t+f(r),0),last=rows.at(-1)!;
- const name=s.label;
+ const name=s.label,divs=!property&&rows.some(r=>r.divTax>0);
  const head=(text:string,body:string)=><th><T title={`${name}: ${text.toLowerCase()}`} body={body}>{text}</T></th>;
  return <>
   <DataTable label={`Cash flow each year: ${name}`}>
@@ -46,6 +47,7 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
      {head('Tax on rent','Rent less that year’s running costs, loan interest and depreciation (never below zero), taxed at the rate for rent.')}
      {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest.')}</>}
+    {divs&&head('Dividend tax','Tax paid this year on the dividends (a share of the value at the start of the year, part of its growth), at the long-term rate plus NIIT plus state. The rest is reinvested and raises what the portfolio cost, so it is not taxed again at sale.')}
     {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}
     {head('Tax on sale','Tax if sold at the end of the year: on the gain over what it cost, with depreciation taxed back as recapture.')}
     {head('Cash if sold','Sale proceeds, less tax on sale, plus what was kept from rent. The figures in the results tables are these.')}</tr></thead>
@@ -56,10 +58,12 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
      <td>{r.year===0?'—':<T title={`Loan payments, ${c.year(r.year)}`} body={`${money(r.interest)} interest and ${money(r.payments-r.interest)} principal. Loan left: ${money(r.loan)}.`}>{signed(-r.payments)}</T>}</td>
      <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.`}>{signed(-r.rentTax)}</T>}</td>
      <td>{r.year===0?'—':signed(r.kept)}</td></>}
+    {divs&&<td>{r.year===0?'—':signed(-r.divTax)}</td>}
     <td><T title={`Sale proceeds, ${c.year(r.year)}`} body={property?`Value ${money(r.value)} less loan ${money(r.loan)}.`:`Value ${money(r.value)}.`}>{money(r.value-r.loan)}</T></td>
     <td>{signed(-r.saleTax)}</td>
     <td><b>{money(r.cash)}</b></td></tr>)}
    {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.costs))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td><td>—</td><td>—</td><td>—</td></tr>}
+   {divs&&<tr><th>Total</th><td>{signed(-sum(r=>r.divTax))}</td><td>—</td><td>—</td><td>—</td></tr>}
    </tbody></DataTable>
   {flowNotes(s,c).map((x,i)=><p key={i} className="ui-caption">{x}</p>)}</>;
 }
