@@ -123,8 +123,9 @@ test("Home leads with Plus; the second card sells Family (owner, 2026-11-27; iss
   assert.ok(!hero.includes('id="pv"'), "the sample chart is the second section, not the hero");
   // Issue 464: the second card sells Family (no price yet) and opens the demo's Family tab; the free check left Home.
   const fam = home.match(/<section class="section plus-band" id="family"[\s\S]*?<\/section>/)[0];
-  // 2026-12-04: the second card shows the What if ("Own the future"), with the demo's chart.
-  assert.match(fam, /<h2 id="fam-h">Sell the condo, <span class="grad-text">or keep it\?<\/span><\/h2>/);
+  // 2026-12-04: the second card shows the What if ("Own the future"), with the demo's chart; its asset word rotates
+  // (condo, rental, studio; tests/site/whatif-card.test.mjs), the first one in the HTML.
+  assert.match(fam, /<h2 id="fam-h">[\s\S]*Sell the <span class="nowrap"><span class="whatif-word rot-word" id="whatif-word" data-words="[^"]+">condo<\/span>,<\/span> <span class="grad-text">or keep it\?<\/span><\/span><\/h2>/);
   assert.match(fam, /src="img\/whatif-chart\.png"/);
   assert.match(fam, /PUBLIC ALPHA/); assert.doesNotMatch(fam, /\$\d/, "Home shows no Family price");
   assert.match(fam, /href="plus-demo\/"/);

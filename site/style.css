@@ -751,9 +751,13 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .try-shot .preview { margin-top: 0; }
 
 /* Home hero: rotating last word (2026-11-29) */
-.roi-word { display: block; width: fit-content; transition: opacity .28s ease, transform .28s ease; }
-.roi-word.out { opacity: 0; transform: translateY(.25em); }
-@media (prefers-reduced-motion: reduce) { .roi-word { transition: none; } }
+/* A rotating headline word (site/js/home.mjs rotate): out and back in. The hero's sits on its own line; the card's inline. */
+.rot-word { transition: opacity .28s ease, transform .28s ease; }
+.rot-word.out { opacity: 0; transform: translateY(.25em); }
+@media (prefers-reduced-motion: reduce) { .rot-word { transition: none; } }
+.roi-word { display: block; width: fit-content; }
+.whatif-word { display: inline-block; }
+#fam-h .nowrap { white-space: nowrap; }
 /* Hero Mac screen (issue 465): the Plus Details exhibit "ROI per account vs. SPY", drawn by the shared Plus components
    (js/hero-chart.mjs) over the screenshot, which stays as the fallback. Laid out at 600×375 px and scaled to the screen. */
 .mac-screen { position: relative; }
@@ -776,8 +780,8 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .plus-ui .hxr-body .ui-legend { margin: 6px 0 0; }
 .plus-ui .hxr-body .ui-date-inspector, .plus-ui .hxr-body > :nth-child(3) > .ui-status { display: none; }
 .plus-ui .hxr-note { grid-area: note; align-self: end; margin: 0 0 6px; color: var(--ink-3); font-size: 11.5px; line-height: 1.4; }
-.hxr path, .hxr circle, .hxr line { transition: d .45s var(--ease), cx .45s var(--ease), cy .45s var(--ease), x1 .45s var(--ease), x2 .45s var(--ease); }
-@media (prefers-reduced-motion: reduce) { .hxr path, .hxr circle, .hxr line { transition: none; } }
+.hxr path, .hxr circle, .hxr line, .wxc path, .wxc circle, .wxc line { transition: d .45s var(--ease), cx .45s var(--ease), cy .45s var(--ease), x1 .45s var(--ease), x2 .45s var(--ease), y1 .45s var(--ease), y2 .45s var(--ease); }
+@media (prefers-reduced-motion: reduce) { .hxr path, .hxr circle, .hxr line, .wxc path, .wxc circle, .wxc line { transition: none; } }
 
 /* Home hero line: "Go with ~~ur gut~~ Ur Family Office." in the wordmark's type (2026-11-29) */
 .gut-line s { text-decoration-thickness: 2px; color: var(--muted, inherit); }
@@ -790,6 +794,21 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .mac-wrap .mac-cap { margin-top: 6px; font-weight: 650; font-size: 1.05rem; color: var(--ink-2); max-width: none; }
 .fam-card { padding: 22px 22px 16px; }
 .fam-shot { display: block; width: 100%; height: auto; border-radius: 8px; }
+/* The card's live What if chart (js/whatif-chart.mjs, design 560×424, scaled to the box): replaces the screenshot once drawn. */
+.wx-box { position: relative; display: block; }
+.wx { display: none; }
+.wx-box.live { aspect-ratio: 560 / 424; }
+.wx-box.live .fam-shot { visibility: hidden; position: absolute; inset: 0; height: 100%; }
+.wx-box.live .wx { position: absolute; inset: 0; display: block; overflow: hidden; pointer-events: none; }
+.wx { --surface-2: #f2f4f7; --line-2: #d0d5dd; --up: #067647; --down: #b42318; --warn: #93670b; }
+@media (prefers-color-scheme: dark) { .wx { --surface-2: #1a1f27; --line-2: #363d4a; --up: #47cd89; --down: #ff8a80; --warn: #f0c560; } }
+.wx .wxc-stage { position: absolute; left: 0; top: 0; width: 560px; max-width: none; height: 424px; transform-origin: 0 0; visibility: hidden; text-align: left; }
+.wx.ready .wxc-stage { visibility: visible; }
+.wxc-top { display: flex; justify-content: space-between; gap: 12px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.plus-ui .wxc .ui-takeaway { margin: 8px 0 0; min-height: 2.5em; font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--ink); text-wrap: balance; }
+.plus-ui .wxc .ui-caption { margin: 4px 0 0; font-size: 13px; color: var(--ink-3); }
+.plus-ui .wxc .ui-legend { margin: 4px 0 0; }
+.plus-ui .wxc .ui-date-inspector { display: none; }
 .fam-sub { margin: 12px 0 0; max-width: 40ch; color: var(--ink-2); font-size: 1.05rem; }
 .fam-lead { margin: 0 0 12px; color: var(--ink-2); font-weight: 600; }
 .fam-list { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; }

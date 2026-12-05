@@ -4,13 +4,9 @@
 // Every asset shows the last 12 months against the benchmark with the same money (accounts: Details' 1-year window, which the demo
 // opens on; others: scripts/build_site_plus_demo.py asset_year), dashed where estimated. Invented household; information, not advice.
 //
-// The exhibit is laid out once at a fixed design size (600×375, the screen's 16:10) and then scaled to the screen with a
-// CSS transform. The chart measures its own width when it mounts, so the scale is applied only after that measurement
-// (two frames later), and the chart stays mounted with a fixed-size box across words, so rotating the word changes only
-// the lines, numbers and labels.
-import sharedStyles from './ui/styles.css';
-import {createRoot,type Root} from 'react-dom/client';
-import {flushSync} from 'react-dom';
+// The exhibit is laid out at a fixed design size (600×375, the screen's 16:10) and scaled to the screen by the shared
+// mountScaled (ui/stage.tsx), so rotating the word changes only the lines, numbers and labels.
+import {mountScaled} from './ui/stage';
 import {RoiExhibit,type RoiChart} from './ui/roi';
 import {formatDate} from './ui/format';
 
@@ -50,22 +46,12 @@ function Hero({item,bench}:{item:HeroItem;bench:string}){
  </div>;
 }
 
-let root:Root|null=null,stage:HTMLDivElement|null=null,bench='SPY';
+let draw:((item:HeroItem)=>void)|null=null;
 
 /** Draw the first item into `screen` and scale it to fit once the chart has measured itself. Resolves when visible. */
-export function mount(screen:HTMLElement,item:HeroItem,benchmark:string):Promise<void>{
- bench=benchmark;
- if(!document.getElementById('plus-shared-ui')){const s=document.createElement('style');s.id='plus-shared-ui';s.textContent=sharedStyles;document.head.appendChild(s);}
- stage=document.createElement('div');stage.className='plus-ui hxr-stage';screen.appendChild(stage);
- root=createRoot(stage);
- flushSync(()=>root!.render(<Hero item={item} bench={bench}/>));
- const fit=()=>{const w=screen.clientWidth;if(stage&&w)stage.style.transform=`scale(${w/DESIGN.w})`;};
- return new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
-  fit();screen.classList.add('ready');
-  if(typeof ResizeObserver!=='undefined')new ResizeObserver(fit).observe(screen);else addEventListener('resize',fit);
-  ok();
- })));
+export async function mount(screen:HTMLElement,item:HeroItem,benchmark:string):Promise<void>{
+ draw=await mountScaled(screen,DESIGN,'hxr-stage',(it:HeroItem)=><Hero item={it} bench={benchmark}/>,item);
 }
 
 /** Show another item: React updates only what changed (the lines, axis labels and figures). */
-export function update(item:HeroItem){root?.render(<Hero item={item} bench={bench}/>);}
+export function update(item:HeroItem){draw?.(item);}
