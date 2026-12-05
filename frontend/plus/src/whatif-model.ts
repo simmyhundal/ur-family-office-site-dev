@@ -6,14 +6,16 @@ export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|nu
 export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[]};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
-/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564). */
-export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number};
+/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over. */
+export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean};
 export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;refi?:Refi};
 export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number};rentGrowth:number;runCost?:number;dividend?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
 /** The kinds sold through an agent (issue 564): a business or an account sold today pays no selling costs here. Mirrors SELLING_KINDS in the Python model. */
 export const SELLING_KINDS=['home','rental','commercial'];
+/** The kinds a 1031 exchange can start from (issue 562): investment property. A home you live in, a business or an account cannot. Mirrors EXCHANGE_KINDS in the Python model. */
+export const EXCHANGE_KINDS=['rental','commercial'];
 export const OPTIONS=['keep','res','market'] as const;
 export type Option=typeof OPTIONS[number];
 
@@ -57,14 +59,18 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
  if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax),end:out.at(-1)!});
  return out;
 }
-/** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. */
-export const proceeds=(a:Inputs['asset'],tax:Tax)=>{const net=a.value*(1-(a.sellCost??0));return net-a.loan-saleTax(net,a.basis,a.depreciation,tax);};
+/** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. In a 1031 exchange (issue 562) there is no tax today. */
+export const proceeds=(a:Inputs['asset'],tax:Tax,exchange=false)=>{const net=a.value*(1-(a.sellCost??0));return net-a.loan-(exchange?0:saleTax(net,a.basis,a.depreciation,tax));};
+/** The gain a 1031 exchange defers (issue 562): the price less selling costs, over the basis (never below zero: a loss is not carried over). */
+export const deferredGain=(a:Inputs['asset'])=>Math.max(a.value*(1-(a.sellCost??0))-a.basis,0);
+/** The tax a 1031 exchange does not pay today: what selling the asset today without one would owe. */
+export const deferredTax=(a:Inputs['asset'],tax:Tax)=>proceeds(a,tax,true)-proceeds(a,tax);
 /** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
 export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>,rows?:CashRow[]):number[]{
  const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
  if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0);
- const cash=proceeds(a,tax);
+ const ex=option==='res'&&!!inp.res.exchange,cash=proceeds(a,tax,ex);
  if(option==='market'){
   // The S&P 500 (issue 558): its dividend (a share of the value, part of the total return) is taxed each year at the gain rate; what is left is reinvested and added to the basis.
   const rate=gainRate(tax),dy=inp.dividend??0,out=[cash];let v=cash,basis=cash,divSum=0;
@@ -74,8 +80,9 @@ export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdo
   if(parts)Object.assign(parts,{start:cash,growth:v-cash+divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:divSum,closing:0,selling:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
  // Closing costs (issue 515) come out of the cash the sale leaves, so for the loan as set the price is (cash + loan) / (1 + closing); they are added to the basis.
  const r=inp.res,loan=Math.max(r.loan,0),close=r.closing??0,price=(cash+loan)/(1+close),paid=price*close;
- const building=price*(r.building??BUILDING_SHARE);
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,price+paid,0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows,r.runCost??0,r.sellCost??0,paid);
+ // 1031 exchange (issue 562): the deferred gain comes off the new basis and the old depreciation carries over, so the final sale taxes both; the building share of that new basis is depreciated over `life` years (a simplification).
+ const defer=ex?deferredGain(a):0,newBasis=Math.max(price+paid-defer,0),building=(ex?newBasis:price)*(r.building??BUILDING_SHARE);
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,ex?newBasis:price+paid,ex?a.depreciation:0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows,r.runCost??0,r.sellCost??0,paid);
 }
 /** The year-by-year cash flow behind one option's after-tax value (issue 494); row 0 is today, then one row a year. Mirrors src/ufo/whatif_forward.py cashflow. */
 export function cashflow(inp:Inputs,option:Option,g:Growth):CashRow[]{const rows:CashRow[]=[];project(inp,option,g,undefined,rows);return rows;}

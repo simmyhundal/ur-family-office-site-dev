@@ -6,7 +6,7 @@ import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
 import type {CashRow} from './whatif-model';
 
-export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number};
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number};
 type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
@@ -14,7 +14,7 @@ const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+mone
 const T=({title,body,children}:{title:string;body:string;children:string})=><Term title={title} body={body}>{children}</Term>;
 
 /** The reasons the figures change from year to year, in plain words (one short line each). */
-export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'>,c:Ctx):string[]{
+export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'>,c:Ctx):string[]{
  const rows=s.rows,h=rows.length-1,first=rows[1];
  if(!first)return [];
  if(!s.property)return [rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
@@ -31,6 +31,7 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'>,
   const last=rows.filter(r=>r.depreciation>0).at(-1);
   out.push(`Tax on rent is ${percent(c.rentRate)} of rent less running costs, loan interest and depreciation${rows[0].loan>0?', so it rises as interest falls':''}${last&&last.year<h?`; depreciation runs out after ${c.year(last.year)}`:''}.`);
  }
+ if(s.deferred)out.push(`1031 exchange: no tax on today’s sale. The ${money(s.deferred)} of tax it would have cost is deferred, and Tax on sale carries it, with depreciation from both properties taxed back.`);
  if(s.closing)out.push(`Closing costs of ${money(s.closing)} are paid from the sale proceeds today and added to what the property cost.`);
  out.push(`Sale proceeds follow the property’s value, growing ${percent(s.growth)} a year.`);
  const sold=rows.at(-1)!;
