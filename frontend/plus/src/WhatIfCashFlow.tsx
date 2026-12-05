@@ -4,10 +4,10 @@
 import {DataTable,type Role} from './ui/components';
 import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
-import type {CashRow} from './whatif-model';
+import type {CashRow,LossUse} from './whatif-model';
 
 export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number};
-type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number};
+type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number;lossUse?:LossUse};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
 /** A figure that explains itself on hover or tap. */
@@ -26,6 +26,9 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'
   out.push(first.payments>0?`Loan payments are ${money(first.payments)} a year${paid&&paid.year<h?`; the loan is paid off in ${c.year(paid.year)}, so they stop`:paid?'; the loan is paid off in the last year':`; the loan is not paid off by ${c.year(h)}`}.`:'The loan needs no payments.');
  }
  if(first.costs>0)out.push(`Running costs start at ${money(first.costs)} a year and grow with the property’s value.`);
+ const lossYears=rows.filter((r,i)=>i>0&&r.carried>rows[i-1].carried).length,credit=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0);
+ if(lossYears>0)out.push(`Rent less running costs, loan interest and depreciation is negative in ${lossYears} of ${h} years. That loss is carried forward: it lowers the tax on later rent, and ${rows.at(-1)!.carried>0?`the ${money(rows.at(-1)!.carried)} left at the end lowers Tax on sale`:'all of it is used by the end'}.`);
+ if(credit>0)out.push(`Years when rent less running costs, loan interest and depreciation is negative lower other tax at ${percent(c.rentRate)}: ${money(credit)} in all, a plus under Tax on rent.`);
  if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: running costs, loan interest and depreciation cover it.');
  else{
   const last=rows.filter(r=>r.depreciation>0).at(-1);
@@ -41,7 +44,7 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'
 
 function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
  const {rows,property}=s,sum=(f:(r:CashRow)=>number)=>rows.reduce((t,r)=>t+f(r),0),last=rows.at(-1)!;
- const name=s.label,divs=!property&&rows.some(r=>r.divTax>0),sells=property&&rows.some(r=>r.sellCost>0);
+ const carries=property&&rows.some(r=>r.carried>0),name=s.label,divs=!property&&rows.some(r=>r.divTax>0),sells=property&&rows.some(r=>r.sellCost>0);
  const head=(text:string,body:string)=><th><T title={`${name}: ${text.toLowerCase()}`} body={body}>{text}</T></th>;
  return <>
   <DataTable label={`Cash flow each year: ${name}`}>
@@ -49,34 +52,36 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
     {property&&<>{head('Rent','Rent for the year, before running costs, loan payments and tax. It rises by the yearly rent increase.')}
      {head('Running costs','Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
-     {head('Tax on rent','Rent less that year’s running costs, loan interest and depreciation (never below zero), taxed at the rate for rent.')}
-     {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest.')}</>}
+     {head('Tax on rent',c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
+     {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest.')}
+     {carries&&head('Loss carried','The rental loss carried forward at the end of the year: what is left after offsetting rent. If sold, it lowers Tax on sale.')}</>}
     {divs&&head('Dividend tax','Tax paid this year on the dividends (a share of the value at the start of the year, part of its growth), at the long-term rate plus NIIT plus state. The rest is reinvested and raises what the portfolio cost, so it is not taxed again at sale.')}
     {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}
     {sells&&head('Selling costs','If sold at the end of the year: agent commission and transfer tax, a share of the property’s price. They come off before tax, so they lower the gain too.')}
-    {head('Tax on sale','Tax if sold at the end of the year: on the gain over what it cost, with depreciation taxed back as recapture.')}
+    {head('Tax on sale','Tax if sold at the end of the year: on the gain over what it cost, with depreciation taxed back as recapture, less any rental loss still carried.')}
     {head('Cash if sold','Sale proceeds, less selling costs and tax on sale, plus what was kept from rent. The figures in the results tables are these.')}</tr></thead>
    <tbody>{rows.map(r=><tr key={r.year}><th>{r.year===0?first:c.year(r.year)}</th>
     {property&&<>
      <td>{r.year===0?'—':<T title={`Rent, ${c.year(r.year)}`} body={r.year===1?'Rent today.':`${percent(c.rentGrowth)} more than the year before.`}>{signed(r.rent)}</T>}</td>
      <td>{r.year===0?'—':<T title={`Running costs, ${c.year(r.year)}`} body="The running-cost rate times the property’s value at the start of the year.">{signed(-r.costs)}</T>}</td>
      <td>{r.year===0?'—':<T title={`Loan payments, ${c.year(r.year)}`} body={`${money(r.interest)} interest and ${money(r.payments-r.interest)} principal. Loan left: ${money(r.loan)}.`}>{signed(-r.payments)}</T>}</td>
-     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.`}>{signed(-r.rentTax)}</T>}</td>
-     <td>{r.year===0?'—':signed(r.kept)}</td></>}
+     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.${r.rentTax<0?' A loss: it lowers other tax.':''}`}>{signed(-r.rentTax)}</T>}</td>
+     <td>{r.year===0?'—':signed(r.kept)}</td>
+     {carries&&<td>{r.year===0?'—':money(r.carried)}</td>}</>}
     {divs&&<td>{r.year===0?'—':signed(-r.divTax)}</td>}
     <td><T title={`Sale proceeds, ${c.year(r.year)}`} body={property?`Value ${money(r.value)} less loan ${money(r.loan)}.`:`Value ${money(r.value)}.`}>{money(r.value-r.loan)}</T></td>
     {sells&&<td>{signed(-r.sellCost)}</td>}
     <td>{signed(-r.saleTax)}</td>
     <td><b>{money(r.cash)}</b></td></tr>)}
-   {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.costs))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td><td>—</td>{sells&&<td>—</td>}<td>—</td><td>—</td></tr>}
+   {property&&<tr><th>Total</th><td>{signed(sum(r=>r.rent))}</td><td>{signed(-sum(r=>r.costs))}</td><td>{signed(-sum(r=>r.payments))}</td><td>{signed(-sum(r=>r.rentTax))}</td><td>{signed(last.kept)}</td>{carries&&<td>—</td>}<td>—</td>{sells&&<td>—</td>}<td>—</td><td>—</td></tr>}
    {divs&&<tr><th>Total</th><td>{signed(-sum(r=>r.divTax))}</td><td>—</td><td>—</td><td>—</td></tr>}
    </tbody></DataTable>
   {flowNotes(s,c).map((x,i)=><p key={i} className="ui-caption">{x}</p>)}</>;
 }
 
 /** The Fine print's Cash flow section: one table a year for each choice, middle case. `year(i)` names year i, `first` row 0. */
-export function CashFlow({specs,first,year,rentGrowth,rentRate,note}:{specs:FlowSpec[];first:string;year:Ctx['year'];rentGrowth:number;rentRate:number;note:string}){
- const c:Ctx={year,rentGrowth,rentRate};
+export function CashFlow({specs,first,year,rentGrowth,rentRate,lossUse,note}:{specs:FlowSpec[];first:string;year:Ctx['year'];rentGrowth:number;rentRate:number;lossUse?:LossUse;note:string}){
+ const c:Ctx={year,rentGrowth,rentRate,lossUse};
  return <section className="ui-cashflow" aria-labelledby="whatif-cashflow"><h3 id="whatif-cashflow" className="ui-cashflow-title">Cash flow</h3>
   <p className="ui-caption">{note}</p>
   {specs.map(s=><div key={s.key} className="ui-cashflow-option" data-tone={s.role}><h4>{s.label}</h4><FlowTable s={s} first={first} c={c}/></div>)}
