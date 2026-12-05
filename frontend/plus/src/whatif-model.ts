@@ -6,12 +6,14 @@ export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|nu
 export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[]};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
-/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over. */
-export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean};
+/** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over; `costSeg` (issue 561) the share of the building taken as short-life parts, 0 or missing for none, `bonus` the share of those parts deducted in year 1 (default `BONUS_RATE`). */
+export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean;costSeg?:number;bonus?:number};
 export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;refi?:Refi};
-export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number};rentGrowth:number;runCost?:number;dividend?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
+export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number};rentGrowth:number;runCost?:number;dividend?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
+/** Cost segregation (issue 561): the share of the building treated as short-life parts when it is on (default; the slider runs 0 to `COST_SEG_MAX`), the share of those parts deducted in year 1 as bonus depreciation (a data default: the rate depends on the law and the date the property is placed in service) and the years the rest of them depreciate over (a simplification of the 5, 7 and 15-year classes). Mirrors the Python model. */
+export const COST_SEG_SHARE=.25,COST_SEG_MAX=.4,BONUS_RATE=1,SHORT_LIFE=7;
 /** The kinds sold through an agent (issue 564): a business or an account sold today pays no selling costs here. Mirrors SELLING_KINDS in the Python model. */
 export const SELLING_KINDS=['home','rental','commercial'];
 /** The kinds a 1031 exchange can start from (issue 562): investment property. A home you live in, a business or an account cannot. Mirrors EXCHANGE_KINDS in the Python model. */
@@ -27,10 +29,11 @@ export function loanPayment(amount:number,rate:number,years:number){
  const n=Math.round(12*years),r=rate/12;
  return 12*(r===0?amount/n:amount*r/(1-Math.pow(1+r,-n)));
 }
-export function saleTax(value:number,basis:number,depreciation:number,tax:Tax){
+/** Tax on a sale. `short` (issue 561) is the part of the depreciation taken on short-life parts (cost segregation): recaptured as ordinary income, at the rate on rent, before the rest at the recapture rate. */
+export function saleTax(value:number,basis:number,depreciation:number,tax:Tax,short=0){
  const gain=value-basis;if(gain<=0)return 0;
- const recap=Math.min(Math.max(depreciation,0),gain),extra=tax.niit+tax.state;
- return recap*(tax.recapture+extra)+(gain-recap)*(tax.federal+extra);
+ const recap=Math.min(Math.max(depreciation,0),gain),extra=tax.niit+tax.state,quick=Math.min(Math.max(short,0),recap);
+ return quick*(tax.ordinary+extra)+(recap-quick)*(tax.recapture+extra)+(gain-recap)*(tax.federal+extra);
 }
 export type Growth=number|number[];
 export type Refi={year:number;add:number};
@@ -39,12 +42,15 @@ const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
  * included); `interest` and `depreciation` shelter the rent; `kept` is rent less payments less rent tax so far; `value`, `loan`, `sellCost` (selling costs, issue 564) and `saleTax` if sold
  * that year end; `cash` = value - sellCost - loan - saleTax + kept, the figure `project` gives for that year. `carried` (issue 563) is the rental loss carried forward at that year end, released at sale (it lowers `saleTax`). */
 export type CashRow={year:number;rent:number;costs:number;payments:number;interest:number;depreciation:number;rentTax:number;kept:number;value:number;loan:number;sellCost:number;saleTax:number;cash:number;divTax:number;carried:number};
-function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0,rows?:CashRow[],runCost=0,sell=0,closing=0,lossUse:LossUse=LOSS_USE){
+/** Cost segregation (issue 561) for one property: `bonus` is deducted in year 1, then `year` a year until `left` is used up. All of it counts as short-life depreciation. */
+type Seg={bonus:number;year:number;left:number};
+function property(value:number,bal:number,rate:number,payment:number,income:number,rentGrowth:number,g:Growth,basis:number,depr:number,horizon:number,tax:Tax,refi?:Refi,unsold?:number[],parts?:Partial<Breakdown>,deprYear=0,deprLeft=0,rows?:CashRow[],runCost=0,sell=0,closing=0,lossUse:LossUse=LOSS_USE,seg:Seg={bonus:0,year:0,left:0}){
  // Rent is taxed each year (issue 514) at ordinary + NIIT + state on what is left after that year's loan interest and depreciation; a loss (issue 563) is carried forward to later rent and the sale ('carry') or credited that year at the same rate ('now');
  // each year's depreciation lowers the basis and adds to what the sale recaptures. Running costs (issue 560) are runCost x the value at the start of the year,
  // taken off the rent before tax (deductible). Selling costs (issue 564): `sell` x the value comes off the price when sold, and the gain is measured on what is left.
  // `closing` (issue 515) is the closing cost already paid at purchase, part of `basis`; it only shows in the breakdown.
- const first=bal,rentRate=tax.ordinary+tax.niit+tax.state;let pot=0,v=value,accrued=0,rentTax=0,costsSum=0,carried=0;const out=[v-v*sell-bal-saleTax(v*(1-sell),basis,depr,tax)+pot];unsold?.push(v-bal);
+ // Cost segregation (issue 561): `seg` adds bonus depreciation in year 1 and a faster rest on top of the building's straight-line (`deprYear`, `deprLeft` already exclude the short-life share); `shortAcc` is what the sale recaptures as ordinary income.
+ const first=bal,rentRate=tax.ordinary+tax.niit+tax.state;let pot=0,v=value,accrued=0,shortAcc=0,remAcc=0,rentTax=0,costsSum=0,carried=0;const out=[v-v*sell-bal-saleTax(v*(1-sell),basis,depr,tax)+pot];unsold?.push(v-bal);
  rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:saleTax(v*(1-sell),basis,depr,tax),cash:out[0],divTax:0,carried:0});
  for(let t=0;t<horizon;t++){
   if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
@@ -54,15 +60,15 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
   }
   const rent=income*Math.pow(1+rentGrowth,t);let interest=0,paid=0;
   for(let m=0;m<12;m++){if(bal<=0)break;interest+=bal*rate/12;const due=Math.min(payment/12,bal*(1+rate/12));bal=bal*(1+rate/12)-due;pot-=due;paid+=due;}
-  const step=Math.min(deprYear,Math.max(deprLeft-accrued,0)),costs=runCost*v,net=rent-costs-interest-step;
+  const longStep=Math.min(deprYear,Math.max(deprLeft-(accrued-shortAcc),0)),remStep=Math.min(seg.year,Math.max(seg.left-remAcc,0)),shortStep=(t===0?seg.bonus:0)+remStep,step=longStep+shortStep,costs=runCost*v,net=rent-costs-interest-step;
   let dueTax:number;
   if(lossUse==='now')dueTax=net*rentRate;
   else{const used=Math.min(carried,Math.max(net,0));carried+=Math.max(-net,0)-used;dueTax=(Math.max(net,0)-used)*rentRate;}
-  pot+=rent-costs-dueTax;accrued+=step;rentTax+=dueTax;costsSum+=costs;
-  bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v*(1-sell),basis-accrued,depr+accrued,tax)-carried*rentRate;out.push(v-v*sell-bal-soldTax+pot);unsold?.push(v-bal+pot);
+  pot+=rent-costs-dueTax;accrued+=step;shortAcc+=shortStep;remAcc+=remStep;rentTax+=dueTax;costsSum+=costs;
+  bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v*(1-sell),basis-accrued,depr+accrued,tax,shortAcc)-carried*rentRate;out.push(v-v*sell-bal-soldTax+pot);unsold?.push(v-bal+pot);
   rows?.push({year:t+1,rent,costs,payments:paid,interest,depreciation:step,rentTax:dueTax,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:soldTax,cash:out.at(-1)!,divTax:0,carried});
  }
- if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax)-carried*rentRate,end:out.at(-1)!});
+ if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax,shortAcc)-carried*rentRate,end:out.at(-1)!});
  return out;
 }
 /** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. In a 1031 exchange (issue 562) there is no tax today. */
@@ -88,7 +94,9 @@ export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdo
  const r=inp.res,loan=Math.max(r.loan,0),close=r.closing??0,price=(cash+loan)/(1+close),paid=price*close;
  // 1031 exchange (issue 562): the deferred gain comes off the new basis and the old depreciation carries over, so the final sale taxes both; the building share of that new basis is depreciated over `life` years (a simplification).
  const defer=ex?deferredGain(a):0,newBasis=Math.max(price+paid-defer,0),building=(ex?newBasis:price)*(r.building??BUILDING_SHARE);
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,ex?newBasis:price+paid,ex?a.depreciation:0,h,tax,refi,undefined,parts,building/(r.life??RENTAL_LIFE),building,rows,r.runCost??0,r.sellCost??0,paid,inp.lossUse);
+ // Cost segregation (issue 561): `costSeg` of the building is short-life parts, `bonus` of those deducted in year 1 and the rest over SHORT_LIFE years; the remaining building depreciates over `life` as before.
+ const cs=Math.min(Math.max(r.costSeg??0,0),1),shortPart=building*cs,bonus=Math.min(Math.max(r.bonus??BONUS_RATE,0),1),longPart=building-shortPart,seg:Seg={bonus:shortPart*bonus,year:shortPart*(1-bonus)/SHORT_LIFE,left:shortPart*(1-bonus)};
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,ex?newBasis:price+paid,ex?a.depreciation:0,h,tax,refi,undefined,parts,longPart/(r.life??RENTAL_LIFE),longPart,rows,r.runCost??0,r.sellCost??0,paid,inp.lossUse,seg);
 }
 /** The year-by-year cash flow behind one option's after-tax value (issue 494); row 0 is today, then one row a year. Mirrors src/ufo/whatif_forward.py cashflow. */
 export function cashflow(inp:Inputs,option:Option,g:Growth):CashRow[]{const rows:CashRow[]=[];project(inp,option,g,undefined,rows);return rows;}
