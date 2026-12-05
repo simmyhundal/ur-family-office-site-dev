@@ -789,6 +789,8 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 /* Home: the second card sells Family (issue 464, 2026-12-02); no price yet */
 .mac-wrap .mac-cap { margin-top: 6px; font-weight: 650; font-size: 1.05rem; color: var(--ink-2); max-width: none; }
 .fam-card { padding: 22px 22px 16px; }
+.fam-shot { display: block; width: 100%; height: auto; border-radius: 8px; }
+.fam-sub { margin: 12px 0 0; max-width: 40ch; color: var(--ink-2); font-size: 1.05rem; }
 .fam-lead { margin: 0 0 12px; color: var(--ink-2); font-weight: 600; }
 .fam-list { list-style: none; padding: 0; margin: 0 0 16px; display: grid; gap: 12px; }
 .fam-list li { display: flex; align-items: center; gap: 14px; font-size: 1.05rem; }
