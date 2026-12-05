@@ -78,6 +78,7 @@
  & .plus-ui .ui-legend{font-size:12.5px;color:var(--ink-2)}
  & .plus-ui .ui-date-inspector button{border-radius:var(--t-radius-sm);background:var(--surface);font-size:20px}
  & .plus-ui .ui-disclosure>summary{font-size:13.5px}
+ & .plus-ui .ui-disclosure.ui-disclosure-section>summary{font-size:18px}
  & .plus-ui .ui-quality,& .plus-ui .ui-pill{border-radius:var(--t-radius-sm)}
 }
 /* Desktop: a top navigation row in the header, denser controls, and multi-column pages. */

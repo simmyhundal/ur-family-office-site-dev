@@ -24,8 +24,6 @@ export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 /** 'the office condo', 'the studio' (never 'the the studio'). */
 const theName=(name:string)=>'the '+name.toLowerCase().replace(/^the /,'');
 const now=(asof:string)=>+asof.slice(0,4)+(+asof.slice(5,7)-1)/12;
-/** Assumptions start open on wider screens and closed on phones (the controls' own 700px breakpoint). */
-const wide=()=>typeof window!=='undefined'&&!!window.matchMedia?.('(min-width:700px)').matches;
 
 /** Where the money goes, in a few words: 'residential', 'the S&P 500', 'US large cap 60/40'. */
 export function destWords(dest:string,mix?:Pick<Mix,'name'|'key'>){return dest===RES?'residential':mix?.key===SPY_KEY?'the S&P 500':(mix?.name.split(' · ')[0]??'the portfolio');}
@@ -52,7 +50,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const [taxIn,setTax]=useState<{federal:number;ordinary:number;niit:boolean;state:number}|null>(null);
  // Inputs on top, Outputs below (issue 495): results stay hidden behind a faded stand-in until "Show results", as the old
  // Looking back did (ChoiceGate's pieces). The page may hold `shown` so its Fine print follows it.
- const [own,setOwn]=useState(false),[openAssumptions]=useState(wide),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
+ const [own,setOwn]=useState(false),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
  const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
@@ -136,7 +134,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  const cell=(k:Key,t:Test,has=true)=>{const v=tests[k][t];if(v==null||!has)return <td key={k}>—</td>;
   const figure=<Term title={`${label[k]}: ${ROWS[t].toLowerCase()}`} body={used(k,t)}>{money(v)}</Term>;
   return <td key={k}>{t==='mid'?<b>{figure}</b>:<>{figure}<span className="ui-caption ui-whatif-delta"> {v>=tests[k].mid?'+':'−'}{short(v-tests[k].mid)}</span></>}</td>;};
- const assumptions=<Disclosure title="Assumptions" defaultOpen={openAssumptions}>
+ const assumptions=<Disclosure title="Assumptions" variant="section">
   <div className="ui-whatif-levers">
   <fieldset className="ui-fieldset"><legend>Growth a year, middle case</legend>
    {keys.map(k=><div key={k}>{pctField(label[k],growth[k].mid,v=>setMids({...mids,[k]:v}),.1,
