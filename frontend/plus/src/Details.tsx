@@ -3,6 +3,7 @@ import {IrrInfo,BenchmarkInfo} from './ui/definitions';
 import {deriveView} from './model';
 import {selectedRisk,selectedStats,type DetailsData,latestValue,type Stats} from './details-model';
 import type {DashboardData} from './types';
+import {CompanyStock} from './CompanyStock';
 import {hasFamily,type FamilyAsset,type Selection} from './family-model';
 import {FamilyMark,PeopleToggles,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,Takeaway,SourceLine,compareWords} from './ui/components';
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
@@ -42,6 +43,7 @@ function initialSelection(keys:string[]):string|undefined{const h=typeof locatio
 export function Details({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
  // Family assets follow the people selected on Overview (issue 462): the same toggles sit above the ROI exhibit.
  const fam=hasFamily(data)?data.family:undefined;
+ const stocks=(fam?.stock??[]).filter(s=>!sel||sel.on[s.p]!==false);
  const accounts=(data.entities??[]).filter(e=>e.kind==='account'),assets=(fam?.assets??[]).filter(a=>!sel||sel.on[a.p]!==false);
  const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  const [selected,setSelected]=useState(()=>initialSelection([...accounts.map(e=>e.label),...assets.map(assetKey)])??accounts[0]?.label??''),asset=assets.find(a=>assetKey(a)===selected),entity=asset?undefined:accounts.find(e=>e.label===selected)??accounts[0];
@@ -68,6 +70,7 @@ export function Details({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:
  </>}</>}
  {asset&&<div data-tier="family"><p className="ui-caption"><FamilyMark name={(data as {planNames?:{family:string}}).planNames?.family??'Family'}/> {asset.owner??''}</p><AssetView a={asset} benchmark={benchmark} benchInfo={benchInfo}/></div>}
  </Card>
+ {stocks.map(s=><CompanyStock key={`${s.p}:${s.ticker}`} data={fam!} stock={s} family={(data as {planNames?:{family:string}}).planNames?.family??'Family'}/>)}
  <Disclosure title="Fine print" variant="card"><p>Excess IRR: the account’s IRR minus the benchmark’s, with the same payments. Periods under a year are cumulative. Short purple dashes: estimated history.</p>{assets.length>0&&<p>Family assets: home and business values are your estimate; crypto is valued at public prices. IRR is since purchase, from the dated money put in (down payment, mortgage payments and property tax; a rental’s net rent and a lived-in home’s rent saved count as money out; a business counts pay given up) and today’s value; {benchmark} gets the same money on the same dates. The period buttons don’t apply to them. Sharpe and value chart for homes and businesses: n/a: no market prices. Bank accounts show value only.</p>}{assets.some(a=>a.rent_saved?.estimated)&&<p>Estimated rent saved: 0.4% of the home’s value a month (about 5% a year), using the value each year. Type your own in the family file (rent_saved_monthly).</p>}</Disclosure>
  </CardStack>;
 }

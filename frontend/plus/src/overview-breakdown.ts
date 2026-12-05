@@ -18,6 +18,7 @@ export function kindBreakdowns(d:FamilyData,sel:Selection,windows?:Record<string
   if(p.id===me&&own.length&&Math.abs(own.reduce((s,i)=>s+i.value,0)-total)<=1)return own;
   return total?[{label:`${p.name}’s investment accounts (${p.accts})`,value:total}]:[];
  });
+ pub.push(...(d.stock??[]).filter(x=>ids.has(x.p)).map(x=>({label:`${x.name} (${x.ticker}), company stock`,value:x.value})));
  const stakes=(d.stakes??[]).filter(x=>ids.has(x.p)).map(x=>({label:x.name,value:x.value}));
  const biz=d.biz&&ids.has(d.biz.p)?[{label:d.biz.name??'The studio',value:d.biz.value}]:[];
  return {
