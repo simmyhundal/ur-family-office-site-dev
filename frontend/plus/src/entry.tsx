@@ -15,7 +15,7 @@ import type {DashboardData} from './types';
 
 type Snapshot={data:DashboardData;benchmark:string;period:string};
 declare global {interface Window {
-  UFOBridge:{snapshot():Snapshot;benchmark(value:string):void;period(value:string):void;navigate(value:string):void};
+  UFOBridge:{snapshot():Snapshot;benchmark(value:string):void;period(value:string):void;navigate(value:string):void;refresh?():void};
   UFOPilot:{ready():void;fail():void;select(mode:'legacy'|'react'):void};
 }}
 function Pilot(){
@@ -30,7 +30,7 @@ function Pilot(){
     window.UFOPilot.ready();
     return()=>window.removeEventListener('ufo:state',update);
   },[]);
-  const props={...state,sel,setSel,onBenchmark:(value:string)=>window.UFOBridge.benchmark(value),onPeriod:(value:string)=>window.UFOBridge.period(value),onNavigate:(value:string)=>window.UFOBridge.navigate(value)};
+  const props={...state,sel,setSel,onBenchmark:(value:string)=>window.UFOBridge.benchmark(value),onPeriod:(value:string)=>window.UFOBridge.period(value),onNavigate:(value:string)=>window.UFOBridge.navigate(value),onRefresh:window.UFOBridge.refresh?()=>window.UFOBridge.refresh?.():undefined};
   const details=document.getElementById('react-details');
   const next=document.getElementById('react-next'),tax=document.getElementById('react-tax'),family=document.getElementById('react-family');
   return <>{tip&&createPortal(tip,document.body)}<Overview {...props}/>{family&&(state.data as unknown as {family?:FamilyData}).family&&createPortal(<Family data={(state.data as unknown as {family?:FamilyData}).family} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}{tax&&createPortal(<Tax data={(state.data as unknown as {tax?:TaxData}).tax}/>,tax)}{details&&createPortal(<Details {...props}/>,details)}{next&&createPortal(<NextSteps data={state.data} benchmark={state.benchmark} onBenchmark={props.onBenchmark} onNavigate={props.onNavigate}/>,next)}</>;

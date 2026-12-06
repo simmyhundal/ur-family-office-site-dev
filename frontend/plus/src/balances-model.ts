@@ -1,0 +1,19 @@
+/** How fresh each account's balance is. Dates are the account's own "as of"; today comes from the page data, never the clock. */
+export type BalanceSource='link'|'export'|'statement'|'manual';
+export type BalanceRow={label:string;value:number;as_of:string;source:BalanceSource};
+export type BalancesData={today:string;rows:BalanceRow[]};
+/** Older than this many days is stale. */
+export const STALE_DAYS=35;
+/** Plain words for where a balance came from. */
+export const SOURCE_WORDS:Record<BalanceSource,string>={link:'bank link',export:'export',statement:'statement',manual:'you entered'};
+const day=(iso:string)=>/^\d{4}-\d{2}-\d{2}$/.test(iso)?Date.parse(iso+'T00:00:00Z'):NaN;
+/** Whole days from `asOf` to `today`; null when either date is unreadable. Never negative. */
+export function daysOld(asOf:string,today:string):number|null{const d=(day(today)-day(asOf))/864e5;return Number.isFinite(d)?Math.max(0,Math.round(d)):null;}
+/** A balance with no readable date cannot be called fresh. */
+export const isStale=(days:number|null)=>days==null||days>STALE_DAYS;
+export type BalanceLine=BalanceRow&{days:number|null;stale:boolean};
+export function balancesView(b:BalancesData){
+ const rows:BalanceLine[]=b.rows.filter(r=>Number.isFinite(r.value)).map(r=>{const days=daysOld(r.as_of,b.today);return {...r,days,stale:isStale(days)};});
+ const stale=rows.filter(r=>r.stale).length,total=rows.reduce((s,r)=>s+r.value,0);
+ return {rows,total,stale,count:rows.length};
+}

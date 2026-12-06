@@ -1,3 +1,4 @@
+import type {BalancesData} from './balances-model';
 export type Benchmark = {
   value: number | null;
   irr: number | null;
@@ -18,6 +19,8 @@ export type OverviewWindow = {
 
 export type DashboardData = {
   pendingAccounts?: string[];
+  /** How fresh each account's balance is (Overview's Balances card); absent when the page cannot say. */
+  balances?: BalancesData;
   schema_version: 1;
   benchmark: string;
   benchmarks: [string, string][];

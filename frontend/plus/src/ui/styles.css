@@ -150,3 +150,4 @@
 .plus-ui .ui-breakdown-list li>span:first-child{min-width:0;overflow-wrap:anywhere}
 .plus-ui .ui-breakdown-list li>span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap}
 .plus-ui .ui-breakdown-list .ui-breakdown-total{border-bottom:0;border-top:2px solid var(--ink);font-weight:700;color:var(--ink)}
+.plus-ui .overview-balances .ui-table th[scope=row]{color:var(--ink);font-weight:650}.plus-ui .overview-balances .ui-table th .ui-caption{margin:2px 0 0;font-weight:450;color:var(--ink-3);font-size:12px}

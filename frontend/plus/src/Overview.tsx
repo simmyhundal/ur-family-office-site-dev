@@ -8,8 +8,11 @@ import {MoneyMapCard} from './Family';
 import {money,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
 import type {Sources} from './types';
+import {Balances} from './Balances';
 type Names={family:string;plus:string};
 type Props={data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
+ /** Pulls the latest balances (the installed app wires it; the website demo does not, so the button only explains). */
+ onRefresh?():void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
  sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
 /** The household's Overview swapped for the selected people's (accounts plus their homes, business and other accounts). */
@@ -30,7 +33,7 @@ function SourcesRows({s}:{s:Sources}){
  return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
   <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
-export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
+export function Overview({data,benchmark,period,onBenchmark,onPeriod,onRefresh,sel,setSel}:Props){
  const names:Names=(data as {planNames?:Names}).planNames??{family:'',plus:''};
  const {shown,fv}=useMemo(()=>selected(data,sel),[data,sel]);
  const view=useMemo(()=>deriveView(shown,benchmark,period),[shown,benchmark,period]);const o=data.overview;
@@ -50,6 +53,7 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values}}}/>
  <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {benchmark} month-end prices with dividends reinvested. IRR {view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
  </Card>
+ {data.balances&&<Balances data={data.balances} onRefresh={onRefresh}/>}
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
  {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
