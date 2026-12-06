@@ -29,6 +29,8 @@ export type DashboardData = {
   windows: [string, string][];
   overview: {
     windows?: Record<string, OverviewWindow>;
+    /** Value by asset class at each year's last point on the line (src/ufo/performance/dashboard.py overview_balance); absent when an account has no class. */
+    years?: import('./family-model').YearEnd[];
     value: number;
     irr: number | null;
     accounts: number;

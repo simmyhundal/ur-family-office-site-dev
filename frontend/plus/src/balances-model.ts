@@ -1,7 +1,8 @@
 /** How fresh each account's balance is. Dates are the account's own "as of"; today comes from the page data, never the clock. */
 export type BalanceSource='link'|'export'|'statement'|'manual';
 export type BalanceRow={label:string;value:number;as_of:string;source:BalanceSource};
-export type BalancesData={today:string;rows:BalanceRow[]};
+/** `refresh_note`: what the Refresh button says on a page that cannot run the refresh itself (the installed app's saved report names its menu item). */
+export type BalancesData={today:string;rows:BalanceRow[];refresh_note?:string};
 /** Older than this many days is stale. */
 export const STALE_DAYS=35;
 /** Plain words for where a balance came from. */

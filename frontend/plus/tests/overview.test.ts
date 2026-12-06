@@ -136,3 +136,16 @@ test('Overview money map: choosing one person lists only their pieces',()=>{
  const g=breakdowns(famPage({you:true,par:false})).filter(x=>x.label==='What real estate is made of');
  assert.equal(g.length,2);assert.equal(g[0].total,1500);assert.deepEqual(g[0].lines,[1500]);
 });
+// The installed app's accounts-only page: yearly columns by class come from the overview itself (no family block needed).
+test('Overview: yearly columns by asset class draw from the accounts-only overview, and are absent when it has none',()=>{
+ const years=[{date:'2025-12-31',by:{pub:1150}},{date:'2026-11-14',by:{pub:1300}}];
+ const withYears=page('inception',{overview:{...data.overview,years}});
+ assert.match(withYears,/By asset class/);assert.match(withYears,/class="ui-columns"/);
+ assert.doesNotMatch(page('inception'),/By asset class/);
+});
+test('Overview: the By asset class note shows with the columns, and names the money map only when there is one',()=>{
+ const years=[{date:'2025-12-31',by:{pub:1150}},{date:'2026-11-14',by:{pub:1300}}];
+ const h=page('inception',{overview:{...data.overview,years}});
+ assert.match(h,/By asset class: one column a year/);assert.doesNotMatch(h,/split as on the money map/);
+ assert.doesNotMatch(page('inception'),/By asset class: one column/);
+});

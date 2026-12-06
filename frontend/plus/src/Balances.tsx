@@ -12,7 +12,7 @@ export function Balances({data,onRefresh}:{data:BalancesData;onRefresh?:()=>void
  return <Card className="overview-balances">
   <Takeaway>{`${money(v.total)} across ${n} · ${v.stale?`${v.stale} need${v.stale===1?'s':''} a refresh`:'all fresh'}`}</Takeaway>
   <CardHeader title="Balances" action={<button type="button" className="ui-button" onClick={()=>{if(onRefresh)onRefresh();else setNote(true);}}>Refresh balances</button>}/>
-  {note&&!onRefresh&&<StatusMessage>{REFRESH_NOTE}</StatusMessage>}
+  {note&&!onRefresh&&<StatusMessage>{data.refresh_note??REFRESH_NOTE}</StatusMessage>}
   <DataTable label="Balance of each account and how fresh it is"><thead><tr><th>Account</th><th>Value</th><th>As of</th></tr></thead><tbody>{v.rows.map(r=><tr key={r.label}><th scope="row">{r.label}<p className="ui-caption">{SOURCE_WORDS[r.source]}</p></th><td className="own-value">{money(r.value)}</td><td>{formatDate(r.as_of,'day')}{r.stale&&<><br/><DataQualityBadge>Stale</DataQualityBadge></>}</td></tr>)}</tbody></DataTable>
   <p className="ui-caption">Stale: older than {STALE_DAYS} days.</p>
  </Card>;
