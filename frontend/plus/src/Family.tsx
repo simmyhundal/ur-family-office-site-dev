@@ -44,14 +44,15 @@ function Sankey({ps,A,tot,width,kd}:{ps:{id:string;name:string}[];A:Record<strin
 }
 
 /** `drill` (Overview only, issue 550): each group's lines by kind key; the group's row then opens them. The Family tab passes none. */
-function SankeyList({ps,A,tot,kd,drill}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>}){
+/** `open`: every group starts open (Overview's desktop Details, under the Sankey that already shows the totals). */
+function SankeyList({ps,A,tot,kd,drill,open}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>;open?:boolean}){
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0);
  return <>{ps.length>1&&<div className="sk-key">{ps.map((p,i)=><span key={p.id}><i style={{background:PERSON_TYPE('var(--ink-3)',i===0)}}/>{p.name}</span>)}</div>}
-  {drill&&<p className="ui-caption">Tap a total to see what is in it.</p>}
+  {drill&&!open&&<p className="ui-caption">Tap a total to see what is in it.</p>}
   {T.map(t=>{const row=<><span><i className="sw2" style={{background:t.c}}/>{t.name}{drill&&<BreakdownChevron/>}</span>
    <small>{ps.filter(p=>A[p.id][t.k]>0).map(p=>`${p.name} ${usdK(A[p.id][t.k])}`).join(' · ')}</small><b>{usdK(t.v)}</b>
    <span className="bar" style={{display:'flex'}}>{ps.map((p,i)=><i key={p.id} style={{width:`${(A[p.id][t.k]/tot*100).toFixed(1)}%`,background:PERSON_TYPE(t.c,i===0)}}/>)}</span></>;
-   return drill?<TotalBreakdown key={t.k} label={t.name.toLowerCase()} total={t.v} items={drill[t.k]} className="skn-row">{row}</TotalBreakdown>:<div className="skn-row" key={t.k}>{row}</div>;})}
+   return drill?<TotalBreakdown key={t.k} label={t.name.toLowerCase()} total={t.v} items={drill[t.k]} className="skn-row" defaultOpen={open}>{row}</TotalBreakdown>:<div className="skn-row" key={t.k}>{row}</div>;})}
   <div className="skn-total"><span>Total</span><span>{usd(tot)}</span></div></>;
 }
 
@@ -86,7 +87,7 @@ export function MoneyMapCard({data,sel,className,drill}:{data:FamilyData;sel:Sel
  return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${two?'family':onlyYou?'your':'Mom & Dad’s'} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
    <div className="sk"><div className="sk-wide" ref={ref} role="img" aria-label={ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd}/></div>
     <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div></div>
-   {drill&&<div className="sk-wide sk-drill"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div>}</Card>;
+   {drill&&<div className="sk-wide sk-drill"><Disclosure title="Details"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill} open/></Disclosure></div>}</Card>;
 }
 
 export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:string}}){
@@ -137,7 +138,7 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
    <li><b>Your household.</b> “You” is the same invented household as the other tabs: its balance and return since inception are read from them. Mom & Dad’s figures are invented for this demo. The family’s combined return is the two weighted by balance, an approximation.</li>
    <li><b>Who’s included.</b> Each person’s accounts come from their own exports, added with their consent. Turning someone off removes them from every figure.</li>
    <li><b>Where the family’s money is.</b><ul>
-    <li>Public markets: brokerage, IRA and 401(k) accounts, as in {names.plus}.</li><li>The business is the owners’ estimate, never an appraisal by UFO.</li>
+    <li>Stocks and funds: brokerage, IRA and 401(k) accounts and vested company stock, as in {names.plus}.</li><li>Family business: the owners’ estimate, never an appraisal by UFO.</li>
     <li>Real estate counts equity: value minus the mortgage left. Other debts are not modeled here.</li>
     <li>Bank cash and crypto come from CSV exports; crypto is priced daily from public prices.</li></ul></li>
    <li><b>How the family did.</b> Money-weighted return (IRR) of the public-market accounts, from dated deposits and withdrawals. Each benchmark gets the same money on the same dates. 60/40 = 60% VTI, 40% BND, rebalanced yearly. The business and homes have their own steps.</li>

@@ -1,7 +1,7 @@
 import {useId,useState,useRef,useLayoutEffect,type ReactNode} from 'react';
 import {moneyAxis} from '../model';
 import {formatDate,moneyTick,percent,money,ratio} from './format';
-import {DateInspector,Legend,StatusMessage,seriesStyle,type Role,type Quality} from './components';
+import {DateInspector,Legend,StatusMessage,SegmentedControl,seriesStyle,type Role,type Quality} from './components';
 export function plotLayout(xTitle?:string,yTitle?:string,width=480){const w=Math.round(width),h=Math.round(Math.max(220,Math.min(340,w*.46)));return {w,h,l:64,r:18,t:yTitle?34:14,b:xTitle?54:32,xTitle,yTitle};}
 /** Charts draw at their real pixel width, so axis text stays at its set size on a wide screen instead of being scaled
  * up from a fixed drawing. 480 is only the starting width before the first measurement (and where nothing can measure). */
@@ -27,32 +27,53 @@ export function ratioAxis(values:number[]){
 /** Contiguous runs of finite values, so a fill never bridges a gap in the data. */
 function runs(values:(number|null)[]){const out:number[][]=[];let cur:number[]=[];values.forEach((v,i)=>{if(v!=null&&Number.isFinite(v))cur.push(i);else if(cur.length){out.push(cur);cur=[];}});if(cur.length)out.push(cur);return out.filter(r=>r.length>1);}
 const timestamp=(day:string)=>Date.parse((day.length===7?day+'-01':day)+'T00:00:00Z');
-export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey='',xTitle,yTitle,boundary,kind='money'}:{dates:string[];series:Series[];label:string;zeroBaseline?:boolean;resetKey?:string;xTitle?:string;yTitle?:string;boundary?:{date:string;label:string};kind?:'money'|'ratio'}){
+/** One column per year behind the line (Overview's value by asset class): `date` is a date on the chart's axis (the year's last
+ * point), and the segments, stacked from zero in order, add up to the line's value there, so the column's top-right corner sits on it. */
+export type ChartColumn={date:string;segments:{key:string;label:string;color:string;value:number}[]};
+/** Benchmark focus (issue: a quieter benchmark): while not engaged the benchmark line and its figures are faded; hovering its line
+ * or legend engages it for the moment, and the legend's checkbox keeps it engaged. The state is the caller's (RoiExhibit) so the
+ * figures above the chart fade with it. */
+export type BenchFocus={engaged:boolean;pinned:boolean;onHover(on:boolean):void;onPin(on:boolean):void};
+/** `columns`: a toggle between the line (columns faded behind it, drawn only on a zero-based axis) and the columns emphasized
+ * (zero-based axis, the readout steps year by year and lists each class). Absent or none in the window: no toggle. */
+export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey='',xTitle,yTitle,boundary,kind='money',columns,benchFocus}:{dates:string[];series:Series[];label:string;zeroBaseline?:boolean;resetKey?:string;xTitle?:string;yTitle?:string;boundary?:{date:string;label:string};kind?:'money'|'ratio';columns?:ChartColumn[];benchFocus?:BenchFocus}){
  const [inspection,setInspection]=useState<{key:string;index:number}|null>(null);
+ const [mode,setMode]=useState<'line'|'columns'>('line');
  const [box,boxWidth]=useChartWidth();
  const fillId='ufo-fill-'+useId().replace(/[^a-zA-Z0-9_-]/g,'');
  const valid=series.filter(s=>s.values.length===dates.length),primary=valid.find(s=>s.role==='portfolio')??valid[0];
  const key=resetKey+'/'+dates[0]+'/'+dates.at(-1)+'/'+series.map(s=>s.key+':'+s.values.at(-1)).join('/');
  const active=inspection?.key===key?Math.max(0,Math.min(dates.length-1,inspection.index)):dates.length-1;
  if(dates.length<2||!primary||!primary.values.some(v=>v!=null&&Number.isFinite(v)))return <div ref={box}><StatusMessage kind="missing">{kind==='ratio'?'Not enough history for this chart.':'Value history is unavailable for this period.'}</StatusMessage></div>;
+ const cols=(columns??[]).map(c=>({...c,i:dates.indexOf(c.date)})).filter(c=>c.i>0&&c.segments.length);
+ const byYear=cols.length>0&&mode==='columns',zero=zeroBaseline||byYear,drawCols=cols.length>0&&zero;
  const p=plotLayout(xTitle,yTitle,boxWidth),times=dates.map(timestamp),first=times[0],span=times.at(-1)!-first;
- const finite=valid.flatMap(s=>s.values.filter((v):v is number=>v!=null&&Number.isFinite(v))),bounds=kind==='ratio'?ratioAxis(finite):moneyAxis(finite,zeroBaseline),tick=kind==='ratio'?ratio:moneyTick,show=kind==='ratio'?ratio:money;
+ const finite=valid.flatMap(s=>s.values.filter((v):v is number=>v!=null&&Number.isFinite(v))),bounds=kind==='ratio'?ratioAxis(finite):moneyAxis(finite,zero),tick=kind==='ratio'?ratio:moneyTick,show=kind==='ratio'?ratio:money;
  const X=(i:number)=>p.l+(span?(times[i]-first)/span:0)*(p.w-p.l-p.r),Y=(v:number)=>p.t+(bounds.hi-v)/(bounds.hi-bounds.lo||1)*(p.h-p.t-p.b);
  const inspect=(i:number)=>setInspection({key,index:Math.max(0,Math.min(dates.length-1,i))});
- return <div ref={box} className="ui-chart chart-wrap" tabIndex={0} role="group" aria-label={`${label}. Use arrow keys to inspect dates.`} onKeyDown={e=>{const move={ArrowLeft:active-1,ArrowRight:active+1,Home:0,End:dates.length-1}[e.key];if(move!=null){e.preventDefault();inspect(move);}}}>
+ // By year, the readout is a column: the first year end on or after the inspected date; arrows step a year.
+ const col=byYear?cols.find(c=>c.i>=active)??cols.at(-1)!:null,ci=col?cols.indexOf(col):-1;
+ const step=(d:number)=>col?inspect(cols[Math.max(0,Math.min(cols.length-1,ci+d))].i):inspect(active+d);
+ const quiet=!!benchFocus&&!benchFocus.engaged;
+ return <div ref={box} className="ui-chart chart-wrap" tabIndex={0} role="group" data-bench={quiet?'quiet':undefined} data-columns={drawCols?(byYear?'shown':'faded'):undefined} aria-label={`${label}. Use arrow keys to inspect dates.`} onKeyDown={e=>{const move={ArrowLeft:-1,ArrowRight:1}[e.key];if(move!=null){e.preventDefault();step(move);return;}const jump={Home:0,End:dates.length-1}[e.key];if(jump!=null){e.preventDefault();inspect(jump);}}}>
+ {cols.length>0&&<SegmentedControl label="Chart view" options={[['line','Daily value'],['columns','By asset class']]} value={mode} onChange={v=>setMode(v as 'line'|'columns')}/>}
  <ChartFrame layout={p} label={label} onPointerDown={e=>{const r=e.currentTarget.getBoundingClientRect();if(!r.width)return;const t=first+((e.clientX-r.left)/r.width*p.w-p.l)/(p.w-p.l-p.r)*span;inspect(times.reduce((best,v,i)=>Math.abs(v-t)<Math.abs(times[best]-t)?i:best,0));}}>
  <defs>{valid.map((s,i)=>{const c=seriesStyle(s.role).color;return <linearGradient key={s.key} id={`${fillId}-${i}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor={c} stopOpacity={s.role==='portfolio'?.26:.16}/><stop offset="100%" stopColor={c} stopOpacity="0"/></linearGradient>;})}</defs>
  <Axis direction="y" ticks={bounds.ticks} position={Y} format={tick} layout={p}/>
- {valid.map((s,i)=><g key={s.key} className="ui-area" aria-hidden="true">{runs(s.values).map(r=><path key={r[0]} d={`M${X(r[0])},${p.h-p.b} `+r.map(j=>`L${X(j)},${Y(s.values[j] as number)}`).join(' ')+` L${X(r.at(-1)!)},${p.h-p.b} Z`} fill={`url(#${fillId}-${i})`} stroke="none"/>)}</g>)}
+ {drawCols&&<g className="ui-columns" aria-hidden="true">{cols.map((c,k)=>{const right=X(c.i),y0=Date.UTC(+c.date.slice(0,4),0,1),left=k?X(cols[k-1].i):Math.max(p.l,p.l+(span?(y0-first)/span:0)*(p.w-p.l-p.r)),w=Math.max(1,right-left-(k?2:0));let base=0;
+  return <g key={c.date} data-year={c.date.slice(0,4)} data-active={c===col||undefined}>{c.segments.map(sg=>{const y1=Y(base+sg.value),y2=Y(base);base+=sg.value;return <rect key={sg.key} x={right-w} y={y1} width={w} height={Math.max(0,y2-y1)} fill={sg.color}/>;})}</g>;})}</g>}
+ {valid.map((s,i)=>byYear?null:<g key={s.key} className="ui-area" data-role={s.role} aria-hidden="true">{runs(s.values).map(r=><path key={r[0]} d={`M${X(r[0])},${p.h-p.b} `+r.map(j=>`L${X(j)},${Y(s.values[j] as number)}`).join(' ')+` L${X(r.at(-1)!)},${p.h-p.b} Z`} fill={`url(#${fillId}-${i})`} stroke="none"/>)}</g>)}
  {boundary&&timestamp(boundary.date)>=first&&timestamp(boundary.date)<=times.at(-1)!&&(()=>{const x=p.l+(timestamp(boundary.date)-first)/span*(p.w-p.l-p.r);return <g aria-label={boundary.label}><rect x={p.l} y={p.t} width={x-p.l} height={p.h-p.t-p.b} fill="var(--ink-3)" opacity=".1"/><line x1={x} x2={x} y1={p.t} y2={p.h-p.b} stroke="var(--ink-2)" strokeDasharray="4 3"/><text x={x+5} y={p.t+14}>{boundary.label}</text></g>})()}
- {valid.map(s=><g key={s.key} data-series={s.key}>{s.values.slice(1).map((v,i)=>{const a=s.values[i];if(a==null||v==null||!Number.isFinite(a)||!Number.isFinite(v))return null;const quality=s.estimated?.[i]||s.estimated?.[i+1]?'estimated':s.quality??'observed',style=seriesStyle(s.role,quality);return <path key={i} d={`M${X(i)},${Y(a)} L${X(i+1)},${Y(v)}`} fill="none" stroke={style.color} strokeWidth={s.role==='portfolio'?2.7:2} strokeDasharray={style.dash} data-quality={quality} data-role={s.role}/>;})}</g>)}
+ {valid.map(s=><g key={s.key} data-series={s.key}>{s.values.slice(1).map((v,i)=>{const a=s.values[i];if(a==null||v==null||!Number.isFinite(a)||!Number.isFinite(v))return null;const quality=s.estimated?.[i]||s.estimated?.[i+1]?'estimated':s.quality??'observed',style=seriesStyle(s.role,quality);return <path key={i} d={`M${X(i)},${Y(a)} L${X(i+1)},${Y(v)}`} fill="none" stroke={style.color} strokeWidth={s.role==='portfolio'?2.7:2} strokeDasharray={style.dash} data-quality={quality} data-role={s.role}/>;})}
+  {benchFocus&&s.role==='benchmark'&&<path className="ui-hit" d={s.values.map((v,i)=>v==null||!Number.isFinite(v)?'':`${i&&s.values[i-1]!=null?'L':'M'}${X(i)},${Y(v)}`).join(' ')} fill="none" stroke="transparent" strokeWidth={16} onPointerEnter={()=>benchFocus.onHover(true)} onPointerLeave={()=>benchFocus.onHover(false)}/>}</g>)}
  <line x1={X(active)} x2={X(active)} y1={p.t} y2={p.h-p.b} stroke="var(--ink-3)" strokeDasharray="2 4"/>
  {valid.map(s=>{const value=s.values[active];return value!=null&&Number.isFinite(value)?<circle key={s.key} cx={X(active)} cy={Y(value)} r={s.role==='portfolio'?4:3} fill={seriesStyle(s.role).color}/>:null;})}
  <Axis direction="x" ticks={[0,dates.length-1]} position={X} format={i=>formatDate(dates[i])} layout={p}/>
  </ChartFrame>
- <Legend items={valid.map(s=>({label:s.label,role:s.role,quality:s.estimated?.some(Boolean)?'estimated':s.quality}))}/>
+ <Legend items={valid.map(s=>({label:s.label,role:s.role,quality:s.estimated?.some(Boolean)?'estimated':s.quality,focus:s.role==='benchmark'?benchFocus:undefined}))}/>
+ {col&&<ul className="ui-column-key" aria-label={`By asset class, ${formatDate(col.date,'day')}`}>{[...col.segments].reverse().map(sg=><li key={sg.key}><i style={{background:sg.color}}/><span>{sg.label}</span><b>{money(sg.value)}</b></li>)}</ul>}
  {series.some(s=>s.role==='benchmark')&&!valid.some(s=>s.role==='benchmark')&&<StatusMessage kind="missing">The selected comparison has no value history for this period.</StatusMessage>}
- <DateInspector format={show} date={dates[active]} values={valid.map(s=>({label:s.label,value:s.values[active]??null,role:s.role}))} previous={()=>inspect(active-1)} next={()=>inspect(active+1)} atStart={active===0} atEnd={active===dates.length-1}/>
+ <DateInspector format={show} date={col?col.date:dates[active]} values={valid.filter(s=>!col||s.role==='portfolio').map(s=>({label:s.label,value:s.values[col?col.i:active]??null,role:s.role}))} previous={()=>step(-1)} next={()=>step(1)} atStart={col?ci===0:active===0} atEnd={col?ci===cols.length-1:active===dates.length-1}/>
  </div>;
 }
 export type ScatterPoint={key:string;label:string;markerLabel?:string;marker?:'dot'|'ring';x:number;y:number;role:Role;sharpe?:number|null};

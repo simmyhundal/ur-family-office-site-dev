@@ -111,7 +111,7 @@ test('a total toggles its list with aria-expanded, by click (and so by keyboard 
  assert.equal(btn.getAttribute('aria-expanded'),'false');assert.ok(panel.hidden);
  assert.equal(dom.window.document.querySelectorAll('button').length,1);flushSync(()=>root.unmount());
 });
-// The family's groups (Public markets, Real estate, ...) on the money map: invented block, lines from the same figures as the totals.
+// The family’s groups (Stocks and funds, Real estate, ...) on the money map: invented block, lines from the same figures as the totals.
 const family={people:[{id:'you',name:'You',sub:'A',accts:3},{id:'par',name:'Mom & Dad',sub:'B',accts:2}],
  base:{you:{pub:1300,cash:800,cry:55},par:{pub:5000,cash:2100,cry:0}},
  homes:[{p:'you',name:'Starter home',value:2000,bal:500},{p:'par',name:'Family house',value:7000,bal:0}],
@@ -120,16 +120,16 @@ const family={people:[{id:'you',name:'You',sub:'A',accts:3},{id:'par',name:'Mom 
 const famPage=(on:Record<string,boolean>,fam=family)=>renderToStaticMarkup(React.createElement(Overview,{data:{...data,...withParts(),family:fam} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop,sel:{on},setSel:noop}));
 test('Overview money map: each group total opens the accounts and assets behind it, adding up to the group',()=>{
  const html=famPage({you:true,par:true}),doc=new JSDOM(html).window.document;
- const groups=breakdowns(html).filter(x=>/^What (public markets|real estate|private business|bank cash|crypto) is made of$/.test(x.label));
+ const groups=breakdowns(html).filter(x=>/^What (stocks and funds|real estate|family business|bank cash|crypto) is made of$/.test(x.label));
  // The map is drawn twice (wide and narrow), so each group appears twice; both lists are identical.
  assert.equal(groups.length,10);
  const byLabel=new Map(groups.map(g=>[g.label,g]));assert.equal(byLabel.size,5);
  for(const g of groups){assert.equal(g.lines.reduce((s,v)=>s+v,0),g.total,g.label);assert.ok(g.lines.length>=1);}
- assert.equal(byLabel.get('What public markets is made of')!.total,6300);
- assert.equal(byLabel.get('What public markets is made of')!.lines.length,3+0+1);  // You's three accounts, Mom & Dad's accounts as one line
+ assert.equal(byLabel.get('What stocks and funds is made of')!.total,6300);
+ assert.equal(byLabel.get('What stocks and funds is made of')!.lines.length,3+0+1);  // You's three accounts, Mom & Dad's accounts as one line
  assert.equal(byLabel.get('What real estate is made of')!.total,8500);
  assert.equal(byLabel.get('What bank cash is made of')!.total,2900);
- const pubPanel=[...doc.querySelectorAll('.ui-breakdown-list')].find(u=>u.getAttribute('aria-label')==='What public markets is made of')!;
+ const pubPanel=[...doc.querySelectorAll('.ui-breakdown-list')].find(u=>u.getAttribute('aria-label')==='What stocks and funds is made of')!;
  assert.match(pubPanel.textContent!,/Joint brokerage/);assert.match(pubPanel.textContent!,/Mom & Dad’s investment accounts \(2\)/);
 });
 test('Overview money map: choosing one person lists only their pieces',()=>{

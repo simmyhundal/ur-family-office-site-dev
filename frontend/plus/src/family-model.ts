@@ -16,13 +16,15 @@ export type Advisor={p:string;value:number;fee:number;years:number[];gross:numbe
 export type AssetBench={irr:number|null;excess:number|null;end:number|null;note?:string};
 export type FamilyAsset={id:string;kind:'home'|'rental'|'commercial'|'business'|'bank'|'crypto';name:string;p:string;owner:string;value:number;irr?:number|null;since?:string;put_in?:number;rent_saved?:{monthly:number;estimated:boolean};bench?:Record<string,AssetBench>;asof?:string};
 /** Overview for a set of people (src/ufo/family.py views): key = selected ids sorted and joined by '+'. Same shape as Overview. */
-export type FamilyView={irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
+/** years (optional): value by money-map class at each year's last point on the line (src/ufo/family.py year_ends); the classes add up to the line there. */
+export type YearEnd={date:string;by:Partial<Record<Kind,number>>};
+export type FamilyView={years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
 export type FamilyData={views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
 /** Vested company stock (RSUs, issue 552), as src/ufo/company_stock.py figures it from the What if's tax defaults. A lot is the shares that vested on one day. */
 export type StockLot={vested:string;shares:number;vest_price:number;basis:number;value:number;gain:number;long_term_on:string;is_long_term:boolean;tax_now:number;tax_long:number};
 export type Stock={p:string;name:string;ticker:string;price:number;shares:number;value:number;basis:number;gain:number;tax_now:number;tax_long:number;rates:{short:number;long:number};asof:string;long_term_first:string|null;long_term_last:string|null;lots:StockLot[]};
 export type Selection={on:Record<string,boolean>};
-export const TYPES=[{k:'pub',name:'Public markets',c:'var(--a-pub)'},{k:'biz',name:'The studio',c:'var(--a-biz)'},{k:'re',name:'Real estate',c:'var(--a-re)'},{k:'cash',name:'Bank cash',c:'var(--a-cash)'},{k:'cry',name:'Crypto',c:'var(--a-cry)'}] as const;
+export const TYPES=[{k:'pub',name:'Stocks and funds',c:'var(--a-pub)'},{k:'biz',name:'Family business',c:'var(--a-biz)'},{k:'re',name:'Real estate',c:'var(--a-re)'},{k:'cash',name:'Bank cash',c:'var(--a-cash)'},{k:'cry',name:'Crypto',c:'var(--a-cry)'}] as const;
 export type Kind=typeof TYPES[number]['k'];
 
 export const usd=(n:number)=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
@@ -58,8 +60,10 @@ export function bizIrr(b:Biz,now:number,sweat:boolean){
 }
 export type Amounts=Record<Kind,number>;
 export const bizValue=(d:FamilyData,p:string)=>(d.biz&&d.biz.p===p?d.biz.value:0)+(d.stakes??[]).filter(x=>x.p===p).reduce((t,x)=>t+x.value,0);
-/** The business column's label: the demo's studio, or a plain name for real stakes. */
-export const kinds=(d:FamilyData)=>TYPES.map(t=>t.k==='biz'&&!d.biz?{...t,name:'Private business'}:t);
+/** The money map's classes (one generic label each, the same on every tab). `d` is kept for callers. */
+export const kinds=(_d?:FamilyData)=>TYPES.map(t=>({...t}));
+/** Overview's yearly columns (shared TimeSeriesChart `columns`): each year end's value split into the money map's classes, in their order and colours. */
+export const yearColumns=(years:YearEnd[]|undefined)=>years?.map(y=>({date:y.date,segments:TYPES.map(t=>({key:t.k,label:t.name,color:t.c,value:y.by[t.k]??0})).filter(x=>x.value>0)}));
 /** Company stock is public shares: it counts in Public markets, beside the investment accounts (base.pub stays the accounts alone). */
 export const stockValue=(d:FamilyData,p:string)=>(d.stock??[]).filter(x=>x.p===p).reduce((t,x)=>t+x.value,0);
 export function amounts(d:FamilyData,p:string):Amounts{
