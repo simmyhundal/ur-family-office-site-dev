@@ -162,3 +162,11 @@
 .plus-ui .ui-column-key{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13px}.plus-ui .ui-column-key li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}.plus-ui .ui-column-key i{width:12px;height:12px;border-radius:2px}.plus-ui .ui-column-key b{font-variant-numeric:tabular-nums;font-weight:650}
 
 .plus-ui .details-table .ui-table th[scope=row] .ui-caption{margin:2px 0 0;font-weight:450;color:var(--ink-3);font-size:12px}.plus-ui .details-table .ui-table th .ui-quality{margin-left:4px;vertical-align:1px}.plus-ui .details-refresh{margin-top:8px}.plus-ui .details-refresh .ui-status{margin-top:8px}
+/* The public demo's household picker (HouseholdPicker.tsx): a full-screen first step over the page. */
+.plus-ui.ui-picker{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg);display:flex;align-items:flex-start;justify-content:center;padding:clamp(20px,8vh,96px) 16px 32px}
+.plus-ui .ui-picker-inner{width:min(1040px,100%)}:root:root .plus-ui.ui-picker .ui-picker-h{margin:0 0 6px;font-size:clamp(26px,4vw,36px);line-height:1.15;font-weight:700}
+.plus-ui .ui-picker-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--ui-gap);margin-top:20px}
+.plus-ui .ui-picker-card{display:flex;flex-direction:column}.plus-ui .ui-picker-card h3{margin:0;font-size:20px}.plus-ui .ui-picker-card p{color:var(--ink-2);flex:0 0 auto}
+.plus-ui .ui-picker-card dl{margin:14px 0 0;display:grid;gap:8px}.plus-ui .ui-picker-card dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:8px}
+.plus-ui .ui-picker-card dt{color:var(--ink-3);font-size:13px}.plus-ui .ui-picker-card dd{margin:0;font-weight:650;text-align:right}
+.plus-ui .ui-picker-card .ui-gate-go{display:inline-flex;align-items:center;justify-content:center;margin-top:auto;padding-top:10px;text-decoration:none}.plus-ui .ui-picker-card dl{margin-bottom:18px}

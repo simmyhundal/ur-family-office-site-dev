@@ -24,7 +24,7 @@ const short=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(a/1e6).toFixed(2
 const pct=(r:number)=>(r*100).toFixed(1)+'%';
 export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 /** 'the office condo', 'the studio' (never 'the the studio'). */
-const theName=(name:string)=>'the '+name.toLowerCase().replace(/^the /,'');
+const theName=(name:string)=>{const n=name.toLowerCase();return /^(the|your|my|our|his|her|their) /.test(n)?n:'the '+n;};
 const now=(asof:string)=>+asof.slice(0,4)+(+asof.slice(5,7)-1)/12;
 
 /** Where the money goes, in a few words: 'a rental property', 'the S&P 500', 'US large cap 60/40'. */
