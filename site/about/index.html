@@ -49,17 +49,16 @@
       <p class="role">Founder</p>
       <p>I wanted to know whether my investments were really doing well, or just rising with everything else. Spreadsheets and guesswork couldn’t tell me, so I built UFO.</p>
       <p>Now it’s yours too: feel informed about your money, not intimidated by it.</p>
-      <a class="li" id="founder-li" href="#" rel="noopener noreferrer" hidden><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M4.5 3.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM3 9h3v12H3zM9 9h2.9v1.7h.1c.4-.8 1.4-1.9 3.1-1.9 3.3 0 3.9 2.2 3.9 5V21h-3v-6.4c0-1.5 0-3.5-2.1-3.5s-2.4 1.6-2.4 3.4V21H9z"/></svg>Connect on LinkedIn</a>
     </div>
   </section>
   <p class="legal-name reveal" id="legal-name">UFO is a service of Mycorrhiza Partners LLC DBA Ur Family Office.</p>
-  <p class="reveal"><span data-plan-name="free">Free</span> runs in your browser; <span data-plan-name="plus">Plus</span> runs on your Mac. Neither uploads your numbers or moves money. Samples are invented, with real prices. See <a href="../privacy/">Privacy</a> and <a href="../terms/">Terms</a>, or <a href="../try/?sample=1">try the sample portfolio</a>.</p>
+  <p class="reveal"><span data-plan-name="free">Free</span> runs in your browser; <span data-plan-name="family">Family</span> runs on your Mac. Neither uploads your numbers or moves money. Samples are invented, with real prices. See <a href="../privacy/">Privacy</a> and <a href="../terms/">Terms</a>, or <a href="../try/?sample=1">try the sample portfolio</a>.</p>
 </div>
 </main>
 <footer class="site-foot"><div class="wrap foot-grid">
   <div class="foot-brand"><a class="brand" href="../"><img class="brand-mark" src="../img/logo.svg" alt="" width="32" height="32"><span class="brand-word"><b>U</b>r <b>F</b>amily <b>O</b>ffice</span></a><p>For families with money in many places, UFO shows how each account, home and business is really doing against the market.</p></div>
-  <nav class="foot-col" aria-label="Product"><h2>Product</h2><a href="../learn/">Learn</a><a href="../teach/">For instructors</a><a href="../pricing/">Pricing</a></nav>
-  <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="../about/">About</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a><a href="../signup/">Sign up</a></nav>
+  <nav class="foot-col" aria-label="Product"><h2>Product</h2><a href="../learn/">Learn</a><a href="../teach/">For instructors</a><a href="../pricing/">Pricing</a><a href="../plus-demo/">Demo</a></nav>
+  <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="../about/">About</a><a href="../privacy/">Privacy</a><a href="../terms/">Terms</a></nav>
 </div>
 <div class="wrap foot-legal">
   <p><b>Information, not investment advice.</b> Results are before taxes and trading costs, and past results don’t predict future ones.</p>
@@ -71,7 +70,7 @@ import { cfg } from "../js/chrome.mjs";
 const $ = (id) => document.getElementById(id), f = cfg.founder;
 if (f.name) { $("founder-name").textContent = f.name; $("founder-photo").alt = f.name; }
 if (f.photo) $("founder-photo").src = "../" + f.photo;
-if (f.linkedin) { $("founder-li").href = f.linkedin; $("founder-li").hidden = false; }
+if (f.linkedin) { const a = document.createElement("a"); a.className = "li"; a.href = f.linkedin; a.rel = "noopener noreferrer"; a.textContent = "Connect on LinkedIn"; $("founder-name").closest("div").append(a); }
 $("legal-name").textContent = `UFO is a service of ${cfg.legal_name}.`;
 </script>
 <script type="module" src="../js/chrome.mjs"></script>

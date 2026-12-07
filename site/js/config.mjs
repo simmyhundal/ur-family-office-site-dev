@@ -1,6 +1,6 @@
 // Site configuration: defaults, validation and loading. Pure logic, no DOM, so node can test it.
 export const DEFAULTS = Object.freeze({
-  name: "Ur Family Office", wordmark: "UFO", tagline: "Compare past performance. Own the future.", logo: "img/logo.svg",
+  name: "Ur Family Office", wordmark: "UFO", tagline: "Compare past performance. Own the future.", tagline2: "A higher view of your money", logo: "img/logo.svg",
   legal_name: "Mycorrhiza Partners LLC DBA Ur Family Office",
   // One line under the name in the footer: the first half of the positioning statement (2026-12-04).
   footer_line: "For families with money in many places, UFO shows how each account, home and business is really doing against the market.",
@@ -41,6 +41,7 @@ export function mergeConfig(raw) {
     name,
     wordmark: str(r.wordmark, name),
     tagline: str(r.tagline, DEFAULTS.tagline),
+    tagline2: str(r.tagline2, DEFAULTS.tagline2),  // the second line (e.g. the installer's); the main tagline stays the one shown on the site
     logo: sitePath(r.logo, DEFAULTS.logo),
     legal_name: str(r.legal_name, DEFAULTS.legal_name),
     footer_line: str(r.footer_line, DEFAULTS.footer_line),
@@ -125,8 +126,8 @@ export function footerHtml(cfg, root, current) {
   const contact = cfg.contact_email ? `<a href="mailto:${esc(cfg.contact_email)}">${esc(cfg.contact_email)}</a>` : "";
   return `<div class="wrap foot-grid">
   <div class="foot-brand"><a class="brand" href="${root}">${mark(cfg, root, 32)}<span class="brand-word">${nameHtml(cfg)}</span></a><p>${esc(cfg.footer_line)}</p></div>
-  <nav class="foot-col" aria-label="Product"><h2>Product</h2><a href="${root}learn/">Learn</a><a href="${root}teach/">For instructors</a><a href="${root}pricing/">Pricing</a></nav>
-  <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="${root}about/">About</a><a href="${root}privacy/">Privacy</a><a href="${root}terms/">Terms</a><a href="${root}signup/">Sign up</a>${contact}</nav>
+  <nav class="foot-col" aria-label="Product"><h2>Product</h2><a href="${root}learn/">Learn</a><a href="${root}teach/">For instructors</a><a href="${root}pricing/">Pricing</a><a href="${root}plus-demo/">Demo</a></nav>
+  <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="${root}about/">About</a><a href="${root}privacy/">Privacy</a><a href="${root}terms/">Terms</a>${contact}</nav>
 </div>
 <div class="wrap foot-legal">
   <p><b>Information, not investment advice.</b> Results are before taxes and trading costs, and past results don’t predict future ones.</p>

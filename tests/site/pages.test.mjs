@@ -145,7 +145,7 @@ test("Try: manual entry after the sample, clear investment choices, and Plus-onl
   const ns = t.match(/<aside id="next-step"[\s\S]*?<\/aside>/)[0];
   assert.match(ns, /Want this for all your accounts\?/);
   assert.equal([...ns.matchAll(/<a /g)].length, 1, "one link");
-  assert.match(ns, /<a class="btn" href="\.\.\/signup\/\?plan=plus" data-plus-cta><span data-cta-label>Get notified<\/span>/);
+  assert.match(ns, /<a class="btn" href="\.\.\/pricing\/#family">Get UFO <span/, "every join/buy CTA reads Get UFO and goes where the header's does");
   assert.match(t, /id="try-own-button"[^>]*>Try your own investments/);
   assert.doesNotMatch(t, /Load your real account files|plus-imports|toggle-table|id="save-mix"|id="share-open"|share-panel|id="top5"/, "clean-up: removed pieces stay removed");
   assert.match(t, /id="preset-row"/, "portfolio choices sit above the result");
@@ -191,7 +191,8 @@ test("Home says each thing once (issue 239)", async () => {
   const home = await read("");
   for (const gone of ['class="trust-row"', 'class="hero-lesson"', 'class="float-card', 'class="benefits3"', 'class="founder-line"',
     'class="teach-line', 'class="final-cta', "See pricing", "is not a purchase", "Opens the sample household"]) assert.ok(!home.includes(gone), gone);
-  assert.match(home, /<h2 id="priv-h">Your numbers never leave your computer<\/h2>\s*<p>Read-only: UFO never moves money\. <a href="privacy\/">/);
+  assert.match(home, /<h2 id="priv-h">Your numbers never leave your computer<\/h2>\s*<p><a href="privacy\/">How privacy works/);
+  assert.ok(!home.includes("never moves money"), "owner, 2026-12-06: the third card drops the read-only line");
   assert.match(home, /<a class="btn big" href="plus-demo\/">See Family /, "the second card opens the demo's Overview, where the family is (issue 462)");
   const js = await readFile(new URL("js/home.mjs", site), "utf8");
   for (const id of js.matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(home.includes(`id="${id[1]}"`), `home.mjs uses #${id[1]}, missing on Home`);
@@ -202,10 +203,11 @@ test("Home says each thing once (issue 239)", async () => {
 test("sign-up: ?plan=plus preselects Plus; plan choices match the form; School only for students and instructors", async () => {
   const { parseParams, PLANS, showsSchool } = await import("../../site/js/signup.mjs");
   assert.equal(parseParams("?plan=plus").plan, "plus");
+  assert.ok(!(await read("signup/")).includes('value="plus"'), "Plus is a hidden plan: not in the dropdown");
   assert.equal(parseParams("?plan=scheduler").plan, "", "Scheduler is no longer a choice");
   const page = await read("signup/");
   const select = page.match(/<select id="f-plan"[\s\S]*?<\/select>/)[0];
-  assert.deepEqual([...select.matchAll(/<option value="(\w+)"/g)].map((m) => m[1]), PLANS, "form options = PLANS");
+  assert.deepEqual([...select.matchAll(/<option value="(\w+)"/g)].map((m) => m[1]), PLANS.filter((id) => id !== "plus"), "form options = PLANS without the hidden Plus");
   assert.match(page, /const pre = parseParams\(location\.search\);\s*if \(pre\.plan\) \$\("f-plan"\)\.value = pre\.plan;/);
   assert.match(page, /<label id="school-field" hidden>/);
   assert.deepEqual(["investor", "student", "instructor", "other", ""].map(showsSchool), [false, true, true, false, false]);
@@ -259,11 +261,12 @@ test("Plus buttons are marked for buying; no waitlist wording; 'portfolio' not '
   for (const rel of PAGES) {
     const html = await read(rel);
     for (const m of html.matchAll(/<a\b[^>]*href="(?:\.\.\/)*signup\/\?plan=plus"[^>]*>/g)) { assert.match(m[0], /\bdata-plus-cta\b/, `${rel || "home"}: ${m[0]}`); marked++; }
+    assert.ok(!/>\s*(Get (Plus|Family)|Join[^<]*)\s*</.test(html.replace(/<script[\s\S]*?<\/script>/g, "")), `${rel || "home"}: stray Get Plus / Get Family / Join button`);
     assert.ok(!/early access|Join the list|waitlist/i.test(html), `${rel || "home"}: waitlist wording`);
     const title = html.match(/<title>([^<]*)<\/title>/)[1], desc = meta(html, "name", "description");
     for (const text of [visibleText(html), title, desc]) assert.ok(!/\bmix(es)?\b/i.test(text), `${rel || "home"}: says "mix": ${text.match(/.{0,40}\bmix\b.{0,20}/i)?.[0]}`);
   }
-  assert.ok(marked >= 1, "Try's next step (Home's Plus card opens the demo)");
+  assert.equal(marked, 0, "no page opens the hidden Plus sign-up any more");
   assert.doesNotMatch(await read(""), /After checkout|Open the live demo/, "Home stays short: setup details live on Pricing");
   for (const f of ["app.js", "share.mjs", "portfolios.mjs", "lesson.mjs", "result.mjs", "home.mjs"]) {
     const js = (await readFile(new URL("js/" + f, site), "utf8")).replace(/\/\/.*$|\/\*[\s\S]*?\*\//gm, "");
@@ -289,7 +292,7 @@ test("Home Plus wording and caption; refund policy on Terms and Pricing", async 
   assert.ok(!home.includes("in a Mac app") && home.includes('Go with <s>ur gut</s> <span class="brand-word"><b>U</b>r <b>F</b>amily <b>O</b>ffice</span>.'), "owner, 2026-11-27: no 'on your Mac' on Home");
   const terms = await read("terms/");
   assert.match(terms, /<h2>Refunds<\/h2>/);
-  assert.match(terms, /Last updated December 4, 2026/);
+  assert.match(terms, /Last updated December 6, 2026/);
   for (const html of [terms.replace(/<[^>]+>/g, "")]) assert.match(html, /within 30 days of purchase for a full refund, no questions asked\. Refunds go back to your original payment method\. After 30 days you can cancel anytime; Family keeps working until the end of the month or year you paid for\. To ask, use the sign-up form\. Pre-orders: if we can’t deliver what you paid for, we refund you in full\./);
 });
 
@@ -310,7 +313,7 @@ test("every 'Have a code?' box obeys show_code_box (issue 339)", async () => {
   assert.match(chrome, /cfg\.show_code_box \? promos : \[\]/);
 });
 
-// Header CTA is site.json cta_label ("Get UFO") and opens the Plus card on Pricing, on every page; the footer keeps "Sign up".
+// Header CTA is site.json cta_label ("Get UFO") and opens the Plus card on Pricing, on every page; the footer has no Sign up link and Product has Demo.
 test("header CTA: Get UFO -> pricing/#family (site.json cta_plan) on every page", async () => {
   const { readdir } = await import("node:fs/promises");
   const pages = [];
