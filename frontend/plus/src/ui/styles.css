@@ -161,4 +161,4 @@
 .plus-ui [data-columns=shown] .ui-columns g:not([data-active]){opacity:.7}
 .plus-ui .ui-column-key{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:4px;font-size:13px}.plus-ui .ui-column-key li{display:grid;grid-template-columns:12px 1fr auto;gap:8px;align-items:center}.plus-ui .ui-column-key i{width:12px;height:12px;border-radius:2px}.plus-ui .ui-column-key b{font-variant-numeric:tabular-nums;font-weight:650}
 
-.plus-ui .overview-balances .ui-table th[scope=row]{color:var(--ink);font-weight:650}.plus-ui .overview-balances .ui-table th .ui-caption{margin:2px 0 0;font-weight:450;color:var(--ink-3);font-size:12px}
+.plus-ui .details-table .ui-table th[scope=row] .ui-caption{margin:2px 0 0;font-weight:450;color:var(--ink-3);font-size:12px}.plus-ui .details-table .ui-table th .ui-quality{margin-left:4px;vertical-align:1px}.plus-ui .details-refresh{margin-top:8px}.plus-ui .details-refresh .ui-status{margin-top:8px}

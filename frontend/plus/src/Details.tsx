@@ -4,12 +4,16 @@ import {deriveView} from './model';
 import {selectedRisk,selectedStats,type DetailsData,latestValue,type Stats} from './details-model';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
+import {RefreshBalances} from './Balances';
+import {freshnessFor,STALE_DAYS} from './balances-model';
 import {hasFamily,type FamilyAsset,type Selection} from './family-model';
-import {FamilyMark,PeopleToggles,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,Takeaway,SourceLine,compareWords} from './ui/components';
+import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,Takeaway,SourceLine,compareWords} from './ui/components';
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {RoiExhibit,BenchmarkSelect,type RoiChart} from './ui/roi';
 import {money,percent,decimal,comparisonTone,formatDate,periodWords} from './ui/format';
-type Props={data:DashboardData&DetailsData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
+type Props={data:DashboardData&DetailsData;benchmark:string;period:string;onBenchmark(symbol:string):void;onRefresh?():void;/** Company stock is shelved (SHOW_COMPANY_STOCK); tests pass true to keep the card working. */showCompanyStock?:boolean;onPeriod(key:string):void;onNavigate(tab:string):void;sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
+/** "Nov 13", with the year only when it is not the page's own year. */
+const asOfWords=(asOf:string,today:string)=>formatDate(asOf,'day').replace(asOf.slice(0,4)===today.slice(0,4)?/,? \d{4}$/:/$^/,'');
 function valueChart(stats:Stats,label:string,benchmark:string):RoiChart|null{const c=stats.chart;return c?{label:`${label} value and ${benchmark} comparison over time`,dates:c.months,ownLabel:label,own:c.values,estimated:c.estimated,quality:c.estimated?undefined:'estimated',benchKey:benchmark,benchLabel:`${benchmark} · same cash flows`,bench:c.bench}:null;}
 function RiskChart({data,period,benchmark}:{data:DetailsData;period:string;benchmark:string}){
  const r=selectedRisk(data,period,benchmark),accounts=r.accounts.filter(q=>Number.isFinite(q.vol)&&Number.isFinite(q.ret)&&q.vol>=0),portfolio=r.portfolio,bp=r.benchmark;
@@ -40,10 +44,12 @@ function AssetView({a,benchmark,benchInfo}:{a:FamilyAsset;benchmark:string;bench
 }
 export const assetKey=(a:FamilyAsset)=>`asset:${a.id}`;
 function initialSelection(keys:string[]):string|undefined{const h=typeof location==='undefined'?'':decodeURIComponent(location.hash);const m=h.match(/^#details\/(.+)$/);return m&&keys.includes(m[1])?m[1]:undefined;}
-export function Details({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
+/** Company stock (RSUs) is shelved for now (owner, 2026-12-06): the card, its model and tests stay; flip this to bring it back. */
+export const SHOW_COMPANY_STOCK=false;
+export function Details({data,benchmark,period,onBenchmark,onPeriod,onRefresh,showCompanyStock=SHOW_COMPANY_STOCK,sel,setSel}:Props){
  // Family assets follow the people selected on Overview (issue 462): the same toggles sit above the ROI exhibit.
  const fam=hasFamily(data)?data.family:undefined;
- const stocks=(fam?.stock??[]).filter(s=>!sel||sel.on[s.p]!==false);
+ const stocks=showCompanyStock?(fam?.stock??[]).filter(s=>!sel||sel.on[s.p]!==false):[];
  const accounts=(data.entities??[]).filter(e=>e.kind==='account'),assets=(fam?.assets??[]).filter(a=>!sel||sel.on[a.p]!==false);
  const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  const [selected,setSelected]=useState(()=>initialSelection([...accounts.map(e=>e.label),...assets.map(assetKey)])??accounts[0]?.label??''),asset=assets.find(a=>assetKey(a)===selected),entity=asset?undefined:accounts.find(e=>e.label===selected)??accounts[0];
@@ -54,12 +60,18 @@ export function Details({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:
  const shown=entity?selectedStats(entity,period,benchmark,data.benchmark):null;
  const ahead=rows.filter(r=>r.stats?.excess!=null&&comparisonTone(r.stats.excess)==='up').length,compared=rows.filter(r=>r.stats?.excess!=null).length;
  const best=rows.filter(r=>r.stats?.excess!=null).sort((a,b)=>b.stats!.excess!-a.stats!.excess!)[0];
+ // Freshness sits beside each account's name (a quiet caption: where the value came from and its date; a Stale tag past 35 days).
+ const fresh=(label:string)=>freshnessFor(data.balances,label);
+ const caption=(e:typeof accounts[number],s:ReturnType<typeof selectedStats>)=>{
+  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?'Not enough history for this period':'',f=fresh(e.label);
+  return [problem,f&&`${f.source} · as of ${asOfWords(f.asOf,f.today)}`].filter(Boolean).join(' · ');
+ };
  return <CardStack className="details">
  <PageHeader title="Details"/>
  {!accounts.length&&<Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card>}
  <Card className="details-table">{compared>0&&<Takeaway>{`${ahead} of ${compared} ${compared===1?'account':'accounts'} ${ahead===1?'is':'are'} ahead of ${benchmark} ${periodWords(period)}`}</Takeaway>}<CardHeader title="Account performance" action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/><PeriodSelector value={period} onChange={onPeriod}/>{span&&<DataCoverage lead="Covers" precision="day" from={span.from} to={span.to}>{period==='inception'||period==='all'?'each account from its own first record':undefined}</DataCoverage>}
- <DataTable label="Account performance"><thead><tr><th>Account</th><th>Value</th><th>IRR<IrrInfo/></th><th className="benchmark-value">{benchmark} IRR</th><th>Excess</th></tr></thead><tbody>{rows.map(({entity:e,stats:s})=><tr key={e.label}><th scope="row"><button type="button" className="ui-account-link account-name" aria-pressed={selected===e.label} onClick={()=>{setSelected(e.label);document.getElementById('solo-account-analysis')?.scrollIntoView?.({behavior:'smooth',block:'start'});}}>{e.label}</button>{(e.history_incomplete||e.error||e.unreconciled||(!s&&!e.history_incomplete))&&<p className="ui-caption">{e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':'Not enough history for this period'}</p>}</th><td className="own-value">{money(s?.value??latestValue(e))}</td><td className="own-value">{percent(s?.irr,true)}</td><td className="benchmark-value">{percent(s?.bench_irr,true)}</td><td className={comparisonTone(s?.excess)}>{percent(s?.excess,true)}</td></tr>)}</tbody></DataTable>
- {benchmark!==data.benchmark&&rows.some(r=>r.stats?.bench_irr==null)&&<StatusMessage kind="missing">Some accounts lack this comparison.</StatusMessage>}<SourceLine>your account histories and statements; {benchmark} month-end prices. Excess is IRR minus {benchmark} IRR with the same payments.</SourceLine></Card>
+ <DataTable label="Account performance"><thead><tr><th>Account</th><th>Value</th><th>IRR<IrrInfo/></th><th className="benchmark-value">{benchmark} IRR</th><th>Excess</th></tr></thead><tbody>{rows.map(({entity:e,stats:s})=><tr key={e.label}><th scope="row"><button type="button" className="ui-account-link account-name" aria-pressed={selected===e.label} onClick={()=>{setSelected(e.label);document.getElementById('solo-account-analysis')?.scrollIntoView?.({behavior:'smooth',block:'start'});}}>{e.label}</button>{fresh(e.label)?.stale&&<> <DataQualityBadge>Stale</DataQualityBadge></>}{caption(e,s)&&<p className="ui-caption">{caption(e,s)}</p>}</th><td className="own-value">{money(s?.value??latestValue(e))}</td><td className="own-value">{percent(s?.irr,true)}</td><td className="benchmark-value">{percent(s?.bench_irr,true)}</td><td className={comparisonTone(s?.excess)}>{percent(s?.excess,true)}</td></tr>)}</tbody></DataTable>
+ {benchmark!==data.benchmark&&rows.some(r=>r.stats?.bench_irr==null)&&<StatusMessage kind="missing">Some accounts lack this comparison.</StatusMessage>}<SourceLine>your account histories and statements; {benchmark} month-end prices. Excess is IRR minus {benchmark} IRR with the same payments.</SourceLine>{data.balances&&data.balances.rows.length>0&&<><p className="ui-caption">Stale: a balance older than {STALE_DAYS} days.</p><RefreshBalances data={data.balances} onRefresh={onRefresh}/></>}</Card>
  <Card className="details-excess">{best&&<Takeaway tone={comparisonTone(best.stats!.excess)}>{compareWords(best.entity.label+' is',best.stats!.excess,benchmark,!best.stats!.cum&&period!=='1y'?`a year ${periodWords(period)}`:periodWords(period)).text}</Takeaway>}<CardHeader title="Excess IRR"/>{rows.some(r=>r.stats?.excess!=null)?<DivergingBars label="Excess IRR relative to benchmark zero; exact values are listed in Account performance" rows={rows.filter(r=>r.stats?.excess!=null).sort((a,b)=>b.stats!.excess!-a.stats!.excess!).map(r=>({label:r.entity.label,value:r.stats!.excess,comparison:true}))}/>:<StatusMessage kind="missing">Not available for this period.</StatusMessage>}</Card>
  <RiskChart data={data} period={period} benchmark={benchmark}/>
  <Card id="solo-account-analysis" className="details-solo"><CardHeader title={`ROI per account vs. ${benchmark}`}/>{fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}{accounts.length||assets.length?<SelectField label={assets.length?'Asset':'Account'} tone="portfolio" value={asset?assetKey(asset):entity?.label??''} onChange={setSelected} options={[...accounts.map(e=>({value:e.label,label:e.label,group:assets.length?'Investment accounts':undefined})),...assets.map(a=>({value:assetKey(a),label:a.p==='you'||!a.owner?a.name:`${a.name} · ${a.owner}`,group:'Family assets'}))]}/>:<StatusMessage kind="missing">No account has enough history yet. Add a statement in the UFO app, then refresh.</StatusMessage>}
