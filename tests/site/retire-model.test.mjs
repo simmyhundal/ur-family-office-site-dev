@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { federalTax, taxableSocialSecurity, rmdFor, project, projectOrder, cheatSheet, stepYear, normalize, flowsFor, heirsAfterTax,
-  better, ORDERS, STATES, INFLATION, BANK_RATE, stateTax } from "../../site/js/retire-model.mjs";
+  better, ORDERS, STATES, INFLATION, BANK_RATE, stateTax, mortgageSchedule, heirsBreakdown, paycheck, rothRoom, totalTax } from "../../site/js/retire-model.mjs";
 import { parseMoney, groupDigits } from "../../site/js/util.mjs";
 
 const near = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -86,20 +86,54 @@ test("bank account earns 2%, taxed as ordinary income, and is its own layer", ()
 });
 
 test("rental and business: income and its tax scale by the household share; values count toward heirs", () => {
-  const base = { ...BASE, rental: { value: 500_000, rent: 30_000, share: 0.5 }, business: { value: 200_000, income: 40_000, share: 0.25 } };
+  const base = { ...BASE, properties: [{ value: 500_000, rent: 30_000, share: 0.5 }], business: { value: 200_000, income: 40_000, share: 0.25 } };
   const p = normalize(base), f = flowsFor(p, 1);
   near(f.rent, 15_000, 0.01); near(f.business, 10_000, 0.01);
   const bal = { brokerage: 0, basis: 0, ira: 0, roth: 0, bank: 1_000_000 };
   const a = stepYear(p, bal, { ...f, ss: 0 }), none = stepYear(normalize(BASE), bal, { ...flowsFor(normalize(BASE), 1), ss: 0 });
   near(a.taxDetail.agi - none.taxDetail.agi, 25_000, 0.01);
   const r = project(base);
-  near(r.rows[1].property, 500_000 * 0.5 * 1.03 + 200_000 * 0.25, 0.01);   // rental grows 3%, business flat
-  near(r.rows.at(-1).heirs, heirsAfterTax(r.rows.at(-1).balances, r.rows.at(-1).property), 0.01);
+  near(r.rows[1].propertyNet, 500_000 * 0.5 * 1.03, 0.01); near(r.rows[1].businessValue, 50_000, 0.01);   // rental grows 3%, business flat
+});
+
+test("several properties with a mortgage: payments go out until it's paid off; heirs get value at share minus what's owed", () => {
+  const props = [{ type: "home", value: 400_000, rent: 24_000, share: 1, mortgage: { balance: 60_000, payment: 1_500 } },
+    { type: "commercial", value: 300_000, rent: 20_000, share: 0.5 }];
+  const p = normalize({ ...BASE, properties: props });
+  assert.equal(p.properties.length, 2); assert.equal(p.properties[0].mortgage.rate, 0.06);
+  const sched = mortgageSchedule(60_000, 1_500, 0.06);
+  // first year by hand: 12 payments of 1,500; interest about 6% on a falling balance
+  near(sched[1].paid, 18_000, 0.01); assert.ok(sched[1].interest > 3_000 && sched[1].interest < 3_600);
+  const payoff = sched.findIndex((y) => y.balance === 0);
+  assert.ok(payoff === 4, `paid off in year ${payoff}`);   // 60,000 at 1,500 a month at 6%: about 3.6 years
+  const f1 = flowsFor(p, 1), f5 = flowsFor(p, 5);
+  near(f1.mortgage, 18_000, 0.01); assert.equal(f5.mortgage, 0);
+  near(f1.rent, 24_000 + 10_000, 0.01); near(f1.taxableRent, 24_000 - sched[1].interest + 10_000, 0.01);
+  const r = project({ ...BASE, properties: props });
+  near(r.rows[1].propertyNet, 400_000 * 1.03 - sched[1].balance + 150_000 * 1.03, 0.01);
+  near(r.rows[1].cum.mortgage, 18_000, 0.01);
+  near(r.rows[5].propertyNet, (400_000 + 150_000) * 1.03 ** 5, 0.01);
+});
+
+test("heirs breakdown adds up to the total at every age", () => {
+  const r = project({ ...BASE, properties: [{ value: 400_000, rent: 24_000, mortgage: { balance: 60_000, payment: 1_500 } }], business: { value: 100_000, share: 0.5 } });
+  for (const row of r.rows) {
+    const h = heirsBreakdown(row);
+    near(h.total, row.heirs, 0.01); near(h.iraAfterTax + h.iraTax, row.balances.ira, 0.01);
+  }
+});
+
+test("a single plan has no spouse amounts; plan-to-age sets the last year", () => {
+  const solo = normalize({ ...BASE, filing: "single", spouseAge: 70, spouse: { receiving: true, ss: 30_000 } });
+  assert.equal(solo.spouseAge, 0); assert.equal(solo.spouse.ss, 0);
+  for (let i = 1; i < 10; i++) { assert.equal(flowsFor(solo, i).spouseSS, 0); assert.equal(flowsFor(solo, i).spouseAge, 0); }
+  for (const end of [90, 95, 100]) assert.equal(project({ ...BASE, endAge: end }).rows.at(-1).age, end);
+  assert.equal(project({ ...BASE, endAge: 77 }).rows.at(-1).age, 95, "only 90, 95 or 100");
 });
 
 test("no shortfall while the tank is rising and every need is met", () => {
   const r = project({ ...BASE, spending: 40_000, style: "growth" });
-  assert.equal(r.shortfallAge, null); assert.ok(r.lastsPast95);
+  assert.equal(r.shortfallAge, null); assert.ok(r.lasts);
   for (const row of r.rows.slice(1)) assert.equal(row.unmet, 0, `age ${row.age}`);
   assert.ok(r.rows.at(-1).total > r.rows[0].total);
 });
@@ -145,18 +179,43 @@ test("withdrawal order: the chosen order is never worse than any alternative", (
     for (const o of ORDERS) {
       const alt = projectOrder(p, o);
       assert.equal(better(r, alt), r, `${o} beat ${r.order}`);
-      if (r.lastsPast95 && alt.lastsPast95) assert.ok(r.heirs >= alt.heirs - 0.5);
-      if (!r.lastsPast95) assert.ok(!alt.lastsPast95 && alt.shortfallAge <= r.shortfallAge);
+      if (r.lasts && alt.lasts) assert.ok(r.heirs >= alt.heirs - 0.5);
+      if (!r.lasts) assert.ok(!alt.lasts && alt.shortfallAge <= r.shortfallAge);
     }
   }
   const s = cheatSheet({ ...BASE, basis: 20_000, spending: 110_000 });
   assert.ok(s.order && s.order.heirsLess >= -0.5 && s.order.other !== s.order.chosen);
 });
 
-test("cheat sheet facts", () => {
-  const s = cheatSheet({ ...BASE, pension: 30_000, rental: { rent: 18_000 }, spending: 50_000 });
-  assert.ok(s.iraHeirTax > 0 && s.gainAvoided >= 0 && s.yearsBeforeRmd === 4 && s.room12 >= 0);
-  assert.ok(s.qcdSaving > 0, "QCD saves tax once RMDs start"); assert.equal(s.qcdAge, 73);
+test("QCD guidance: the plan run with and without giving from the IRA; the main plan pays charity from the bank", () => {
+  const c = { ...BASE, qcd: false, pension: 30_000, properties: [{ rent: 18_000 }], spending: 50_000 };
+  const s = cheatSheet(c), p = normalize(c);
+  const yes = projectOrder({ ...p, qcd: true }, project(c).order), no = projectOrder({ ...p, qcd: false }, project(c).order);
+  near(s.qcd.total, no.taxes - yes.taxes, 0.01); assert.ok(s.qcd.total > 0);
+  assert.equal(s.qcd.years, yes.rows.filter((r) => r.detail && r.detail.qcd > 0).length);
+  near(s.qcd.perYear, s.qcd.total / s.qcd.years, 0.01);
+  assert.ok(project(c).rows.every((r) => !r.detail || r.detail.qcd === 0), "main plan: no QCD");
+  assert.ok(s.iraHeirTax > 0 && s.gainAvoided >= 0 && s.yearsBeforeRmd === 4);
+});
+
+test("monthly paycheck: next year's spending and charity a month; income plus savings covers it, tax and mortgage", () => {
+  const c = { ...BASE, properties: [{ value: 300_000, rent: 12_000, mortgage: { balance: 50_000, payment: 900 } }] };
+  const r = project(c), pc = paycheck(r), d = r.rows[1].detail;
+  near(pc.monthly * 12, 70_000 * 1.025 + 6_000 * 1.025, 0.01);
+  near(pc.fromIncome + pc.fromSavings, pc.monthly * 12 + pc.tax + pc.mortgage, 0.5);
+  near(pc.mortgage, 10_800, 0.01); near(pc.tax, d.tax, 0.01);
+});
+
+test("Roth conversion room: up to the top of the 12% bracket, with the tax it costs", () => {
+  for (const c of [BASE, { ...BASE, filing: "single" }, { ...BASE, pension: 60_000 }]) {
+    const r = project(c), room = rothRoom(r), a = r.rows[1].detail.taxArgs;
+    const top = c.filing === "single" ? 50_400 : 100_800;
+    assert.equal(room.top, top);
+    const at = (x) => totalTax({ ...a, ordinary: a.ordinary + x });
+    assert.ok(at(room.amount).fed.ordTaxable <= top + 0.01 && at(room.amount + 100).fed.ordTaxable > top, `room ${room.amount}`);
+    near(room.tax, at(room.amount).total - at(0).total, 0.01);
+    assert.ok(room.tax <= 0.12 * room.amount * 1.85 + 1, "taxed at no more than 12%, plus the Social Security it pulls in");
+  }
 });
 
 test("money parsing and grouping as typed", () => {

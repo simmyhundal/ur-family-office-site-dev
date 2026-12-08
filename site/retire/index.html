@@ -39,7 +39,7 @@
 <main id="main" class="retire">
 
 <div class="page-top mesh"><div class="wrap narrow">
-  <div class="page-head"><span class="eyebrow">Free · Retirement</span><h1>Will your retirement money last?</h1><p class="sub">Six short steps, then your savings year by year to age 95.</p></div>
+  <div class="page-head"><span class="eyebrow">Free · Retirement</span><h1>Will your retirement money last?</h1><p class="sub">Six short steps, then your savings year by year.</p></div>
 </div></div>
 
 <div class="wrap narrow">
@@ -50,6 +50,7 @@
       <span class="small muted" id="step-count" aria-live="polite"></span>
     </div>
     <article class="step-card">
+      <p class="rt-planfor small" id="plan-for" hidden></p>
       <h2 id="step-title" tabindex="-1"></h2>
       <p class="rt-why small muted" id="step-why"></p>
       <div id="step-body" class="rt-fields"></div>
@@ -62,15 +63,22 @@
   </form>
 
   <section id="results" class="rt-results" hidden aria-labelledby="answer">
+    <p class="rt-planfor small" id="res-plan-for"></p>
     <h2 id="answer" tabindex="-1"></h2>
-    <p class="sub" id="answer-sub"></p>
+    <div class="rt-pay card-surface"><span class="rt-pay-l">Monthly paycheck next year</span><b id="pay-amt"></b><span class="small muted" id="pay-sub"></span></div>
     <p class="rt-order" id="order-line"></p>
+    <p class="small muted rt-endage" id="endage-line"></p>
 
+    <div class="rt-controls">
+      <button type="button" id="play" class="rt-playbtn" aria-pressed="false">▶ Play your years</button>
+      <div class="seg rt-speed" id="speed" role="group" aria-label="Speed"><button type="button" data-v="slow" aria-pressed="true">Slow</button><button type="button" data-v="normal" aria-pressed="false">Normal</button></div>
+      <div class="seg rt-style" id="style-switch" role="group" aria-label="How you invest"></div>
+    </div>
 
     <div class="rt-flow" id="flow">
       <div class="rt-col rt-in" id="inflows" aria-label="Money in"></div>
       <figure class="rt-tank-fig">
-        <p class="rt-age-now" aria-live="polite"><b id="age-now"></b> <span id="age-year"></span></p>
+        <p class="rt-age-now" aria-live="off"><b id="age-now"></b> <span id="age-year"></span></p>
         <svg id="tank" viewBox="0 0 300 320" role="img" aria-labelledby="tank-desc"></svg>
         <figcaption id="tank-desc" class="sr-only"></figcaption>
         <ul class="rt-legend" id="legend"></ul>
@@ -78,21 +86,21 @@
       <div class="rt-col rt-out" id="outflows" aria-label="Money out"></div>
     </div>
 
-    <div class="rt-play">
-      <button type="button" id="play" class="secondary" aria-pressed="false">▶ Play</button>
-      <label class="rt-slider"><span class="sr-only">Year</span>
-        <input type="range" id="year" min="0" max="1" value="0" step="1"></label>
-      <div class="seg rt-speed" id="speed" role="group" aria-label="Speed"><button type="button" data-v="slow" aria-pressed="false">Slow</button><button type="button" data-v="normal" aria-pressed="true">Normal</button></div>
-    </div>
+    <label class="rt-slider"><span class="sr-only">Year</span>
+      <input type="range" id="year" min="0" max="1" value="0" step="1"></label>
     <p class="rt-short small" id="short-note" hidden></p>
 
+    <section class="rt-print-only" id="print-heirs" aria-hidden="true"></section>
+
     <section class="rt-cheat card-surface" aria-labelledby="cheat-h">
-      <h2 id="cheat-h">Where to keep investments</h2>
+      <h2 id="cheat-h">What you could do</h2>
       <ul id="cheat"></ul>
     </section>
 
+    <section class="rt-print-only" id="print-inputs" aria-hidden="true"></section>
+
     <p class="small muted rt-fine">Federal tax, 2026 IRS rules. State tax: Georgia only for now. Spending, charity and Social Security rise 2.5% a year for inflation. Information, not advice.</p>
-    <p><button type="button" class="secondary" id="edit">← Edit answers</button></p>
+    <p class="rt-actions"><button type="button" class="secondary" id="edit">← Edit answers</button> <button type="button" class="secondary" id="print">Print or save for someone you trust</button></p>
   </section>
 </div>
 </main>
