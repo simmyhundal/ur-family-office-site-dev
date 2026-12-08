@@ -31,7 +31,31 @@ export const PROPERTY_GROWTH = 0.03;  // a rental's value; a business's value st
 export const STYLES = { cautious: 0.04, balanced: 0.055, growth: 0.07 };
 export const ORDERS = ["brokerage", "ira", "proportional"];
 // States where a married couple's property is community property. Kept for later use; tax here is federal only.
-export const COMMUNITY_PROPERTY = new Set(["AZ", "CA", "ID", "LA", "NV", "NM", "TX", "WA", "WI"]);
+// State income tax: Georgia only for now; every other state is federal only.
+// Sources: Georgia DOR, "Important Tax Updates" (2026 Income Tax Changes: flat 4.99%; standard deduction $15,000 single,
+// $30,000 married filing jointly), https://dor.georgia.gov/taxes/important-tax-updates ; Georgia DOR, "Retirement Income
+// Exclusion" (62+; pensions and annuities, interest, dividends, net rental income, capital gains, royalties and up to
+// $5,000 of earned income; joint filers up to twice the individual amount), https://dor.georgia.gov/retirement-income-exclusion ;
+// O.C.G.A. 48-7-27(a)(5) ($35,000 at 62-64, $65,000 at 65+, per person) and 48-7-27(a)(4) (Social Security excluded).
+// Georgia starts from federal AGI, so a QCD excluded federally stays excluded. No personal exemption (HB 1437, 2022).
+export const GEORGIA_2026 = {
+  rate: 0.0499,
+  standard: { mfj: 30_000, single: 15_000 },
+  exclusion: [[65, 65_000], [62, 35_000]],   // per person, by age
+};
+const gaExclusionFor = (age) => (GEORGIA_2026.exclusion.find(([a]) => age >= a) || [0, 0])[1];
+
+// One year's Georgia tax. `ordinary` excludes Social Security (Georgia doesn't tax it); with `ltcg` it is all retirement
+// income here (pensions, IRA, interest, rent, dividends, gains, passive business income), so the exclusion applies to it.
+// Married: the two people's exclusions are pooled (we don't know whose account is whose).
+export function stateTax({ state, filing = "mfj", age = 0, spouseAge = 0, ordinary = 0, ltcg = 0 }) {
+  if (state !== "GA") return 0;
+  const G = GEORGIA_2026;
+  const income = ordinary + ltcg;
+  const exclusion = Math.min(income, gaExclusionFor(age) + (filing === "mfj" ? gaExclusionFor(spouseAge) : 0));
+  return G.rate * Math.max(0, income - exclusion - G.standard[filing]);
+}
+export const COMMUNITY_PROPERTY =new Set(["AZ", "CA", "ID", "LA", "NV", "NM", "TX", "WA", "WI"]);
 export const STATES = [["AL", "Alabama"], ["AK", "Alaska"], ["AZ", "Arizona"], ["AR", "Arkansas"], ["CA", "California"], ["CO", "Colorado"],
   ["CT", "Connecticut"], ["DE", "Delaware"], ["DC", "District of Columbia"], ["FL", "Florida"], ["GA", "Georgia"], ["HI", "Hawaii"], ["ID", "Idaho"],
   ["IL", "Illinois"], ["IN", "Indiana"], ["IA", "Iowa"], ["KS", "Kansas"], ["KY", "Kentucky"], ["LA", "Louisiana"], ["ME", "Maine"], ["MD", "Maryland"],
@@ -137,7 +161,7 @@ export function stepYear(p, bal, f, order = "brokerage") {
   const left = { ...avail, ira: avail.ira - forced };
   const basisRatio = avail.brokerage > 0 ? Math.min(1, bal.basis / avail.brokerage) : 1;
 
-  let tax = 0, draw, gain, unmet, surplus, t;
+  let tax = 0, draw, gain, unmet, surplus, t, st = 0;
   for (let pass = 0; pass < 12; pass++) {
     let gap = spending + charityCash + tax - income;
     draw = { brokerage: 0, ira: 0, bank: 0, roth: 0 };
@@ -150,18 +174,21 @@ export function stepYear(p, bal, f, order = "brokerage") {
     for (const k of seq) { if (gap <= 0) break; const w = Math.min(gap, left[k] - draw[k]); draw[k] += w; gap -= w; }
     unmet = Math.max(0, gap);
     gain = draw.brokerage * (1 - basisRatio);
-    t = federalTax({ filing: p.filing, over65, ordinary: p.pension + f.rent + f.business + rmdIncome + draw.ira + interest,
-      ss: f.ss, ltcg: dividends + gain, nii: dividends + gain + f.rent + interest });
-    if (Math.abs(t.tax - tax) < 0.5) { tax = t.tax; break; }
-    tax = t.tax;
+    const ordinary = p.pension + f.rent + f.business + rmdIncome + draw.ira + interest;
+    t = federalTax({ filing: p.filing, over65, ordinary, ss: f.ss, ltcg: dividends + gain, nii: dividends + gain + f.rent + interest });
+    st = stateTax({ state: p.state, filing: p.filing, age, spouseAge, ordinary, ltcg: dividends + gain });
+    const next = t.tax + st;
+    if (Math.abs(next - tax) < 0.5) { tax = next; break; }
+    tax = next;
   }
+  const taxFederal = t.tax, taxState = st;
   const end = {
     brokerage: left.brokerage - draw.brokerage + surplus,
     basis: bal.basis - draw.brokerage * basisRatio + surplus,
     ira: left.ira - draw.ira, roth: left.roth - draw.roth, bank: left.bank - draw.bank,
   };
   for (const k of Object.keys(end)) if (Math.abs(end[k]) < 0.005) end[k] = 0;
-  return { end, tax, taxDetail: t, rmd, qcd, dividends, interest, gain, draw, surplus, unmet, spending, charity, growth, income };
+  return { end, tax, taxFederal, taxState, taxDetail: t, rmd, qcd, dividends, interest, gain, draw, surplus, unmet, spending, charity, growth, income };
 }
 
 const total = (b) => b.brokerage + b.ira + b.roth + b.bank;
@@ -173,7 +200,7 @@ export const heirsAfterTax = (b, other = 0) => b.brokerage + b.bank + b.roth + b
 export function projectOrder(p, order) {
   let bal = { brokerage: p.brokerage, basis: p.basis, ira: p.ira, roth: p.roth, bank: p.bank };
   const property = (i) => p.rental.value * p.rental.share * (1 + PROPERTY_GROWTH) ** i + p.business.value * p.business.share;
-  const zero = { returns: 0, ss: 0, pension: 0, rent: 0, business: 0, spending: 0, charity: 0, taxes: 0 };
+  const zero = { returns: 0, ss: 0, pension: 0, rent: 0, business: 0, spending: 0, charity: 0, taxes: 0, taxesFederal: 0, taxesState: 0 };
   const rows = [{ year: 0, age: p.age, spouseAge: p.spouseAge, balances: { ...bal }, total: total(bal), property: property(0),
     heirs: heirsAfterTax(bal, property(0)), cum: { ...zero }, unmet: 0 }];
   let cum = { ...zero }, shortfallAge = null;
@@ -183,7 +210,8 @@ export function projectOrder(p, order) {
     bal = y.end;
     cum = { returns: cum.returns + y.growth, ss: cum.ss + f.ss, pension: cum.pension + p.pension, rent: cum.rent + f.rent,
       business: cum.business + f.business, spending: cum.spending + f.spending - Math.min(y.unmet, f.spending),
-      charity: cum.charity + f.charity, taxes: cum.taxes + y.tax };
+      charity: cum.charity + f.charity, taxes: cum.taxes + y.tax,
+      taxesFederal: cum.taxesFederal + y.taxFederal, taxesState: cum.taxesState + y.taxState };
     if (y.unmet > 1 && shortfallAge == null) shortfallAge = f.age;
     rows.push({ year: i, age: f.age, spouseAge: f.spouseAge, balances: { ...bal }, total: total(bal), property: property(i),
       heirs: heirsAfterTax(bal, property(i)), cum: { ...cum }, unmet: y.unmet, detail: y });

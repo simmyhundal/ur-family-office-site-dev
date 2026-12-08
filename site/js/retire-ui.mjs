@@ -271,7 +271,7 @@ function showResults() {
   $("order-line").textContent = orderLine();
   $("inflows").replaceChildren(flowCard("returns", "Returns"), flowCard("income", "Social Security + pensions", ssStarts(p)),
     flowCard("rent", "Rent"), flowCard("business", "Business income"));
-  $("outflows").replaceChildren(flowCard("spending", "Spending"), flowCard("charity", "Charity"), flowCard("taxes", "Taxes"), flowCard("heirs", "Left for heirs after tax"));
+  $("outflows").replaceChildren(flowCard("spending", "Spending"), flowCard("charity", "Charity"), flowCard("taxes", "Taxes", p.state === "GA" ? " " : ""), flowCard("heirs", "Left for heirs after tax"));
   $("v-rent").closest(".rt-card").hidden = !(p.rental.rent > 0);
   $("v-business").closest(".rt-card").hidden = !(p.business.income > 0);
   $("v-charity").closest(".rt-card").hidden = !(p.charity > 0);
@@ -293,6 +293,7 @@ function drawYear() {
   const set = (k, v) => { $(`v-${k}`).textContent = money(v); };
   set("returns", c.returns); set("income", c.ss + c.pension); set("rent", c.rent); set("business", c.business);
   set("spending", c.spending); set("charity", c.charity); set("taxes", c.taxes); set("heirs", row.heirs);
+  if ($("s-taxes")) $("s-taxes").textContent = `Federal ${money(c.taxesFederal)} · Georgia ${money(c.taxesState)}`;
   // tank
   const s = $("tank"), max = Math.max(...rows.map((r) => r.total), 1);
   const X = 90, W = 120, TOP = 40, H = 220, BOTTOM = TOP + H, LOOP = 40;

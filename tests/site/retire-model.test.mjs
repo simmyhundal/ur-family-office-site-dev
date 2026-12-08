@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { federalTax, taxableSocialSecurity, rmdFor, project, projectOrder, cheatSheet, stepYear, normalize, flowsFor, heirsAfterTax,
-  better, ORDERS, STATES, INFLATION, BANK_RATE } from "../../site/js/retire-model.mjs";
+  better, ORDERS, STATES, INFLATION, BANK_RATE, stateTax } from "../../site/js/retire-model.mjs";
 import { parseMoney, groupDigits } from "../../site/js/util.mjs";
 
 const near = (a, b, tol = 1) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -163,4 +163,31 @@ test("money parsing and grouping as typed", () => {
   assert.equal(parseMoney("$1,250"), 1250); assert.equal(parseMoney(" 12,000.5 "), 12000.5);
   assert.equal(parseMoney(""), null); assert.equal(parseMoney("abc"), null);
   assert.equal(groupDigits("1234567"), "1,234,567"); assert.equal(groupDigits("$12,34"), "1,234"); assert.equal(groupDigits("1000."), "1,000.");
+});
+
+test("Georgia: hand-computed spot checks; exclusion per person by age; Social Security not taxed", () => {
+  // married, 66 and 67, retirement income 200,000: exclusion 2 x 65,000, standard deduction 30,000 -> 40,000 x 4.99% = 1,996
+  near(stateTax({ state: "GA", filing: "mfj", age: 66, spouseAge: 67, ordinary: 150_000, ltcg: 50_000 }), 1_996, 0.01);
+  // spouse 63: 65,000 + 35,000 -> taxable 70,000 -> 3,493
+  near(stateTax({ state: "GA", filing: "mfj", age: 66, spouseAge: 63, ordinary: 200_000 }), 3_493, 0.01);
+  // single 70: 100,000 - 65,000 - 15,000 = 20,000 -> 998; at 60 no exclusion: 85,000 -> 4,241.50
+  near(stateTax({ state: "GA", filing: "single", age: 70, ordinary: 100_000 }), 998, 0.01);
+  near(stateTax({ state: "GA", filing: "single", age: 60, ordinary: 100_000 }), 4_241.5, 0.01);
+  assert.equal(stateTax({ state: "OH", filing: "single", age: 60, ordinary: 100_000 }), 0);
+  // inside a year: pension 250,000, both 71 -> (250,000 - 130,000 - 30,000) x 4.99% = 4,491; adding Social Security changes nothing
+  const p = normalize({ ...BASE, state: "GA", age: 70, spouseAge: 70, pension: 250_000, qcd: false, charity: 0 });
+  const bal = { brokerage: 0, basis: 0, ira: 0, roth: 0, bank: 0 };
+  const a = stepYear(p, bal, F(71, 71, 10_000, { charity: 0 })), b = stepYear(p, bal, F(71, 71, 10_000, { charity: 0, ss: 40_000 }));
+  near(a.taxState, 4_491, 0.01); near(b.taxState, 4_491, 0.01); near(a.tax, a.taxFederal + a.taxState, 0.01);
+});
+
+test("Georgia: totals include state tax and drive the order choice; other states are unchanged", () => {
+  const ga = { ...BASE, state: "GA", pension: 120_000, spending: 140_000 };
+  const r = project(ga), oh = project({ ...ga, state: "OH" }), tx = project({ ...ga, state: "TX" });
+  const c = r.rows.at(-1).cum;
+  assert.ok(c.taxesState > 0); near(c.taxes, c.taxesFederal + c.taxesState, 0.5);
+  assert.equal(oh.rows.at(-1).cum.taxesState, 0); near(oh.taxes, tx.taxes, 0.01); near(oh.heirs, tx.heirs, 0.01);
+  near(oh.taxes, oh.rows.at(-1).cum.taxesFederal, 0.5);
+  assert.ok(r.heirs < oh.heirs, "Georgia tax leaves less");
+  for (const o of ORDERS) assert.equal(better(r, projectOrder(normalize(ga), o)), r);
 });
