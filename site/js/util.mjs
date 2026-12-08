@@ -30,3 +30,12 @@ const KEY = "ufo-mix";
 export const saveMix = (m) => { try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch { /* private mode: fine */ } };
 export const loadMix = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; } };
 
+// Money typed by a person: "$1,250", "1250.50", " 12,000 " -> a number; blank or junk -> null.
+export const parseMoney = (s) => { const t = String(s ?? "").replace(/[$,\s]/g, ""); return t === "" || !/^\d*\.?\d+$/.test(t) ? null : +t; };
+// The same text with thousands separators, as typed (keeps a trailing "." or the decimals being typed).
+export const groupDigits = (s) => {
+  const t = String(s ?? "").replace(/[^\d.]/g, ""); const [i, ...d] = t.split(".");
+  const int = i.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return d.length ? `${int || "0"}.${d.join("").slice(0, 2)}` : int;
+};
+

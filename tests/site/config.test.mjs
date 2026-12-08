@@ -228,7 +228,7 @@ test("every page's static header and footer match what chrome.mjs renders (pages
   const cfg = mergeConfig(JSON.parse(await readFile(new URL("data/site.json", site), "utf8")));
   const pages = { "index.html": ["", "home"], "try/index.html": ["../", "try"], "learn/index.html": ["../", "learn"], "learn/sharpe/index.html": ["../../", "learn"],
     "teach/index.html": ["../", "teach"], "pricing/index.html": ["../", "pricing"], "signup/index.html": ["../", "signup"], "privacy/index.html": ["../", "privacy"],
-    "terms/index.html": ["../", "terms"], "about/index.html": ["../", "about"] };
+    "terms/index.html": ["../", "terms"], "about/index.html": ["../", "about"], "retire/index.html": ["../", "retire"] };
   for (const [f, [root, key]] of Object.entries(pages)) {
     const html = await readFile(new URL(f, site), "utf8");
     assert.ok(html.includes(`<header class="site-head">${headerHtml(cfg, root, key, NAMES)}</header>`), f + " header: run node scripts/sync_site_chrome.mjs");
