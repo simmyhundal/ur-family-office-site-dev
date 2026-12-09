@@ -114,6 +114,7 @@
  & .plus-ui .overview>.overview-hero{grid-column:1;grid-row:span 2}
  & .plus-ui .overview>.overview-sources
  & .plus-ui .overview>details{grid-column:2}
+ & .plus-ui .overview>.overview-since{grid-column:2}
  & .plus-ui .overview>.ppl,& .plus-ui .overview>.overview-map,& .plus-ui .overview>.overview-family-teaser,& .plus-ui .overview>.ui-status{grid-column:1/-1}
  & .plus-ui .details{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  & .plus-ui .details>.details-table,& .plus-ui .details>.details-solo,& .plus-ui .details>details{grid-column:1/-1}

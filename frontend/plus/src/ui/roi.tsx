@@ -4,13 +4,17 @@
 // Props choose the elements; callers supply data and slots. Information, not investment advice.
 import {useState,type ReactNode} from 'react';
 import {MetricPair,ComparisonSummary,StatusMessage,SelectField,tupleOptions} from './components';
-import {TimeSeriesChart,type ChartColumn} from './charts';
+import {TimeSeriesChart,type ChartColumn,type ChartMark} from './charts';
 import {money,percent} from './format';
 import {IrrInfo,BenchmarkInfo} from './definitions';
 
 export type RoiChart={dates:string[];own:(number|null)[];bench?:(number|null)[];ownLabel:string;benchLabel:string;ownKey?:string;benchKey?:string;label:string;estimated?:boolean[];quality?:'estimated';resetKey?:string;zeroBaseline?:boolean;
  /** Yearly columns by asset class behind the line, with a toggle (TimeSeriesChart `columns`); absent = no toggle. */
- columns?:ChartColumn[]};
+ columns?:ChartColumn[];
+ /** The same holding left as it was (role `nothing`: neutral ink, dashed), with an optional faint range; drawn only when given (Overview's "Compare with doing nothing"). */
+ doNothing?:{label:string;values:(number|null)[];band?:{lo:(number|null)[];hi:(number|null)[]}};
+ /** A thin vertical mark on a date ("Started with UFO"). */
+ mark?:ChartMark};
 export type RoiProps={
  benchmark:string;
  own:{irr:number|null|undefined;value?:number|null;basis?:string;label?:string;since?:string;
@@ -47,7 +51,7 @@ export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExce
  return <div className="ui-roi" data-bench={focus&&!engaged?'quiet':undefined}>{pair}{afterFigures}
   {showExcess&&(excess!=null||missing===undefined?<ComparisonSummary difference={excess}>Excess {percent(excess,true)}</ComparisonSummary>:missing??null)}
   {between}
-  {chart===undefined?null:chart?<TimeSeriesChart label={chart.label} resetKey={chart.resetKey} dates={chart.dates} zeroBaseline={chart.zeroBaseline} columns={chart.columns} benchFocus={focus}
-   series={[{key:chart.ownKey??chart.ownLabel,label:chart.ownLabel,role:'portfolio' as const,values:chart.own,estimated:chart.estimated,quality:chart.quality},...(chart.bench?[{key:chart.benchKey??chart.benchLabel,label:chart.benchLabel,role:'benchmark' as const,values:chart.bench}]:[])]}/>
+  {chart===undefined?null:chart?<TimeSeriesChart label={chart.label} resetKey={chart.resetKey} dates={chart.dates} zeroBaseline={chart.zeroBaseline} columns={chart.columns} benchFocus={focus} mark={chart.mark}
+   series={[{key:chart.ownKey??chart.ownLabel,label:chart.ownLabel,role:'portfolio' as const,values:chart.own,estimated:chart.estimated,quality:chart.quality},...(chart.bench?[{key:chart.benchKey??chart.benchLabel,label:chart.benchLabel,role:'benchmark' as const,values:chart.bench}]:[]),...(chart.doNothing?[{key:'do-nothing',label:chart.doNothing.label,role:'nothing' as const,values:chart.doNothing.values,band:chart.doNothing.band}]:[])]}/>
    :<StatusMessage kind="missing">Value history is unavailable for this period.</StatusMessage>}</div>;
 }

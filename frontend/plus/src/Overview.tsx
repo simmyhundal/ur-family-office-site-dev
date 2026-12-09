@@ -1,13 +1,15 @@
-import {useMemo} from 'react';
+import {useMemo,useState} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
-import {FamilyMark,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
+import {FamilyMark,CheckToggle,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
 import {RoiExhibit,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {hasFamily,viewKey,whoWords,yearColumns,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
 import type {Sources} from './types';
+import {SinceStartCard} from './SinceStart';
+import {doNothingLine,startInView} from './since-model';
 type Names={family:string;plus:string};
 type Props={data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
@@ -33,7 +35,12 @@ function SourcesRows({s}:{s:Sources}){
 export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
  const names:Names=(data as {planNames?:Names}).planNames??{family:'',plus:''};
  const {shown,fv}=useMemo(()=>selected(data,sel),[data,sel]);
- const view=useMemo(()=>deriveView(shown,benchmark,period),[shown,benchmark,period]);const o=data.overview,years=fv?fv.years:o?.years;
+ const view=useMemo(()=>deriveView(shown,benchmark,period),[shown,benchmark,period]);
+ // Since you started (issue 499): a mark on the start day and, when ticked, the do-nothing line (off until asked). The investments-only view is the family chart's base.
+ const since=data.since_start?.status==='ready'?data.since_start:undefined,[compare,setCompare]=useState(false);
+ const invested=useMemo(()=>since&&fv?deriveView(data,benchmark,period):view,[since,fv,data,benchmark,period,view]);
+ const nothing=useMemo(()=>since&&!view.empty?doNothingLine(since,view.months,view.series[0]?.values??[],{dates:invested.months,values:invested.values}):null,[since,view,invested]);
+ const mark=since&&!view.empty&&startInView(since,view.months)?{date:since.started_on,label:'Started with UFO'}:undefined;const o=data.overview,years=fv?fv.years:o?.years;
  const fam=hasFamily(data)?data.family:undefined,who=fam&&sel&&fv?whoWords(fam,sel.on):undefined;
  const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  if(!o||view.empty)return <CardStack className="overview"><PageHeader title="Overview"/><Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card></CardStack>;
@@ -44,16 +51,17 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
  {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/></>}
  <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${benchmark}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark} hideLabel/></div>
  <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,benchmark,own:{value:view.value,irr:view.irr,basis:view.annualized?'/year':undefined},bench:{value:view.comparison?.value,irr:view.comparison?.irr},
-  between:<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/></>,
-  chart:{label:'Portfolio and benchmark value over the selected period',resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
+  between:<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/>{nothing&&<CheckToggle checked={compare} onChange={setCompare} tone="portfolio">Compare with doing nothing</CheckToggle>}</>,
+  chart:{label:`Portfolio and benchmark value over the selected period${mark?', with the day you started with UFO marked':''}${nothing&&compare?', and what doing nothing would have been':''}`,mark,doNothing:nothing&&compare?{label:'Doing nothing',values:nothing.values,band:nothing.band}:undefined,resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel:who?.title??'Your portfolio',own:view.series[0]?.values??[],estimated:view.estimated,
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:yearColumns(years)}}}/>
  <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {benchmark} month-end prices with dividends reinvested. IRR {view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
  </Card>
+ {since&&<SinceStartCard since={since}/>}
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
  {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
- <Disclosure variant="card" title="Fine print"><p>Periods under a year are cumulative; longer ones are annualized. The benchmark gets the same opening balance and payments. Dashed purple: reconstructed history.</p>{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. Bank balances have no history, so each is held flat (0% return).</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
+ <Disclosure variant="card" title="Fine print"><p>Periods under a year are cumulative; longer ones are annualized. The benchmark gets the same opening balance and payments. Dashed purple: reconstructed history.</p>{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{since?.short_history&&since.note&&<p>{since.note}</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. Bank balances have no history, so each is held flat (0% return).</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
  </CardStack>;
 }
 export default Overview;

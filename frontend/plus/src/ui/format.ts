@@ -9,6 +9,8 @@ export function parseNumberInput(text:string,min=-Infinity,max=Infinity,decimals
  const v=Number(t);return Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v*10**decimals)/10**decimals)):null;
 }
 export const percent=(v:Numeric,signed=false)=>valid(v)?`${signed&&+(v*100).toFixed(1)>0?'+':''}${(+(v*100).toFixed(1)||0).toFixed(1)}%`:'—';
+/** The same, for a value already in percent points (the engine's `gap_pp`, `volatility_pct`): 1.34 -> "+1.3%". */
+export const percentPoints=(v:Numeric,signed=false)=>valid(v)?percent(v/100,signed):'—';
 export const ratio=(v:Numeric)=>valid(v)?(+(v.toFixed(2))||0).toFixed(2):'—';
 export const decimal=(v:Numeric)=>valid(v)?(+(v.toFixed(1))||0).toFixed(1):'—';
 export const duration=(months:Numeric)=>valid(months)?`${(months/12).toFixed(1)} years`:'—';

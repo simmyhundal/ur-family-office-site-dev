@@ -17,7 +17,20 @@ export type OverviewWindow = {
   benchmarks: Record<string, Benchmark>;
 };
 
+/** "Since you started" against doing nothing, household-wide, in percent (issue 499; src/ufo/performance/since_start.py). Absent: nothing is shown.
+ * Percent points (7.4 means 7.4%), not fractions. `series` is an index, 100 at the start date; bands may be null. Worst drop is negative. */
+export type SinceStartRisk={volatility_pct:number|null;worst_drop_pct:number|null;largest_holding:{symbol:string;share_pct:number}|null};
+export type SinceStart={
+  status:'ready';started_on:string;as_of:string;years:number|null;short_history:boolean;note:string;notes:string[];
+  return_pct:{actual:number|null;do_nothing:number|null;gap_pp:number|null;noise_pp:number|null;range_pp:[number,number]|null};
+  /** Both changes are actual minus do-nothing. */
+  risk_pct:{actual:SinceStartRisk;do_nothing:SinceStartRisk;volatility_change_pp:number|null;worst_drop_change_pp:number|null}|null;
+  series:{start_date:string;dates:string[];actual_index:number[];do_nothing_index:number[];band_low:number[]|null;band_high:number[]|null};
+};
+
 export type DashboardData = {
+  /** Since you started vs doing nothing (Overview's tile, marker and chart comparison); absent when there is no saved start. */
+  since_start?: SinceStart;
   pendingAccounts?: string[];
   /** How fresh each account's balance is (Overview's Balances card); absent when the page cannot say. */
   balances?: BalancesData;

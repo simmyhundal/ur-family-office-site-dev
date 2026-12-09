@@ -16,7 +16,10 @@ function useChartWidth(){
 type Layout=ReturnType<typeof plotLayout>;
 export function ChartFrame({layout,children,label,onPointerDown}:{layout:Layout;children:ReactNode;label:string;onPointerDown?:React.PointerEventHandler<SVGSVGElement>}){return <svg className="ui-chart-svg" viewBox={`0 0 ${layout.w} ${layout.h}`} role="img" aria-label={label} onPointerDown={onPointerDown}>{layout.yTitle&&<text className="ui-axis-title" x={layout.l} y="17">{layout.yTitle}</text>}{children}{layout.xTitle&&<text className="ui-axis-title" x={(layout.l+layout.w-layout.r)/2} y={layout.h-5} textAnchor="middle">{layout.xTitle}</text>}</svg>;}
 export function Axis({direction,ticks,position,format,layout}:{direction:'x'|'y';ticks:number[];position(value:number):number;format(value:number):string;layout:Layout}){return <g className={`ui-axis ui-axis-${direction}`}>{ticks.map((v,i)=>direction==='y'?<g key={i}><line x1={layout.l} x2={layout.w-layout.r} y1={position(v)} y2={position(v)} className="ui-gridline"/><text x={layout.l-9} y={position(v)+4} textAnchor="end">{format(v)}</text></g>:<text key={i} x={position(v)} y={layout.h-layout.b+23} textAnchor={i===0?'start':i===ticks.length-1?'end':'middle'}>{format(v)}</text>)}</g>;}
-export type Series={key:string;label:string;role:Role;values:(number|null)[];estimated?:boolean[];quality?:Quality};
+/** `band`: a faint low-high range around this series (same length as `values`; a null in either end leaves a gap). */
+export type Series={key:string;label:string;role:Role;values:(number|null)[];estimated?:boolean[];quality?:Quality;band?:{lo:(number|null)[];hi:(number|null)[]}};
+/** A thin vertical mark on a date with a small label ("Started with UFO"); drawn only when the date is inside the chart. Unlike `boundary` it shades nothing. */
+export type ChartMark={date:string;label:string};
 /** Axis for small unitless values (a Sharpe ratio): steps of 0.1 to 1, always including zero in view when close. */
 export function ratioAxis(values:number[]){
  if(!values.length)return {lo:0,hi:1,ticks:[0,1],step:1};
@@ -36,7 +39,7 @@ export type ChartColumn={date:string;segments:{key:string;label:string;color:str
 export type BenchFocus={engaged:boolean;pinned:boolean;onHover(on:boolean):void;onPin(on:boolean):void};
 /** `columns`: a toggle between the line (columns faded behind it, drawn only on a zero-based axis) and the columns emphasized
  * (zero-based axis, the readout steps year by year and lists each class). Absent or none in the window: no toggle. */
-export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey='',xTitle,yTitle,boundary,kind='money',columns,benchFocus}:{dates:string[];series:Series[];label:string;zeroBaseline?:boolean;resetKey?:string;xTitle?:string;yTitle?:string;boundary?:{date:string;label:string};kind?:'money'|'ratio';columns?:ChartColumn[];benchFocus?:BenchFocus}){
+export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey='',xTitle,yTitle,boundary,kind='money',columns,benchFocus,mark}:{dates:string[];series:Series[];label:string;zeroBaseline?:boolean;resetKey?:string;xTitle?:string;yTitle?:string;boundary?:{date:string;label:string};kind?:'money'|'ratio';columns?:ChartColumn[];benchFocus?:BenchFocus;mark?:ChartMark}){
  const [inspection,setInspection]=useState<{key:string;index:number}|null>(null);
  const [mode,setMode]=useState<'line'|'columns'>('line');
  const [box,boxWidth]=useChartWidth();
@@ -48,7 +51,7 @@ export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey=
  const cols=(columns??[]).map(c=>({...c,i:dates.indexOf(c.date)})).filter(c=>c.i>0&&c.segments.length);
  const byYear=cols.length>0&&mode==='columns',zero=zeroBaseline||byYear,drawCols=cols.length>0&&zero;
  const p=plotLayout(xTitle,yTitle,boxWidth),times=dates.map(timestamp),first=times[0],span=times.at(-1)!-first;
- const finite=valid.flatMap(s=>s.values.filter((v):v is number=>v!=null&&Number.isFinite(v))),bounds=kind==='ratio'?ratioAxis(finite):moneyAxis(finite,zero),tick=kind==='ratio'?ratio:moneyTick,show=kind==='ratio'?ratio:money;
+ const finite=valid.flatMap(s=>[...s.values,...(s.band?.lo??[]),...(s.band?.hi??[])].filter((v):v is number=>v!=null&&Number.isFinite(v))),bounds=kind==='ratio'?ratioAxis(finite):moneyAxis(finite,zero),tick=kind==='ratio'?ratio:moneyTick,show=kind==='ratio'?ratio:money;
  const X=(i:number)=>p.l+(span?(times[i]-first)/span:0)*(p.w-p.l-p.r),Y=(v:number)=>p.t+(bounds.hi-v)/(bounds.hi-bounds.lo||1)*(p.h-p.t-p.b);
  const inspect=(i:number)=>setInspection({key,index:Math.max(0,Math.min(dates.length-1,i))});
  // By year, the readout is a column: the first year end on or after the inspected date; arrows step a year.
@@ -62,10 +65,13 @@ export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey=
  <Axis direction="y" ticks={bounds.ticks} position={Y} format={tick} layout={p}/>
  {drawCols&&<g className="ui-columns" aria-hidden="true">{cols.map((c,k)=>{const right=X(c.i),y0=Date.UTC(+c.date.slice(0,4),0,1),left=k?X(cols[k-1].i):Math.max(p.l,p.l+(span?(y0-first)/span:0)*(p.w-p.l-p.r)),w=Math.max(1,right-left-(k?2:0));let base=0;
   return <g key={c.date} data-year={c.date.slice(0,4)} data-active={c===col||undefined}>{c.segments.map(sg=>{const y1=Y(base+sg.value),y2=Y(base);base+=sg.value;return <rect key={sg.key} x={right-w} y={y1} width={w} height={Math.max(0,y2-y1)} fill={sg.color}/>;})}</g>;})}</g>}
- {valid.map((s,i)=>byYear?null:<g key={s.key} className="ui-area" data-role={s.role} aria-hidden="true">{runs(s.values).map(r=><path key={r[0]} d={`M${X(r[0])},${p.h-p.b} `+r.map(j=>`L${X(j)},${Y(s.values[j] as number)}`).join(' ')+` L${X(r.at(-1)!)},${p.h-p.b} Z`} fill={`url(#${fillId}-${i})`} stroke="none"/>)}</g>)}
+ {valid.map((s,i)=>byYear||s.role==='nothing'?null:<g key={s.key} className="ui-area" data-role={s.role} aria-hidden="true">{runs(s.values).map(r=><path key={r[0]} d={`M${X(r[0])},${p.h-p.b} `+r.map(j=>`L${X(j)},${Y(s.values[j] as number)}`).join(' ')+` L${X(r.at(-1)!)},${p.h-p.b} Z`} fill={`url(#${fillId}-${i})`} stroke="none"/>)}</g>)}
+ {!byYear&&valid.map(s=>{const b=s.band;if(!b||b.lo.length!==dates.length||b.hi.length!==dates.length)return null;const fin=(v:number|null)=>v!=null&&Number.isFinite(v);
+  return <g key={s.key+'-band'} className="ui-line-band" data-role={s.role} aria-hidden="true">{runs(b.lo.map((v,i)=>fin(v)&&fin(b.hi[i])?v:null)).map(r=><path key={r[0]} d={`M${r.map(j=>`${X(j)},${Y(b.hi[j] as number)}`).join(' L')} L${[...r].reverse().map(j=>`${X(j)},${Y(b.lo[j] as number)}`).join(' L')} Z`} fill={seriesStyle(s.role).color} stroke="none"/>)}</g>;})}
  {boundary&&timestamp(boundary.date)>=first&&timestamp(boundary.date)<=times.at(-1)!&&(()=>{const x=p.l+(timestamp(boundary.date)-first)/span*(p.w-p.l-p.r);return <g aria-label={boundary.label}><rect x={p.l} y={p.t} width={x-p.l} height={p.h-p.t-p.b} fill="var(--ink-3)" opacity=".1"/><line x1={x} x2={x} y1={p.t} y2={p.h-p.b} stroke="var(--ink-2)" strokeDasharray="4 3"/><text x={x+5} y={p.t+14}>{boundary.label}</text></g>})()}
  {valid.map(s=><g key={s.key} data-series={s.key}>{s.values.slice(1).map((v,i)=>{const a=s.values[i];if(a==null||v==null||!Number.isFinite(a)||!Number.isFinite(v))return null;const quality=s.estimated?.[i]||s.estimated?.[i+1]?'estimated':s.quality??'observed',style=seriesStyle(s.role,quality);return <path key={i} d={`M${X(i)},${Y(a)} L${X(i+1)},${Y(v)}`} fill="none" stroke={style.color} strokeWidth={s.role==='portfolio'?2.7:2} strokeDasharray={style.dash} data-quality={quality} data-role={s.role}/>;})}
   {benchFocus&&s.role==='benchmark'&&<path className="ui-hit" d={s.values.map((v,i)=>v==null||!Number.isFinite(v)?'':`${i&&s.values[i-1]!=null?'L':'M'}${X(i)},${Y(v)}`).join(' ')} fill="none" stroke="transparent" strokeWidth={16} onPointerEnter={()=>benchFocus.onHover(true)} onPointerLeave={()=>benchFocus.onHover(false)}/>}</g>)}
+{mark&&timestamp(mark.date)>=first&&timestamp(mark.date)<=times.at(-1)!&&(()=>{const x=p.l+(timestamp(mark.date)-first)/(span||1)*(p.w-p.l-p.r),flip=x>p.w-p.r-100;return <g className="ui-mark" aria-label={mark.label}><line x1={x} x2={x} y1={p.t} y2={p.h-p.b} stroke="var(--ink-2)" strokeWidth="1.25"/><text x={flip?x-5:x+5} y={p.t+11} textAnchor={flip?'end':'start'}>{mark.label}</text></g>;})()}
  <line x1={X(active)} x2={X(active)} y1={p.t} y2={p.h-p.b} stroke="var(--ink-3)" strokeDasharray="2 4"/>
  {valid.map(s=>{const value=s.values[active];return value!=null&&Number.isFinite(value)?<circle key={s.key} cx={X(active)} cy={Y(value)} r={s.role==='portfolio'?4:3} fill={seriesStyle(s.role).color}/>:null;})}
  <Axis direction="x" ticks={[0,dates.length-1]} position={X} format={i=>formatDate(dates[i])} layout={p}/>
