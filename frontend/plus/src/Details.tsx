@@ -4,6 +4,7 @@ import {deriveView} from './model';
 import {selectedRisk,selectedStats,type DetailsData,latestValue,type Stats} from './details-model';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
+import {shareLine} from './company-stock-model';
 import {RefreshBalances} from './Balances';
 import {freshnessFor,STALE_DAYS} from './balances-model';
 import {hasFamily,type FamilyAsset,type Selection} from './family-model';
@@ -58,6 +59,8 @@ export function Details({data,benchmark,period,onBenchmark,onPeriod,onRefresh,sh
  const span=useMemo(()=>{try{const v=deriveView(data,benchmark,period);return v.empty?null:{from:v.months[0],to:v.months[v.months.length-1]};}catch{return null;}},[data,benchmark,period]);
  const benchInfo=<BenchmarkInfo symbol={benchmark} data={data}/>;
  const shown=entity?selectedStats(entity,period,benchmark,data.benchmark):null;
+ // A stock-plan account (RSUs, issue 552) says how much of the household that one company is: the same share and total as the money map, where it is counted once in Public markets.
+ const held=entity?.stock&&fam?.stock?.find(x=>x.p===entity.stock!.p&&x.ticker===entity.stock!.ticker),holding=held&&fam?shareLine(fam,held,true):null;
  const ahead=rows.filter(r=>r.stats?.excess!=null&&comparisonTone(r.stats.excess)==='up').length,compared=rows.filter(r=>r.stats?.excess!=null).length;
  const best=rows.filter(r=>r.stats?.excess!=null).sort((a,b)=>b.stats!.excess!-a.stats!.excess!)[0];
  // Freshness sits beside each account's name (a quiet caption: where the value came from and its date; a Stale tag past 35 days).
@@ -78,7 +81,8 @@ export function Details({data,benchmark,period,onBenchmark,onPeriod,onRefresh,sh
  {entity&&<>{entity.history_incomplete?<StatusMessage kind="estimated">Latest statement value {money(entity.statement_value)} as of {formatDate(entity.as_of,'day')}. Comparison waits for complete history.</StatusMessage>:entity.error||!shown?<StatusMessage kind="missing">Not enough history for this period. Latest value: {money(latestValue(entity))}.</StatusMessage>:<>
  <Metric label="Account value" value={money(shown.value)}/><DataCoverage lead="Covers" precision="day" from={shown.open??shown.chart?.months[0]} to={shown.thru??entity.as_of}/>
  <RoiExhibit layout="irr" benchmark={benchmark} benchInfo={benchInfo} own={{irr:shown.irr,basis:shown.cum?'for this period':'/year'}} bench={{irr:shown.bench_irr}} showExcess excess={shown.excess} chart={valueChart(shown,entity.label,benchmark)}/>
- <Disclosure title="More figures"><p>Time-weighted return {percent(shown.twr,true)} · Sharpe {decimal(shown.sharpe)} · Worst fall {percent(shown.dd)}</p><p>{shown.exact?'IRR from dated payments and the reported value.':'Some past values are estimated.'} {entity.stale?'Statement may be old.':''} {entity.unreconciled?'Statement values do not reconcile.':''}</p>{!!entity.flags?.length&&<ul>{entity.flags.map((f,i)=><li key={i}>{f}</li>)}</ul>}</Disclosure>
+ {holding&&<p className="ui-caption details-stock-share">{holding}</p>}
+ <Disclosure title="More figures">{[shown.twr,shown.sharpe,shown.dd].some(v=>v!=null)&&<p>Time-weighted return {percent(shown.twr,true)} · Sharpe {decimal(shown.sharpe)} · Worst fall {percent(shown.dd)}</p>}<p>{shown.exact?'IRR from dated payments and the reported value.':'Some past values are estimated.'} {entity.stale?'Statement may be old.':''} {entity.unreconciled?'Statement values do not reconcile.':''}</p>{!!entity.flags?.length&&<ul>{entity.flags.map((f,i)=><li key={i}>{f}</li>)}</ul>}</Disclosure>
  </>}</>}
  {asset&&<div data-tier="family"><p className="ui-caption"><FamilyMark name={(data as {planNames?:{family:string}}).planNames?.family??'Family'}/> {asset.owner??''}</p><AssetView a={asset} benchmark={benchmark} benchInfo={benchInfo}/></div>}
  </Card>

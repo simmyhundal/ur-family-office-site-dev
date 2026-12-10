@@ -48,6 +48,12 @@ test('public household runs all three shared tabs and changes benchmark, period 
   const account=details.querySelector('select[aria-label="Asset"]') as HTMLSelectElement;
   assert.ok(account.options.length>=4);account.value=account.options[1].value;account.dispatchEvent(new w.Event('change',{bubbles:true}));
   await until(()=>details.textContent!.includes(account.selectedOptions[0].textContent!));
+  // The vested company stock is a 7th investment account of its own (issue 552), with its share of the household in one line.
+  assert.equal([...account.querySelectorAll('optgroup[label="Investment accounts"] option')].length,7);
+  const plan=[...account.options].find(o=>/^Acme stock plan · Fidelity Stock Plan Services$/.test(o.textContent!))!;
+  account.value=plan.value;account.dispatchEvent(new w.Event('change',{bubbles:true}));
+  await until(()=>/Acme Corp is \d+\.\d% of Alex & Sam’s money, on top of the paycheck from it/.test(details.querySelector('.details-solo')!.textContent!));
+  assert.match(details.querySelector('.details-solo')!.textContent!,/same cash flows/);
   w.UFOBridge.navigate('next');const next=w.document.getElementById('react-next')!;
   await until(()=>!next.hidden);
   // What if… opens looking ahead (issue 463); the history replay and its portfolio picker are under Looking back.

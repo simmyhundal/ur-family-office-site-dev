@@ -2,7 +2,7 @@ import {Card,CardHeader,DataTable,Disclosure,FamilyMark,Metric,MetricPair,Status
 import {Info} from './ui/definitions';
 import {money,percent,formatDate} from './ui/format';
 import type {FamilyData,Stock} from './family-model';
-import {holdingShare,isConcentrated,ownerWords,taxSaved} from './company-stock-model';
+import {holdingShare,isConcentrated,ownerWords,shareLine,taxSaved} from './company-stock-model';
 // One vested company-stock holding (issue 552): share of the household, gain since vesting, and the tax if sold now versus after a year.
 // A Family-plan card (it reads the family block), so it carries the family mark. Information, not advice.
 const pct=(r:number)=>`${Math.round(r*1000)/10}%`;
@@ -10,7 +10,7 @@ export function CompanyStock({data,stock:s,family}:{data:FamilyData;stock:Stock;
  const share=holdingShare(data,s),who=ownerWords(data,s.p),first=s.long_term_first;
  const sold=s.lots.every(l=>l.is_long_term);
  return <Card className="details-stock" data-tier="family">
- <Takeaway>{share==null?`${s.name} company stock`:`${s.name} is ${percent(share)} of ${who}’s money`}</Takeaway>
+ <Takeaway>{shareLine(data,s)??`${s.name} company stock`}</Takeaway>
  <CardHeader title="Company stock" caption={<><FamilyMark name={family}/> {s.name} ({s.ticker}) · {s.shares.toLocaleString('en-US')} vested shares at ${s.price.toFixed(2)}</>}/>
  <><Metric label={<>Share of the household<Info title="Share of the household">{`The shares' value divided by everything ${who} own: investment accounts, company stock, home equity, cash and crypto. The same total as the money map on Overview.`}</Info></>} value={share==null?'—':percent(share)}/>
  {isConcentrated(share)&&<StatusMessage kind="estimated">More than a tenth of the family’s money is in one company, on top of the paycheck from it.</StatusMessage>}</>

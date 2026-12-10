@@ -12,6 +12,7 @@ export type Entity = {
   label: string; kind: string; groupKind?: string; error?: string; flags?: string[]; type?: string; owner?: string;
   brokerage?: string; closed?: boolean; market?: boolean; history_incomplete?: string;
   excluded?: string[]; members?: string[];
+  /** A stock-plan account (RSUs, issue 552): the holding in the family block (`family.stock`) it stands for. */stock?: { p: string; ticker: string };
   statement_value?: number; as_of?: string; stale?: string | boolean; unreconciled?: string | boolean;
   windows?: Record<string, Stats | null>; bm?: Record<string, Record<string, AltStats | null>>;
   estimated?: boolean[]; months?: string[] | null; values?: number[] | null; bench?: number[]; start?: string; note?: string;
