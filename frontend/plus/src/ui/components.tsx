@@ -4,7 +4,7 @@ export type Tone='portfolio'|'benchmark'|'proposal'|'previous'|'neutral';
 export type Quality='observed'|'estimated'|'modeled';
 /** One colour per series everywhere (issue 264): your portfolio purple, the benchmark orange (dashed), a proposed mix blue, other references gray (dotted). */
 /** `previous` is your own old holdings: the portfolio purple, faded and dashed. */
-/** `nothing` is the do-nothing counterfactual (your starting holdings kept as they were): a neutral ink, dashed, so it stays visible over your purple line. */
+/** `nothing` is the old-portfolio counterfactual (your starting holdings kept as they were): a neutral ink, dashed, so it stays visible over your purple line. */
 export type Role='portfolio'|'benchmark'|'proposal'|'previous'|'reference'|'nothing';
 const ROLE_COLOR:Record<Role,string>={portfolio:'var(--accent)',benchmark:'var(--bench)',proposal:'var(--proposal)',previous:'var(--previous)',reference:'var(--ink-3)',nothing:'var(--ink-2)'};
 export const seriesStyle=(role:Role,quality:Quality='observed')=>({color:ROLE_COLOR[role],dash:role==='benchmark'?'8 4':role==='previous'||role==='nothing'?'6 4':role==='reference'?'2 4':quality==='estimated'?'3 4':undefined});
@@ -15,7 +15,7 @@ export function CardStack({children,className=''}:{children:ReactNode;className?
 export function PageHeader({title,note}:{title:string;note?:ReactNode}){const h=<h1 className="ui-sr">{title}</h1>;return note?<div className="ui-page-header">{h}<span className="ui-pill">{note}</span></div>:h;}
 /** A labelled checkbox row with a value on the right (accounts to change). */
 export function CheckRow({checked,onChange,title,detail,value,tone='portfolio'}:{checked:boolean;onChange(checked:boolean):void;title:ReactNode;detail?:ReactNode;value?:ReactNode;tone?:Tone}){return <label className="ui-check-row" data-tone={tone}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span><b>{title}</b>{detail&&<small>{detail}</small>}</span>{value!=null&&<strong>{value}</strong>}</label>;}
-/** A compact labelled checkbox for a view option on a chart or card (Overview: "Compare with doing nothing"). Off unless `checked`; `tone` is the series role colour it adds. */
+/** A compact labelled checkbox for a view option on a chart or card (Overview: "Compare with Old Portfolio"). Off unless `checked`; `tone` is the series role colour it adds. */
 export function CheckToggle({checked,onChange,children,tone='portfolio'}:{checked:boolean;onChange(checked:boolean):void;children:ReactNode;tone?:Tone}){return <label className="ui-toggle" data-tone={tone}><input type="checkbox" checked={checked} onChange={e=>onChange(e.target.checked)}/><span>{children}</span></label>;}
 /** Two-column layout: controls on the left, evidence on the right; one column on phones. */
 export function SplitLayout({side,children}:{side:ReactNode;children:ReactNode}){return <div className="ui-split"><div className="ui-split-side">{side}</div><div className="ui-split-main">{children}</div></div>;}

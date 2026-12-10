@@ -11,7 +11,7 @@ import {IrrInfo,BenchmarkInfo} from './definitions';
 export type RoiChart={dates:string[];own:(number|null)[];bench?:(number|null)[];ownLabel:string;benchLabel:string;ownKey?:string;benchKey?:string;label:string;estimated?:boolean[];quality?:'estimated';resetKey?:string;zeroBaseline?:boolean;
  /** Yearly columns by asset class behind the line, with a toggle (TimeSeriesChart `columns`); absent = no toggle. */
  columns?:ChartColumn[];
- /** The same holding left as it was (role `nothing`: neutral ink, dashed), with an optional faint range; drawn only when given (Overview's "Compare with doing nothing"). */
+ /** The same holding left as it was (role `nothing`: neutral ink, dashed), with an optional faint range; drawn only when given (Overview's "Compare with Old Portfolio"). */
  doNothing?:{label:string;values:(number|null)[];band?:{lo:(number|null)[];hi:(number|null)[]}};
  /** A thin vertical mark on a date ("Started with UFO"). */
  mark?:ChartMark};

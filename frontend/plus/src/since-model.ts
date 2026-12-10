@@ -1,4 +1,4 @@
-// "Since you started" against doing nothing (issue 499): the tile's words and the do-nothing line on the Overview chart.
+// "Since you started" against the old portfolio (issue 499; its display name is `since.label`, set once in Python as COUNTERFACTUAL_LABEL in src/ufo/performance/north_star.py): the tile's words and the do-nothing line on the Overview chart.
 // Pure functions over the page's `since_start` block (types.ts `SinceStart`, percent points) and the chart's own dates and values.
 import type {SinceStart} from './types';
 import {formatDate,percentPoints} from './ui/format';
@@ -45,7 +45,7 @@ export function sinceWords(since:SinceStart){
  const r=since.return_pct,k=since.risk_pct,pp=percentPoints;
  return {
   title:`Since you started (${formatDate(since.started_on)})`,
-  gap:pp(r.gap_pp,true),basis:'a year vs doing nothing',
+  gap:pp(r.gap_pp,true),basis:`a year vs ${since.label}`,
   range:r.range_pp?`range ${pp(r.range_pp[0],true)} to ${pp(r.range_pp[1],true)}`:null,
   // "A → B": what it would have been, then what it is now (the engine's changes are actual minus do-nothing).
   volatility:k&&k.actual.volatility_pct!=null&&k.do_nothing.volatility_pct!=null?`volatility ${pp(k.do_nothing.volatility_pct)} → ${pp(k.actual.volatility_pct)}`:null,
