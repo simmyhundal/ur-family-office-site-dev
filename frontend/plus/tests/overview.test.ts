@@ -166,12 +166,12 @@ test('Overview money map: a kind in the chart opens its breakdown (click or keyb
  const btn=(label:string)=>[...details.querySelectorAll('button[aria-expanded]')].find(b=>doc.getElementById(b.getAttribute('aria-controls')!)!.querySelector('ul')!.getAttribute('aria-label')===label)!;
  assert.equal(btn('What real estate is made of').getAttribute('aria-expanded'),'true');
  assert.equal(scrolled.length,1);assert.match(scrolled[0],/-kind-/);
- // A row the reader closed opens again from the chart; the keyboard does the same.
- flushSync(()=>{(btn('What bank cash is made of') as HTMLElement).click();});
+ // Only the clicked kind is open, so it lands at the top of Details rather than below every other list.
  assert.equal(btn('What bank cash is made of').getAttribute('aria-expanded'),'false');
  const bank=kinds.find(k=>k.getAttribute('aria-label')==='Show what is in Bank cash')!;
  flushSync(()=>{bank.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));});
  assert.equal(btn('What bank cash is made of').getAttribute('aria-expanded'),'true');assert.equal(scrolled.length,2);
+ assert.equal(btn('What real estate is made of').getAttribute('aria-expanded'),'false');
  flushSync(()=>root.unmount());
  // No drill (the Family tab): the chart is an image with no buttons, as before.
  const fam=renderToStaticMarkup(React.createElement(MoneyMapCard,{data:family as never,sel:{on:{you:true,par:true}}}));

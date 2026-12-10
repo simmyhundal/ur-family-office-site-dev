@@ -28,7 +28,7 @@ svg [data-def]{outline:none}
 .skn-group:first-child{margin-top:0}
 .skn-head{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:700}
 .skn-head i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:0}
-.skn-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.skn-row{scroll-margin-top:88px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
 .skn-row small{grid-column:1;color:var(--ink-3);font-size:12.5px}
 .skn-row b{grid-row:1/3;grid-column:2;align-self:center;font-size:16px}
 .skn-row .bar{grid-column:1/-1;height:6px;background:var(--surface-2)}

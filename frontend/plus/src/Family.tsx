@@ -89,13 +89,13 @@ export function MoneyMapCard({data,sel,className,drill}:{data:FamilyData;sel:Sel
  const [det,setDet]=useState(false),[rowsOpen,setRowsOpen]=useState<Record<string,boolean>>({}),[req,setReq]=useState<{k:string;n:number}|null>(null);
  const rowId=(k:string)=>`${uid}-kind-${k}`;
  useEffect(()=>{if(!req)return;const el=document.getElementById(rowId(req.k));
-  el?.scrollIntoView?.({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});},[req]);// eslint-disable-line react-hooks/exhaustive-deps
+  el?.scrollIntoView?.({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});},[req]);// eslint-disable-line react-hooks/exhaustive-deps
  const ps=people(data,sel);if(!ps.length)return null;
  const kd=kinds(data),A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id);});
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0),tot=T.reduce((s,t)=>s+t.v,0),big=T.slice().sort((a,b)=>b.v-a.v)[0];
  const two=ps.length===2,onlyYou=ps.length===1&&ps[0].id==='you';
  return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${two?'family':onlyYou?'your':'Mom & Dad’s'} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
-   <div className="sk"><div className="sk-wide" ref={ref} {...(drill?{}:{role:'img'})} aria-label={drill?undefined:ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd} onKind={drill?k=>{setDet(true);setRowsOpen(r=>({...r,[k]:true}));setReq(r=>({k,n:(r?.n??0)+1}));}:undefined} label={drill?ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.':undefined}/></div>
+   <div className="sk"><div className="sk-wide" ref={ref} {...(drill?{}:{role:'img'})} aria-label={drill?undefined:ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd} onKind={drill?k=>{setDet(true);setRowsOpen(Object.fromEntries(kd.map(t=>[t.k,t.k===k])));setReq(r=>({k,n:(r?.n??0)+1}));}:undefined} label={drill?ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.':undefined}/></div>
     <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div></div>
    {drill&&<div className="sk-wide sk-drill"><Disclosure title="Details" open={det} onOpenChange={setDet}><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill} open rows={{open:rowsOpen,set:(k,o)=>setRowsOpen(r=>({...r,[k]:o}))}} rowId={rowId}/></Disclosure></div>}</Card>;
 }
