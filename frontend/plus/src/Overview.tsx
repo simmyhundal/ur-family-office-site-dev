@@ -1,7 +1,7 @@
 import {useMemo,useState} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
-import {FamilyMark,CheckToggle,PeopleToggles,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
+import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
 import {RoiExhibit,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {hasFamily,viewKey,whoWords,yearColumns,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
@@ -9,7 +9,7 @@ import {money,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
 import type {Sources} from './types';
 import {SinceStartCard} from './SinceStart';
-import {doNothingLine,startInView} from './since-model';
+import {doNothingLine,startInView,clampToStart,lastValue,oldHolds,OLD_KEY} from './since-model';
 type Names={family:string;plus:string};
 type Props={data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
@@ -35,27 +35,34 @@ function SourcesRows({s}:{s:Sources}){
 export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
  const names:Names=(data as {planNames?:Names}).planNames??{family:'',plus:''};
  const {shown,fv}=useMemo(()=>selected(data,sel),[data,sel]);
- const view=useMemo(()=>deriveView(shown,benchmark,period),[shown,benchmark,period]);
- // Since you started (issue 499): a mark on the start day and, when ticked, the do-nothing line (off until asked). The investments-only view is the family chart's base.
- const since=data.since_start?.status==='ready'?data.since_start:undefined,[compare,setCompare]=useState(false);
- const invested=useMemo(()=>since&&fv?deriveView(data,benchmark,period):view,[since,fv,data,benchmark,period,view]);
- const nothing=useMemo(()=>since&&!view.empty?doNothingLine(since,view.months,view.series[0]?.values??[],{dates:invested.months,values:invested.values}):null,[since,view,invested]);
+ // Since you started (issue 499): "Old Portfolio" is one more choice in the benchmark dropdown, only when the page has a start. It lives here, not in the
+ // shared benchmark choice. Chosen, the view starts at the start day and the comparison is the old portfolio's line, value and yearly return.
+ const since=data.since_start?.status==='ready'?data.since_start:undefined,[picked,setPicked]=useState(false),old=!!since&&picked;
+ const full=useMemo(()=>deriveView(shown,benchmark,old?'inception':period),[shown,benchmark,period,old]);
+ const view=useMemo(()=>old?clampToStart(full,since!):full,[full,old,since]);
+ // The start-day mark is always there; the old portfolio's line only when chosen. The investments-only view is the family chart's base.
+ const invested=useMemo(()=>since&&fv?deriveView(data,benchmark,old?'inception':period):view,[since,fv,data,benchmark,period,old,view]);
+ const nothing=useMemo(()=>old&&!view.empty?doNothingLine(since!,view.months,view.series[0]?.values??[],{dates:invested.months,values:invested.values}):null,[old,since,view,invested]);
  const mark=since&&!view.empty&&startInView(since,view.months)?{date:since.started_on,label:'Started with UFO'}:undefined;const o=data.overview,years=fv?fv.years:o?.years;
  const fam=hasFamily(data)?data.family:undefined,who=fam&&sel&&fv?whoWords(fam,sel.on):undefined;
  const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  if(!o||view.empty)return <CardStack className="overview"><PageHeader title="Overview"/><Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card></CardStack>;
- const span=periodWords(period);
- const lede=compareWords(who?.subject??'Your investments are',view.comparison&&view.irr!=null&&view.comparison.irr!=null?view.irr-view.comparison.irr:null,benchmark,view.annualized&&period!=='1y'?`a year ${span}`:span);
+ const span=old?'since you started':periodWords(period),against=old?since!.label:benchmark;
+ const oldIrr=old?{own:since!.return_pct.actual,bench:since!.return_pct.do_nothing}:null;  // percent points: the yearly return since the start, money-weighted
+ const own={value:view.value,irr:oldIrr?.own!=null?oldIrr.own/100:view.irr,basis:old||view.annualized?'/year':undefined};
+ const bench=old?{value:nothing?lastValue(nothing.values):null,irr:oldIrr?.bench!=null?oldIrr.bench/100:null}:{value:view.comparison?.value,irr:view.comparison?.irr};
+ const lede=compareWords(who?.subject??'Your investments are',own.irr!=null&&bench.irr!=null?own.irr-bench.irr:null,against,old||view.annualized&&period!=='1y'?`a year ${span}`:span);
+ const choices={...data,benchmarks:since?[...data.benchmarks,[OLD_KEY,since.label] as [string,string]]:data.benchmarks,benchmarkHolds:since?{...data.benchmarkHolds,[OLD_KEY]:oldHolds(since)}:data.benchmarkHolds};
  return <CardStack className="overview">
  <PageHeader title="Overview"/>
  {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/></>}
- <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${benchmark}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark} hideLabel/></div>
- <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,benchmark,own:{value:view.value,irr:view.irr,basis:view.annualized?'/year':undefined},bench:{value:view.comparison?.value,irr:view.comparison?.irr},
-  between:<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/><PeriodSelector value={period} onChange={onPeriod}/>{nothing&&<CheckToggle checked={compare} onChange={setCompare} tone="portfolio">Compare with {since!.label}</CheckToggle>}</>,
-  chart:{label:`Portfolio and benchmark value over the selected period${mark?', with the day you started with UFO marked':''}${nothing&&compare?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing&&compare?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:period+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
+ <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${against}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/></div>
+ <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,benchmark:against,own,bench,
+  between:<><DataCoverage lead="Covers" precision="day" from={view.months[0]} to={view.months.at(-1)}/>{old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>}</>,
+  chart:{label:`Portfolio and benchmark value over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel:who?.title??'Your portfolio',own:view.series[0]?.values??[],estimated:view.estimated,
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:yearColumns(years)}}}/>
- <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {benchmark} month-end prices with dividends reinvested. IRR {view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
+ <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {old?`${since!.label}: your holdings on ${formatDate(since!.started_on,'day')} kept as they were`:`${benchmark} month-end prices with dividends reinvested`}. IRR {old||view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
  </Card>
  {since&&<SinceStartCard since={since}/>}
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}

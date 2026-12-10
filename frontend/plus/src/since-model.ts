@@ -1,6 +1,7 @@
 // "Since you started" against the old portfolio (issue 499; its display name is `since.label`, set once in Python as COUNTERFACTUAL_LABEL in src/ufo/performance/north_star.py): the tile's words and the do-nothing line on the Overview chart.
 // Pure functions over the page's `since_start` block (types.ts `SinceStart`, percent points) and the chart's own dates and values.
 import type {SinceStart} from './types';
+import type {OverviewView} from './model';
 import {formatDate,percentPoints} from './ui/format';
 
 const time=(day:string)=>Date.parse((day.length===7?day+'-01':day)+'T00:00:00Z');
@@ -14,6 +15,28 @@ export function atDate(dates:string[],values:(number|null)[],day:string):number|
  const t0=time(dates[i]),t1=time(dates[Math.min(i+1,dates.length-1)]);
  return t1>t0?a+(b-a)*(t-t0)/(t1-t0):a;
 }
+
+/** The benchmark dropdown's value for the old portfolio. It lives only inside the Overview: the shared benchmark choice never holds it. */
+export const OLD_KEY='old-portfolio';
+/** What the old portfolio is, in a few words (the (i) beside the dropdown and the details). */
+export const oldHolds=(since:SinceStart)=>`The holdings you had on ${formatDate(since.started_on,'day')}, kept as they were, dividends reinvested, with the same deposits and withdrawals.`;
+
+/** The Overview's view cut to start at the start day: the last month on or before it, so the "Started with UFO" mark is inside.
+ * What belongs to the whole period (where the money came from, the benchmark line) is dropped. */
+export function clampToStart(view:OverviewView,since:SinceStart):OverviewView{
+ const t=time(since.started_on);let cut=0;view.months.forEach((m,i)=>{if(time(m)<=t)cut=i;});
+ return {...view,sources:null,comparison:null,months:view.months.slice(cut),values:view.values.slice(cut),estimated:view.estimated.slice(cut),
+  series:view.series.slice(0,1).map(s=>({...s,values:s.values.slice(cut)})),start:view.start+cut};
+}
+
+/** The gap over time, in percentage points, 0 at the start: you minus the old portfolio, from the engine's two indexes (100 at the start). */
+export function gapSeries(since:SinceStart){
+ const s=since.series,n=Math.min(s.dates.length,s.actual_index.length,s.do_nothing_index.length);
+ return {dates:s.dates.slice(0,n),values:Array.from({length:n},(_,i)=>s.actual_index[i]-s.do_nothing_index[i])};
+}
+
+/** The last finite value of a series (the old portfolio's value today), or null. */
+export const lastValue=(values:(number|null)[])=>[...values].reverse().find((v):v is number=>v!=null&&Number.isFinite(v))??null;
 
 /** Whether the start day falls inside the chart's dates (else there is no mark to draw). */
 export const startInView=(since:SinceStart,dates:string[])=>dates.length>1&&time(since.started_on)>=time(dates[0])&&time(since.started_on)<=time(dates.at(-1)!);
