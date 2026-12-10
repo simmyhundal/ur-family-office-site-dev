@@ -22,7 +22,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Protocol
 
-from pydantic import BaseModel
+from pydantic import BaseModel, PrivateAttr
 
 RISK_FREE_ID = "DTB3"  # FRED: 3-month Treasury bill, secondary market rate (annualized, percent)
 GAP_DAYS = 7  # a hole longer than this between points is reported (long weekends and holidays are normal)
@@ -42,11 +42,18 @@ class Point(BaseModel):
 class Series(BaseModel):
     symbol: str
     points: list[Point]
+    _days: list[date] = PrivateAttr(default_factory=list)
+    _days_n: int = PrivateAttr(default=-1)
+
+    def _day_index(self) -> list[date]:
+        """Sorted point dates, rebuilt only when the number of points changes (lookups run thousands of times)."""
+        if self._days_n != len(self.points):
+            self._days, self._days_n = [p.day for p in self.points], len(self.points)
+        return self._days
 
     def on_or_before(self, day: date) -> float | None:
         """Last known adjusted value on or before `day` (total-return index), or None before the first point."""
-        days = [p.day for p in self.points]
-        i = bisect_right(days, day)
+        i = bisect_right(self._day_index(), day)
         return self.points[i - 1].value if i else None
 
     def splits(self) -> list[tuple[date, float]]:
@@ -54,8 +61,7 @@ class Series(BaseModel):
 
     def close_on_or_before(self, day: date) -> float | None:
         """Last known actual close on or before `day` (falls back to the adjusted value if none was stored)."""
-        days = [p.day for p in self.points]
-        i = bisect_right(days, day)
+        i = bisect_right(self._day_index(), day)
         if not i:
             return None
         p = self.points[i - 1]
