@@ -14,6 +14,8 @@ from __future__ import annotations
 
 import csv
 import json
+import ssl
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -132,15 +134,44 @@ class WebClient:
     YAHOO_UA = "Mozilla/5.0"
     FRED_UA = "ur-family-office-price-loader/0.1"
 
-    def _get(self, url: str, user_agent: str | None) -> bytes:
+    BUSY_RETRIES = 2  # extra tries after an HTTP 429
+    BUSY_BACKOFF = (2.0, 5.0)  # seconds to wait before each retry
+
+    @staticmethod
+    def _ssl_context() -> ssl.SSLContext:
+        """HTTPS trust store from certifi, so a packaged app does not depend on the build machine's certificate paths."""
         try:
-            req = urllib.request.Request(url, headers={"Accept": "*/*", **({"User-Agent": user_agent} if user_agent else {})})
-            with urllib.request.urlopen(req, timeout=30) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            raise PriceError(f"The price service answered {e.code}.") from None
-        except (urllib.error.URLError, TimeoutError, OSError):
-            raise PriceError("Could not reach the price service (check the internet connection).") from None
+            import certifi
+            return ssl.create_default_context(cafile=certifi.where())
+        except Exception:  # noqa: BLE001 - fall back to the system store rather than fail to start
+            return ssl.create_default_context()
+
+    def _open(self, req: urllib.request.Request):
+        return urllib.request.urlopen(req, timeout=30, context=self._ssl_context())
+
+    def _sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def _get(self, url: str, user_agent: str | None) -> bytes:
+        req = urllib.request.Request(url, headers={"Accept": "*/*", **({"User-Agent": user_agent} if user_agent else {})})
+        for attempt in range(self.BUSY_RETRIES + 1):
+            try:
+                with self._open(req) as r:
+                    return r.read()
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    if attempt < self.BUSY_RETRIES:
+                        self._sleep(self.BUSY_BACKOFF[min(attempt, len(self.BUSY_BACKOFF) - 1)])
+                        continue
+                    raise PriceError("The price service is busy. Try again in a few minutes.") from None
+                raise PriceError(f"The price service answered {e.code}.") from None
+            except (urllib.error.URLError, TimeoutError, OSError) as e:
+                reason = getattr(e, "reason", e)
+                if isinstance(reason, ssl.SSLCertVerificationError) or isinstance(e, ssl.SSLCertVerificationError):
+                    raise PriceError("Could not verify the price service's security certificate. Check the computer's date and time, "
+                                     "and any VPN or security software that inspects web traffic.") from None
+                raise PriceError("Could not reach the price service (check the internet connection).") from None
+        raise PriceError("The price service is busy. Try again in a few minutes.")
 
     def fetch(self, symbol: str, start: date, end: date) -> list[Point]:
         p1 = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
