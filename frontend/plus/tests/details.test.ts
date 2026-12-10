@@ -84,3 +84,20 @@ test('Details: benchmark (i), IRR (i) and the covered dates',()=>{
  assert.match(html,/Covers [A-Z][a-z]{2} \d+, \d{4} – [A-Z][a-z]{2} \d+, \d{4}/);assert.match(html,/Covers Nov 14, 2025 – Nov 14, 2026/);
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Details,{data:{...base,overview:null,entities:[entity]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop})),/invented companies/);
 });
+
+// Chart text polish (issue 678): fewer words on the page, the detail in Fine print.
+test('Details risk chart: short axis title, source and estimated said once in Fine print, no "Covers" on the table',()=>{
+ const pt={label:'IDX',kind:'benchmark',vol:.1,ret:.08,sharpe:.5};
+ const data={...base,entities:[entity],risk:{'1y':{points:[{...pt,label:'Example account',kind:'account'}],left_off:[],bm:{IDX:pt}}},estimatedPortfolioRisk:{'1y':{point:{label:'Your portfolio',kind:'all',vol:.2,ret:.1,sharpe:.4,estimated:true,accounts:2},benchmarks:{IDX:{...pt,sharpe:.6}}}}};
+ const render=(period:string)=>renderToStaticMarkup(React.createElement(Details,{data:data as never,benchmark:'IDX',period,onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+ const h=render('1y');
+ assert.match(h,/<text class="ui-axis-title"[^>]*text-anchor="middle"[^>]*>Return \/ year<\/text>/);assert.doesNotMatch(h,/Time-weighted return \/ year/);
+ assert.match(h,/<h3>Portfolio Sharpe<\/h3>/);assert.doesNotMatch(h,/Portfolio Sharpe · estimated|Interpolated balances can understate/);
+ const fine=h.slice(h.indexOf('Fine print'));
+ assert.match(fine,/Source: <\/span>monthly values rebuilt from your account histories; IDX month-end prices\./);
+ assert.match(fine,/Estimated: .*interpolated balances can understate risk/);
+ assert.equal((h.match(/monthly values rebuilt/g)??[]).length,1);
+ const table=h.slice(h.indexOf('details-table'),h.indexOf('details-excess'));
+ assert.doesNotMatch(table,/Covers /);assert.doesNotMatch(table,/Each account from its own first record/);
+ assert.match(render('inception').slice(h.indexOf('details-table')),/Each account from its own first record/);
+});

@@ -84,3 +84,15 @@ test('the IRR meaning is written once in the source and the benchmark (i) reads 
  assert.match(renderToStaticMarkup(createElement(BenchmarkInfo,{symbol:'IDX',data})),/data-def-body="Invented holdings\."/);
  assert.equal(renderToStaticMarkup(createElement(BenchmarkInfo,{symbol:'OTHER',data})),'');
 });
+
+test('risk chart: faint Better (up-left) and Worse (down-right) cues show on hover or focus, always on touch (issue 679)',async()=>{
+ const {RiskScatterChart}=await import('../src/ui/charts');
+ const h=renderToStaticMarkup(createElement(RiskScatterChart,{points:[{key:'a',label:'A',x:.1,y:.05,role:'portfolio'},{key:'b',label:'B',x:.2,y:.08,role:'benchmark'}],label:'Risk',xTitle:'Volatility / year',yTitle:'Return / year'}));
+ assert.match(h,/<text class="ui-direction"[^>]*aria-hidden="true">↖ Better<\/text>/);assert.match(h,/<text class="ui-direction"[^>]*text-anchor="end"[^>]*aria-hidden="true">Worse ↘<\/text>/);
+ const css=readFileSync(new URL('../src/ui/styles.css',import.meta.url),'utf8');
+ assert.match(css,/\.ui-direction\{opacity:0;/);assert.match(css,/\.ui-chart:hover \.ui-direction,\.plus-ui \.ui-chart:focus-within \.ui-direction\{opacity:/);assert.match(css,/@media\(hover:none\)\{\.plus-ui \.ui-chart-svg \.ui-direction\{opacity:/);
+});
+test('a legend says nothing about "estimated": the dashed line is explained once in Fine print',async()=>{
+ const {Legend}=await import('../src/ui/components');
+ assert.doesNotMatch(renderToStaticMarkup(createElement(Legend,{items:[{label:'Your portfolio',role:'portfolio',quality:'estimated'}]})),/estimated/);
+});
