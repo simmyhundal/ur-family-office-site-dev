@@ -2,7 +2,8 @@
 // filing status and pay the user types in (stored only in this browser). Never guessed: a missing figure is reported as missing.
 export type TaxAccount={id:string;label:string;value:number;nonMarket:boolean};
 export type TaxGroup={key:'taxable'|'deferred'|'free';label:string;meaning:string;value:number;share:number;accounts:TaxAccount[]};
-export type TaxHolding={symbol:string;name:string;value:number;basis:number|null;gain:number|null;gainPct:number|null;term:string};
+/** `shortGain` (issue 683; vested company shares only): the part of `gain` from lots held a year or less, which a sale today taxes at the ordinary rate. Missing for a fund, whose lots are taken as held over a year. */
+export type TaxHolding={symbol:string;name:string;value:number;basis:number|null;gain:number|null;gainPct:number|null;term:string;shortGain?:number|null};
 /** One lot sold at a loss would realize. `term` is known only when the source says so. */
 export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string};
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
@@ -69,11 +70,11 @@ export function ltSlices(st:Status,base:number,amt:number):Slice[]{
 export const taxOf=(sl:Slice[])=>sl.reduce((t,[r,x])=>t+r*x,0);
 export type Scenario={payT:number;ordBase:number;ordAmt:number;oS:Slice[];pref:number;lS:Slice[];tax:number;loss:number;ded:number;carry:number;ordTop:number;top:number};
 /** One tax-year estimate. stL/ltL: losses realized by sales; extraLT: extra long-term gains (selling everything).
- * Losses net short against long first; then at most $3,000 comes off other income and the rest carries forward.
+ * Losses net short against long first; then at most $3,000 comes off other income and the rest carries forward. extraST (issue 683): extra short-term gains, taxed as ordinary income.
  * The investment tax is the tax with investments minus the tax on pay alone. */
-export function scenario(st:Status,pay:number,inv:Income,stL=0,ltL=0,extraLT=0):Scenario{
+export function scenario(st:Status,pay:number,inv:Income,stL=0,ltL=0,extraLT=0,extraST=0):Scenario{
  const payT=Math.max(0,pay-STD[st]);
- let nST=inv.shortTerm-stL,nLT=inv.longTerm+extraLT-ltL,loss=0;
+ let nST=inv.shortTerm+extraST-stL,nLT=inv.longTerm+extraLT-ltL,loss=0;
  if(nST<0&&nLT>0){nLT+=nST;nST=0;}else if(nLT<0&&nST>0){nST+=nLT;nLT=0;}
  if(nST<0){loss-=nST;nST=0;} if(nLT<0){loss-=nLT;nLT=0;}
  const ded=Math.min(loss,LOSS_CAP),carry=loss-ded;

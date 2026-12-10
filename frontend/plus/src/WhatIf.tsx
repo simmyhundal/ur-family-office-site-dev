@@ -14,6 +14,8 @@ import {CASH_RETURN_MAX,capRateOf,SELLING_KINDS,EXCHANGE_KINDS,deferredTax,range
 import type {Mix} from './next-model';
 
 export const RES='res';
+/** The one line shown when the asset sold is in a retirement account (issue 681). */
+export const SHELTERED_NOTE='Selling inside a retirement account owes no capital gains tax. Taking money out is not shown here.';
 type Key='keep'|'dest'|'spy';
 type JSX=ReactNode;
 const ROLE:Record<Key,Role>={keep:'portfolio',dest:'proposal',spy:'benchmark'};
@@ -59,7 +61,10 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null),[keepCost,setKeepCost]=useState<number|null>(null),[resCost,setResCost]=useState<number|null>(null),[divIn,setDiv]=useState<number|null>(null),[sellIn,setSell]=useState<number|null>(null),[closeIn,setClose]=useState<number|null>(null),[exOn,setEx]=useState(false),[lossUse,setLoss]=useState<LossUse>(LOSS_USE),[segOn,setSegOn]=useState(false),[segIn,setSegIn]=useState<number|null>(null),[cashIn,setCashIn]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
- const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,dest=pick||RES,mix=mixes.find(m=>m.key===dest);
+ const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,sheltered=!!asset.sheltered;
+ // Taking money out of a retirement account to buy a property is not modelled, so the S&P 500 stands in for residential there (issue 681).
+ const want=pick||RES,dest=sheltered&&want===RES?(mixes.some(m=>m.key===SPY_KEY)?SPY_KEY:mixes[0]?.key??SPY_KEY):want,mix=mixes.find(m=>m.key===dest);
+ const shelterNote=sheltered?<p className="ui-caption">{SHELTERED_NOTE}</p>:null;
  const pasts=asset.past??[],past=mode==='back'?(pasts.find(p=>String(p.back)===back)??pasts[0]):undefined;
  // Selling costs (issue 564) apply to a property sold, not to a business or an account; closing costs (issue 515) to the residential purchase.
  const sell=sellIn??d.sellCost??0,closing=closeIn??d.closeCost??0,sellsAsset=SELLING_KINDS.includes(asset.kind);
@@ -81,7 +86,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const pickAsset=(v:string)=>{setId(v);setBack('');setLoan(null);setPrice(null);setRent(null);setIncome(null);setKeepCost(null);const a=assets.find(x=>x.id===v);if(a)onAsset?.(a);};
  const controls=<div className="ui-whatif-controls">
   <SelectField label="Asset to sell" value={asset.id} onChange={pickAsset} options={assets.map(a=>({value:a.id,label:a.owner?`${a.name} · ${a.owner}`:a.name}))}/>
-  <SelectField label="Asset to buy" tone="proposal" value={dest} onChange={onDest} options={destOptions(mixes)}/>
+  <SelectField label="Asset to buy" tone="proposal" value={dest} onChange={onDest} options={destOptions(mixes).filter(o=>!(sheltered&&o.value===RES))}/>
   {mode==='back'?<SelectField label="Start" value={past?String(past.back):''} onChange={setBack} options={pasts.map(p=>({value:String(p.back),label:`${p.back} years ago (${Math.floor(p.year)})`}))}/>
    :<div className="ui-whatif-horizon"><span className="ui-label">Years ahead</span><SegmentedControl label="Years ahead" options={d.horizons.map(y=>[String(y),`${y} years`] as const)} value={String(horizon)} onChange={v=>setHorizon(+v)}/></div>}
  </div>;
@@ -106,7 +111,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const res={loan:resLoan,rate:rate??d.res.rate,term:term??d.res.term,income:rentMonth*12,building:d.res.building,life:d.res.life,runCost:resCost??d.runCost??0,sellCost:sell,closing,exchange,costSeg:seg?segShare:0,bonus:d.res.bonus??BONUS_RATE},rentGrowth=rentUp??d.rentGrowth,dividend=divIn??d.dividend??0,cashReturn=cashIn??d.cashReturn??0;
 
  if(mode==='back'){
-  if(!past)return missing(asset.kind==='account'?'Its replay is below: check the account and show results.':'No purchase history to replay for this asset.');
+  if(!past)return missing(asset.kind==='account'&&!asset.growth.startsWith('stock:')?'Its replay is below: check the account and show results.':'No purchase history to replay for this asset.');
   const n=past.back,actual:Record<Key,number|undefined>={keep:Math.pow(asset.value/past.value,1/n)-1,dest:source.dest?.back?.[String(n)],spy:source.spy?.back?.[String(n)]};
   if(keys.some(k=>actual[k]==null||!Number.isFinite(actual[k]!)))return missing(`Not enough history to look back ${n} years for this choice.`);
   const inp:Inputs={asset:base,horizon:n,tax,res,rentGrowth:d.rentGrowth,dividend,lossUse,cashReturn:0};
@@ -115,7 +120,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
   const years=Array.from({length:n+1},(_,i)=>years0+i);
   return layout(<>
    <Takeaway tone={end('dest')>=end('keep')?'up':'down'}>{headline(dest,asset,end('dest')-end('keep'),'today',mix)}</Takeaway>
-   <p className="ui-caption">Actual growth since {Math.floor(years0)}, smoothed, after tax. Hindsight.</p>
+   <p className="ui-caption">Actual growth since {Math.floor(years0)}, smoothed, after tax. Hindsight.</p>{shelterNote}
    <BandChart years={years} highlight="dest" label={`After-tax value of each choice from ${Math.floor(years0)} to today, on actual growth`} bands={keys.map(k=>({key:k,label:label[k],role:ROLE[k],...paths[k]}))}/>
    <DataTable label="After-tax value today"><thead><tr><th>Today, after tax</th><th>Value</th><th><IRR/></th></tr></thead>
     <tbody>{keys.map(k=><tr key={k} data-tone={ROLE[k]} aria-current={k==='dest'||undefined}><th>{label[k]}</th><td><b>{money(end(k))}</b></td><td>{paths[k].mid[0]>0&&end(k)>0?pct(Math.pow(end(k)/paths[k].mid[0],1/n)-1):'—'}</td></tr>)}</tbody></DataTable>
@@ -159,7 +164,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
   {keys.map(k=><fieldset key={k} className="ui-fieldset ui-whatif-group" data-tone={ROLE[k]}><legend><i className="ui-swatch" aria-hidden="true"/><span><small>{KICKER[k]}</small>{label[k]}{holds(k)}</span></legend>
    {pctField('Growth a year, middle case',growth[k].mid,v=>setMids({...mids,[k]:v}),[-10,15,.1],ROLE[k] as Tone,
     <Info title={label[k]}>{`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from?.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`}</Info>,`${label[k]}: growth a year, middle case`)}
-   {option[k]==='market'&&(k==='spy'||dest===SPY_KEY)&&pctField('Dividends a year',dividend,setDiv,[0,4,.1],ROLE[k] as Tone,<Info title="Dividends a year">The part of the S&P 500’s return paid as dividends. Taxed every year at the long-term rate, then reinvested.</Info>,'S&P 500: dividends a year')}
+   {option[k]==='market'&&!sheltered&&(k==='spy'||dest===SPY_KEY)&&pctField('Dividends a year',dividend,setDiv,[0,4,.1],ROLE[k] as Tone,<Info title="Dividends a year">The part of the S&P 500’s return paid as dividends. Taxed every year at the long-term rate, then reinvested.</Info>,'S&P 500: dividends a year')}
    {k==='keep'&&<>
     <SliderField label="Rent a month" name={`${asset.name}: rent a month`} tone="portfolio" prefix="$" step={100} min={0} max={rentTop(base.income/12)} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Rent">Dollars a month before running costs, loan payments and tax, as it is today. Your figures.</Info>}/>
     {inp.asset.runCost!=null&&<>{pctField('Running costs a year',inp.asset.runCost,setKeepCost,[0,5,.1],'portfolio',RUN_COST_INFO,`${asset.name}: running costs a year`)}
@@ -183,7 +188,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
     {segOn&&pctField('Short-life share',segShare,setSegIn,[0,Math.round(COST_SEG_MAX*100),1],'proposal',<Info title="Short-life share">{`The share of the building the study treats as short-life parts. ${pct(res.bonus)} of it is deducted in year one as bonus depreciation, a placeholder: the rate depends on the law and on when the property is placed in service. Any rest is spread over 7 years; the other parts depreciate over ${d.res.life} years. Short-life depreciation is taxed as ordinary income at the rate on rent when sold; the rest at the recapture rate.`}</Info>,'Residential: short-life share')}
    </>}
   </fieldset>)}
-  <fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
+  {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
    <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500, and to the S&P 500’s dividends each year.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
    <SelectField label="Federal rate on rent" info={<Info title="Federal rate on rent">Federal income tax on rent, in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation. A loss is carried forward or credited, as Rental losses says. A placeholder bracket; pick yours.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
    <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale, S&P 500 dividends and rent after costs, when income is above $250K filing jointly ($200K single).</Info></>}/>
@@ -193,12 +198,12 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    {(option.dest==='res'||base.income>0)&&<SelectField label="Rental losses" info={<Info title="Rental losses">When rent after costs, interest and depreciation is negative, the loss can lower your other taxes only if your income is under about $150K or you’re a real-estate professional. Otherwise it carries forward and lowers tax when you sell. One switch for both properties; income limits are not worked out. Using a loss each year saves the tax sooner, and that cash earns Return on cash, so it ends higher than carrying it forward unless that return is 0%.</Info>} value={lossUse} onChange={v=>setLoss(v as LossUse)} options={[{value:'now',label:'Use each year'},{value:'carry',label:'Carry forward to sale'}]}/>}
    {(option.dest==='res'||base.income>0||base.loan>0)&&pctField('Return on cash a year',cashReturn,setCashIn,[0,CASH_RETURN_MAX*100,.25],'neutral',<Info title="Return on cash a year">What rent kept and tax saved earn until the end, e.g. in a savings account or Treasury bills. Taxed each year.</Info>)}
    {(sellsAsset||option.dest==='res')&&pctField('Selling costs',sell,setSell,[0,10,.5],'neutral',<Info title="Selling costs">Agent commission and transfer tax when a property is sold, as a share of the price. Lowers the taxable gain too.</Info>)}
-  </fieldset>
+  </fieldset>}
   </div>
  </Disclosure>;
  return layout(<>
  <Takeaway tone={gap>=0?'up':'down'}>{headline(dest,asset,gap,horizon,mix)}</Takeaway>
- <p className="ui-caption">{line}</p>
+ <p className="ui-caption">{line}</p>{shelterNote}
  <BandChart years={years} highlight="dest" label={`Each choice from ${Math.floor(years0)} to ${endYear}, middle line and range: kept asset net of its loan plus rent until sold, sell choices after tax`} marker={{year:years.at(-1)!,value:paths.keep.mid[horizon],label:'Keep: sold, after tax',role:ROLE.keep}} bands={keys.map(k=>({key:k,label:label[k],role:ROLE[k],...drawn[k]}))}/>
  <p className="ui-caption">All endings are cash in the bank after tax.</p>
  <DataTable label={`After-tax value in ${endYear}`}><thead><tr><th>In {endYear}, after tax</th><th>Low</th><th>Middle</th><th>High</th></tr></thead>
@@ -224,5 +229,6 @@ export const WHATIF_FINE_PRINT=['What if is hypothetical: past growth rates repl
  'Stress tests: each choice’s worst 10-year yearly rate in its history, applied every year of the horizon; its worst 12 months of 2008–09 as year one, then the middle case; any loan refinanced 2 points higher in year 5, paid off over the months it had left.',
  'A 1031 exchange (offered only when the asset to sell is a rental or commercial property and residential is bought; off by default) swaps one investment property for another and defers the tax: today’s sale pays none (selling costs still apply), the gain is taken off the new property’s basis, and the depreciation already taken carries over, so the sale at the end pays the long-term rate on the rest of the gain and the recapture rate on both properties’ depreciation. The new property depreciates 80% of its new basis over 27.5 years. Strict deadlines and rules apply; ask a tax adviser. Cash taken out of the swap (boot) is not modelled.',
  'Not modelled: the income phase-out of the $25K passive-loss allowance and its cap (losses are all used now or all carried), losses carried across properties, cash taken out of a 1031 exchange, inflation, the cost of a cost-segregation study, state rules on bonus depreciation.',
- 'Commercial property history starts in 2005, so its range covers about one cycle. A business uses small US companies as a stand-in; an account uses its own return with the S&P 500’s spread. Retirement accounts are left out: withdrawals are taxed as income.',
+ 'Commercial property history starts in 2005, so its range covers about one cycle. A business uses small US companies as a stand-in; an account uses its own return with the S&P 500’s spread. Company stock has no price history here, so the S&P 500’s range stands in for it.',
+ 'Retirement accounts (IRAs and 401(k)s): a sale inside one owes no capital gains tax, so the account and what it buys, an S&P 500 or other portfolio, are valued with no tax; residential property is not offered, since taking money out of the account is not modelled (withdrawals are taxed by the kind of account, and penalties apply before 59½). Company stock: each vest lot’s cost is its value at vesting (already taxed as pay), so only the rise since is a gain; a sale today taxes lots held a year or less at the ordinary rate (as the Company stock card does), a sale a year or more away at the long-term rate, assuming no new vests.',
  'Looking back uses what actually happened, as one steady rate a year: hindsight. Its IRR runs from the cash a sale at the start would have left to the value today, with rent and any shortfall counted at the end. The asset’s own past value is an estimate (purchase price grown evenly to today’s).'];

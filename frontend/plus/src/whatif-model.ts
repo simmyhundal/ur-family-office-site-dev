@@ -3,12 +3,12 @@
 /** `federal` is the long-term rate on a gain; `ordinary` the federal rate on rent (issue 514). NIIT and state apply to both. */
 export type Tax={federal:number;ordinary:number;niit:number;state:number;recapture:number};
 export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|null;back?:Record<string,number>;windows?:number;from?:string;to?:string;source?:string};
-export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[]};
+export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[];/** A retirement account (issue 681): a sale inside it owes no capital gains tax. */sheltered?:boolean;/** Gain on vested company shares held a year or less (issue 681): sold today it is taxed at the ordinary rate. */shortGain?:number};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
 /** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over; `costSeg` (issue 561) the share of the building taken as short-life parts, 0 or missing for none, `bonus` the share of those parts deducted in year 1 (default `BONUS_RATE`). */
 export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean;costSeg?:number;bonus?:number};
-export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi};
+export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi};
 export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number};rentGrowth:number;runCost?:number;dividend?:number;cashReturn?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
@@ -37,6 +37,11 @@ export function saleTax(value:number,basis:number,depreciation:number,tax:Tax,sh
  const recap=Math.min(Math.max(depreciation,0),gain),extra=tax.niit+tax.state,quick=Math.min(Math.max(short,0),recap);
  return quick*(tax.ordinary+extra)+(recap-quick)*(tax.recapture+extra)+(gain-recap)*(tax.federal+extra);
 }
+/** A retirement account (issue 681): selling inside it owes no capital gains tax, so every rate is zero for an asset marked `sheltered` (and for what its sale buys, which stays inside the account). Taking money out of the account is not modelled. Mirrors ZERO_TAX in the Python model. */
+export const ZERO_TAX:Tax={federal:0,ordinary:0,niit:0,state:0,recapture:0};
+export const shelteredTax=(a:Pick<WhatIfAsset,'sheltered'>,tax:Tax)=>a.sheltered?ZERO_TAX:tax;
+/** What selling today costs on top of the long-term rate when part of the gain is short-term (issue 681; vested company shares held a year or less, `shortGain`): that part is taxed at the ordinary federal rate. Today only. Mirrors short_term_extra. */
+export const shortTermExtra=(a:Inputs['asset'],tax:Tax)=>Math.min(Math.max(a.shortGain??0,0),Math.max(a.value*(1-(a.sellCost??0))-a.basis,0))*(tax.ordinary-tax.federal);
 export type Growth=number|number[];
 export type Refi={year:number;add:number};
 const gAt=(g:Growth,t:number)=>Array.isArray(g)?g[t]:g;
@@ -77,7 +82,7 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
  return out;
 }
 /** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. In a 1031 exchange (issue 562) there is no tax today. */
-export const proceeds=(a:Inputs['asset'],tax:Tax,exchange=false)=>{const net=a.value*(1-(a.sellCost??0));return net-a.loan-(exchange?0:saleTax(net,a.basis,a.depreciation,tax));};
+export const proceeds=(a:Inputs['asset'],tax:Tax,exchange=false)=>{const net=a.value*(1-(a.sellCost??0)),t=shelteredTax(a,tax);return net-a.loan-(exchange?0:saleTax(net,a.basis,a.depreciation,t)+shortTermExtra(a,t));};
 /** The gain a 1031 exchange defers (issue 562): the price less selling costs, over the basis (never below zero: a loss is not carried over). */
 export const deferredGain=(a:Inputs['asset'])=>Math.max(a.value*(1-(a.sellCost??0))-a.basis,0);
 /** The tax a 1031 exchange does not pay today: what selling the asset today without one would owe. */
@@ -85,8 +90,13 @@ export const deferredTax=(a:Inputs['asset'],tax:Tax)=>proceeds(a,tax,true)-proce
 /** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
 export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>,rows?:CashRow[]):number[]{
- const a=inp.asset,tax=inp.tax,h=Math.round(inp.horizon),refi=inp.refi;
- if(option==='keep')return property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
+ const a=inp.asset,tax=shelteredTax(a,inp.tax),h=Math.round(inp.horizon),refi=inp.refi;
+ if(option==='keep'){
+  const out=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
+  const extra=shortTermExtra(a,tax); // today's row only (issue 681): later year ends have no short-term lots left
+  if(extra){out[0]-=extra;if(rows?.length){rows[0].saleTax+=extra;rows[0].cash=out[0];}}
+  return out;}
+ if(option==='res'&&a.sheltered)throw new Error('money cannot leave a retirement account to buy residential property here: taking money out of the account is not modelled');
  const ex=option==='res'&&!!inp.res.exchange,cash=proceeds(a,tax,ex);
  if(option==='market'){
   // The S&P 500 (issue 558): its dividend (a share of the value, part of the total return) is taxed each year at the gain rate; what is left is reinvested and added to the basis.
@@ -112,7 +122,7 @@ export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const par
  * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
 export function held(inp:Inputs,g:Growth):number[]{
  const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
- const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,inp.tax,inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
+ const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,shelteredTax(a,inp.tax),inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
  return [...unsold.slice(0,h),sold.at(-1)!];
 }
 export type Paths={lo:number[];mid:number[];hi:number[]};

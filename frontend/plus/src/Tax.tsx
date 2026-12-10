@@ -16,6 +16,7 @@ const DEFS:Record<string,[string,string]>={
  qd:['Qualified dividends','Most stock-fund dividends, if you held the shares more than 60 days around the payout. Taxed at the lower long-term rate.'],
  wash:['Wash sale','Selling at a loss and buying the same or a nearly identical fund within 30 days before or after, in any of your accounts, including a reinvested dividend. The loss moves into the new shares instead of counting this year. The IRS doesn’t define “nearly identical”: funds that track the same index are commonly treated as identical, so the avoid list is the cautious view. A fund that tracks a different index is generally treated as different. Not tax advice.'],
  ltcg:['Long-term capital gains tax','What you’d owe if you sold today and every lot had been held over a year, with the gains added on top of this year’s income. A loss lowers it.'],
+ cgt:['Capital gains tax','What you’d owe if you sold today, with the gains added on top of this year’s income. Funds are taken as held over a year. Company shares are taxed lot by lot: held a year or less at your ordinary rate, longer at the long-term rate. A loss lowers it.'],
  taxable:['Taxable','Brokerage accounts. Gains, dividends and interest are taxed the year they happen.'],
  deferred:['Tax-deferred','Traditional IRAs and 401(k)s. No yearly tax; withdrawals are taxed as income.'],
  free:['Tax-free','Roth accounts. No yearly tax, and qualified withdrawals are not taxed.'],
@@ -105,23 +106,27 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
  </Card>;
 }
 
-type Row={symbol:string;value:number;gain:number};
+type Row={symbol:string;value:number;gain:number;short:number};
 function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  const by=new Map<string,Row>();const missing=new Set<string>();
  for(const a of data.gains.accounts)for(const h of a.holdings){
   if(h.basis==null||h.gain==null){missing.add(h.symbol);continue;}
-  const x=by.get(h.symbol)??{symbol:h.symbol,value:0,gain:0};x.value+=h.value;x.gain+=h.gain;by.set(h.symbol,x);}
+  const x=by.get(h.symbol)??{symbol:h.symbol,value:0,gain:0,short:0};x.value+=h.value;x.gain+=h.gain;x.short+=h.shortGain??0;by.set(h.symbol,x);}
  const rows=[...by.values()].sort((a,b)=>b.value-a.value);
  if(!rows.length)return <Card data-label="Selling everything"><Takeaway>No gains or losses to show yet</Takeaway><StatusMessage kind="missing">No taxable account with cost basis in a positions file.</StatusMessage></Card>;
  const G=rows.reduce((a,x)=>a+x.gain,0),V=rows.reduce((a,x)=>a+x.value,0);
- const extra=inv?scenario(r.status,r.pay,inv,0,0,G).tax-compute(r,inv).total:null;
+ // Vested company shares (issue 683) are taxed lot by lot: the part of the gain from lots held a year or less is short-term, the rest long-term; funds are taken as long-term.
+ const S=rows.reduce((a,x)=>a+x.short,0),L=G-S,base=inv?compute(r,inv).total:0;
+ const extra=inv?scenario(r.status,r.pay,inv,0,0,L,S).tax-base:null,longOnly=inv?scenario(r.status,r.pay,inv,0,0,L,0).tax-base:null;
  const head=extra==null?`Your unrealized ${G>=0?'gains':'losses'} come to about ${dollars(Math.abs(G))}`:extra>=0.5?`Selling everything today would add about ${dollars(extra)} of tax`:'Selling everything today would add no federal tax';
- const cell=(g:number)=>extra==null||G===0?'—':dollars(extra*g/G);
+ const cell=(x:Row)=>extra==null||longOnly==null||G===0?'—':dollars((L===0?0:longOnly*(x.gain-x.short)/L)+(S===0?0:(extra-longOnly)*x.short/S));
+ const shortRows=rows.filter(x=>x.short>0).map(x=>x.symbol).join(', ');
  return <Card data-label="Selling everything"><Takeaway>{head}</Takeaway>
   {missing.size>0&&<p className="ui-caption">{`Left out: ${[...missing].join(', ')} (no cost basis).`}</p>}
+  {S!==0&&<p className="ui-caption">{`${dollars(S)} of the ${shortRows} gain is from shares vested within the last year. A sale today taxes that part at your ordinary rate, the rest at the long-term rate.`}</p>}
   <div className="ui-table-scroll" role="region" aria-label="Unrealized gains" tabIndex={0}>
-   <table className="ui-table gains"><thead><tr><th>Holding</th><th>Value</th><th>Gain or loss</th><th><Def k="ltcg">Long-term capital gains tax</Def></th></tr></thead>
-    <tbody>{rows.map(x=><tr key={x.symbol}><th scope="row">{x.symbol}</th><td>{dollars(x.value)}</td><td data-direction={x.gain<0?'down':'up'}>{`${x.gain<0?'':'+'}${dollars(x.gain)}`}</td><td>{cell(x.gain)}</td></tr>)}</tbody>
+   <table className="ui-table gains"><thead><tr><th>Holding</th><th>Value</th><th>Gain or loss</th><th>{S!==0?<Def k="cgt">Capital gains tax</Def>:<Def k="ltcg">Long-term capital gains tax</Def>}</th></tr></thead>
+    <tbody>{rows.map(x=><tr key={x.symbol}><th scope="row">{x.symbol}</th><td>{dollars(x.value)}</td><td data-direction={x.gain<0?'down':'up'}>{`${x.gain<0?'':'+'}${dollars(x.gain)}`}</td><td>{cell(x)}</td></tr>)}</tbody>
     <tfoot><tr><th scope="row">Total</th><td>{dollars(V)}</td><td>{`${G<0?'':'+'}${dollars(G)}`}</td><td>{extra==null?'—':dollars(extra)}</td></tr></tfoot></table></div></Card>;
 }
 
@@ -161,7 +166,8 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    <li>Taxable accounts only.</li></ul></li>
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>
-   <li>The tax column assumes every lot was held over a year, with the gains added on top of this year's income.</li>
+   <li>The tax column assumes every fund lot was held over a year, with the gains added on top of this year's income.</li>
+   {data.gains.accounts.some(a=>a.holdings.some(h=>h.shortGain!=null))&&<li>Vested company shares: each lot's cost is its value when it vested, already taxed as pay, so only the rise since is a gain. Lots held a year or less are taxed at your ordinary rate, the rest at the long-term rate. The same figures as the Company stock card.</li>}
    <li>Nothing is taxed until you sell.</li></ul></li>
   <li><b>Where taxes apply</b><ul><li>From the account type you set for each account.</li></ul></li>
  </ul></Disclosure>;
