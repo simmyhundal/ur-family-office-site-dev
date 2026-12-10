@@ -39,7 +39,7 @@
 <main id="main" class="retire">
 
 <div class="page-top mesh"><div class="wrap narrow">
-  <div class="page-head"><span class="eyebrow"><span data-plan-name="free">Free</span> · Retirement</span><h1>Will your retirement money last?</h1><p class="sub">Six short steps, then your savings year by year.</p></div>
+  <div class="page-head"><span class="eyebrow"><span data-plan-name="free">Free</span> · Retirement</span><h1>Will your retirement money last?</h1><p class="sub">Seven short steps, then your savings year by year.</p></div>
 </div></div>
 
 <div class="wrap narrow">
@@ -74,6 +74,11 @@
       <div class="seg rt-speed" id="speed" role="group" aria-label="Speed"><button type="button" data-v="slow" aria-pressed="true">Slow</button><button type="button" data-v="normal" aria-pressed="false">Normal</button></div>
       <div class="seg rt-style" id="style-switch" role="group" aria-label="How you invest"></div>
     </div>
+    <div class="rt-rate" id="rate-row" hidden>
+      <label for="rate">Average return a year: <b id="rate-val"></b></label>
+      <input type="range" id="rate" min="0" max="12" step="0.5" value="5.5">
+      <p class="small muted">Higher assumed returns are less certain.</p>
+    </div>
 
     <div class="rt-flow" id="flow">
       <div class="rt-col rt-in" id="inflows" aria-label="Money in"></div>
@@ -99,7 +104,7 @@
 
     <section class="rt-print-only" id="print-inputs" aria-hidden="true"></section>
 
-    <p class="small muted rt-fine">Federal tax, 2026 IRS rules. State tax: Georgia only for now. Spending, charity and Social Security rise 2.5% a year for inflation. Information, not advice.</p>
+    <p class="small muted rt-fine">Federal tax, 2026 IRS rules. State tax: Georgia only for now. Spending, charity, pay and Social Security rise 2.5% a year for inflation. Pay is taxed as ordinary income; payroll tax isn’t counted. Information, not advice.</p>
     <p class="rt-actions"><button type="button" class="secondary" id="edit">← Edit answers</button> <button type="button" class="secondary" id="print">Print or save for someone you trust</button></p>
   </section>
 </div>

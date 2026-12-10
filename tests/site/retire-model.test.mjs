@@ -250,3 +250,43 @@ test("Georgia: totals include state tax and drive the order choice; other states
   assert.ok(r.heirs < oh.heirs, "Georgia tax leaves less");
   for (const o of ORDERS) assert.equal(better(r, projectOrder(normalize(ga), o)), r);
 });
+
+test("work income: pay covers spending until the stop age, rises with inflation, is taxed as ordinary income, and the surplus joins the brokerage", () => {
+  const c = { ...BASE, age: 60, spouseAge: 60, you: { pay: 150_000, stopAge: 62 }, spouse: {}, spending: 70_000, charity: 0, qcd: false, pension: 0 };
+  const r = project({ ...c, first: "brokerage" });
+  const f1 = r.rows[1].flows, f2 = r.rows[2].flows, f3 = r.rows[3].flows;
+  near(f1.earned, 150_000 * 1.025, 0.01); near(f2.earned, 150_000 * 1.025 ** 2, 0.01); assert.equal(f3.earned, 0);   // works through age 62, none at 63
+  assert.ok(r.rows[1].detail.surplus > 0 && r.rows[1].detail.draw.brokerage === 0, "pay covers spending, nothing drawn, surplus saved");
+  assert.ok(r.rows[1].detail.taxArgs.ordinary >= f1.earned, "pay is in ordinary income");
+  assert.ok(r.rows[3].detail.draw.brokerage > 0, "after the stop age savings pay again");
+  near(r.rows[2].cum.earned, f1.earned + f2.earned, 0.01);
+  const none = project({ ...c, you: {}, first: "brokerage" });
+  assert.ok(r.rows[1].detail.tax > none.rows[1].detail.tax, "pay adds tax");
+  assert.ok(r.rows[3].balances.brokerage > none.rows[3].balances.brokerage, "working leaves more saved");
+  assert.equal(none.rows.at(-1).cum.earned, 0);
+});
+
+test("work income: a spouse's pay has its own stop age; a single plan ignores spouse pay; a stop age at or below today means retired", () => {
+  const c = { ...BASE, age: 60, spouseAge: 55, you: { pay: 50_000, stopAge: 60 }, spouse: { pay: 80_000, stopAge: 58 }, charity: 0 };
+  const f = (i) => project(c).rows[i].flows;
+  assert.equal(f(1).youPay, 0);
+  assert.ok(f(1).spousePay > 0 && f(3).spousePay > 0 && f(4).spousePay === 0);
+  assert.equal(normalize({ ...c, filing: "single" }).spouse.pay, 0);
+  const pc = paycheck(project({ ...c, you: { pay: 90_000, stopAge: 65 } }));
+  assert.ok(pc.fromIncome >= 90_000, "pay counts as income, not savings");
+});
+
+test("work income: Georgia counts only $5,000 a person of pay toward the retirement exclusion", () => {
+  const base = { state: "GA", filing: "single", age: 66, ordinary: 80_000 };
+  near(stateTax(base), 0.0499 * (80_000 - 65_000 - 15_000), 0.01);
+  near(stateTax({ ...base, earned: 80_000 }), 0.0499 * (80_000 - 5_000 - 15_000), 0.01);
+  near(stateTax({ ...base, filing: "mfj", spouseAge: 64, earned: 80_000 }), 0.0499 * (80_000 - 10_000 - 30_000), 0.01);
+});
+
+test("custom return: a set rate beats the style, stays within 0% to 12%, and blank falls back to the style", () => {
+  const rate = (x) => normalize({ ...BASE, ...x }).rate;
+  assert.equal(rate({ rate: 0.1 }), 0.1); assert.equal(normalize({ ...BASE, rate: 0.1 }).style, null);
+  assert.equal(rate({ rate: 0 }), 0); assert.equal(rate({ rate: 0.2 }), 0.12); assert.equal(rate({ rate: -0.03 }), 0);
+  assert.equal(rate({ rate: "" }), 0.055); assert.equal(rate({ rate: undefined, style: "growth" }), 0.07);
+  assert.ok(project({ ...BASE, rate: 0.1 }).heirs > project({ ...BASE, style: "growth" }).heirs, "10% leaves more than 7%");
+});

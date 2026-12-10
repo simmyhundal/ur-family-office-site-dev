@@ -29,6 +29,8 @@ export const INFLATION = 0.025;       // spending, charity and Social Security r
 export const BANK_RATE = 0.02;        // checking and savings earn this, taxed as ordinary income
 export const PROPERTY_GROWTH = 0.03;  // a rental's value; a business's value stays flat
 export const STYLES = { cautious: 0.04, balanced: 0.055, growth: 0.07 };
+export const RATE_MAX = 0.12;       // a custom average return runs from 0% to 12% a year
+export const GEORGIA_EARNED_EXCLUSION = 5_000;   // Georgia: up to this much earned income, per person, joins the retirement exclusion
 export const ORDERS = ["brokerage", "ira", "proportional"];
 // States where a married couple's property is community property. Kept for later use; tax here is federal only.
 // State income tax: Georgia only for now; every other state is federal only.
@@ -48,11 +50,13 @@ const gaExclusionFor = (age) => (GEORGIA_2026.exclusion.find(([a]) => age >= a) 
 // One year's Georgia tax. `ordinary` excludes Social Security (Georgia doesn't tax it); with `ltcg` it is all retirement
 // income here (pensions, IRA, interest, rent, dividends, gains, passive business income), so the exclusion applies to it.
 // Married: the two people's exclusions are pooled (we don't know whose account is whose).
-export function stateTax({ state, filing = "mfj", age = 0, spouseAge = 0, ordinary = 0, ltcg = 0 }) {
+export function stateTax({ state, filing = "mfj", age = 0, spouseAge = 0, ordinary = 0, ltcg = 0, earned = 0 }) {
   if (state !== "GA") return 0;
   const G = GEORGIA_2026;
   const income = ordinary + ltcg;
-  const exclusion = Math.min(income, gaExclusionFor(age) + (filing === "mfj" ? gaExclusionFor(spouseAge) : 0));
+  // `earned` (pay) is inside `ordinary`: it is not retirement income, so only up to $5,000 a person of it can be excluded.
+  const eligible = Math.max(0, income - earned) + Math.min(earned, GEORGIA_EARNED_EXCLUSION * (filing === "mfj" ? 2 : 1));
+  const exclusion = Math.min(eligible, gaExclusionFor(age) + (filing === "mfj" ? gaExclusionFor(spouseAge) : 0));
   return G.rate * Math.max(0, income - exclusion - G.standard[filing]);
 }
 export const COMMUNITY_PROPERTY =new Set(["AZ", "CA", "ID", "LA", "NV", "NM", "TX", "WA", "WI"]);
@@ -123,7 +127,7 @@ export function mortgageSchedule(balance, monthly, rate = MORTGAGE_RATE, years =
 }
 
 // Inputs (money a year, in today's dollars): filing "mfj"|"single", state, age, spouseAge, endAge (90 | 95 | 100),
-// you / spouse: { receiving, ss, startAge } (Social Security), pension, ira, roth, brokerage, basis (blank = 60%), bank,
+// you / spouse: { receiving, ss, startAge } (Social Security), { pay, stopAge } (work: pay a year in today's dollars until that age; blank = retired), pension, ira, roth, brokerage, basis (blank = 60%), bank,
 // properties: [{ type, value, rent, share, mortgage: { balance, payment (a month), rate } }] (rent after costs, before the
 // mortgage, for the whole property; share = the household's part, 0 to 1), business: { value, income, share },
 // spending (not counting income tax), charity, qcd (bool; the main plan pays charity from the bank), style or rate.
@@ -135,8 +139,10 @@ export function normalize(input) {
   const basis = input.basis == null || input.basis === "" ? brokerage * 0.6 : Math.min(n(input.basis), brokerage);
   const filing = input.filing === "single" ? "single" : "mfj";
   const age = Math.round(n(input.age)), spouseAge = filing === "mfj" ? Math.round(n(input.spouseAge)) : 0;
-  const person = (x = {}, nowAge) => ({ ss: n(x.ss), startAge: x.receiving ? nowAge : Math.max(nowAge, Math.round(n(x.startAge)) || nowAge) });
+  const person = (x = {}, nowAge) => ({ ss: n(x.ss), startAge: x.receiving ? nowAge : Math.max(nowAge, Math.round(n(x.startAge)) || nowAge),
+    pay: n(x.pay), stopAge: Math.round(n(x.stopAge)) });
   const state = String(input.state || "").toUpperCase();
+  const custom = input.rate != null && input.rate !== "" && Number.isFinite(+input.rate);   // a set rate beats a style, kept within 0 to 12%
   const b = input.business || {};
   const props = (input.properties || (input.rental ? [input.rental] : [])).map((x) => {
     const m = x.mortgage || {}, bal = n(m.balance), pay = n(m.payment), rate = m.rate == null || m.rate === "" ? MORTGAGE_RATE : n(m.rate);
@@ -146,13 +152,13 @@ export function normalize(input) {
   return {
     filing, state, communityProperty: COMMUNITY_PROPERTY.has(state), age, spouseAge,
     endAge: END_AGES.includes(+input.endAge) ? +input.endAge : END_AGE,
-    you: person(input.you, age), spouse: filing === "mfj" ? person(input.spouse, spouseAge) : { ss: 0, startAge: 0 },
+    you: person(input.you, age), spouse: filing === "mfj" ? person(input.spouse, spouseAge) : { ss: 0, startAge: 0, pay: 0, stopAge: 0 },
     pension: n(input.pension), ira: n(input.ira), roth: n(input.roth), brokerage, basis, bank: n(input.bank),
     properties: props,
     business: { value: n(b.value), income: n(b.income), share: share(b.share) },
     spending: n(input.spending), charity: n(input.charity), qcd: !!input.qcd,
-    rate: input.rate != null ? +input.rate : STYLES[input.style] ?? STYLES.balanced,
-    style: STYLES[input.style] != null ? input.style : null,
+    rate: custom ? Math.min(RATE_MAX, Math.max(0, +input.rate)) : STYLES[input.style] ?? STYLES.balanced,
+    style: !custom && STYLES[input.style] != null ? input.style : null,
     first: ORDERS.includes(input.first) ? input.first : null,
   };
 }
@@ -171,9 +177,13 @@ export function flowsFor(p, i) {
   const up = (1 + INFLATION) ** i, age = p.age + i, spouseAge = p.spouseAge ? p.spouseAge + i : 0;
   const youSS = age >= p.you.startAge ? p.you.ss * up : 0;
   const spouseSS = spouseAge && spouseAge >= p.spouse.startAge ? p.spouse.ss * up : 0;
+  // Pay (today's dollars, raised for inflation) runs through the year each person reaches their stop age.
+  const youPay = p.you.pay > 0 && age <= p.you.stopAge ? p.you.pay * up : 0;
+  const spousePay = spouseAge && p.spouse.pay > 0 && spouseAge <= p.spouse.stopAge ? p.spouse.pay * up : 0;
   const props = p.properties.map((x) => propertyYear(x, i));
   const sum = (k) => props.reduce((a, x) => a + x[k], 0);
   return { age, spouseAge, spending: p.spending * up, charity: p.charity * up, ss: youSS + spouseSS, youSS, spouseSS,
+    earned: youPay + spousePay, youPay, spousePay,
     rent: sum("rent"), taxableRent: sum("taxableRent"), mortgage: sum("mortgage"), business: p.business.income * p.business.share };
 }
 
@@ -182,7 +192,7 @@ export function flowsFor(p, i) {
 // in proportion to what each holds); then the bank, then the Roth. Need = spending + charity (not sent by QCD) + mortgage + tax.
 export function stepYear(p, bal, f, order = "brokerage") {
   const r = p.rate, { age, spouseAge, spending, charity } = f;
-  const mortgage = f.mortgage || 0, taxableRent = f.taxableRent ?? f.rent;
+  const mortgage = f.mortgage || 0, taxableRent = f.taxableRent ?? f.rent, earned = f.earned || 0;
   const over65 = (age >= 65 ? 1 : 0) + (p.filing === "mfj" && spouseAge >= 65 ? 1 : 0);
   const avail = {
     brokerage: bal.brokerage * (1 + r - DIVIDEND_YIELD), ira: bal.ira * (1 + r), roth: bal.roth * (1 + r), bank: bal.bank * (1 + BANK_RATE),
@@ -194,7 +204,7 @@ export function stepYear(p, bal, f, order = "brokerage") {
   const forced = Math.max(rmd, qcd);              // QCD counts toward the RMD and always leaves the IRA
   const rmdIncome = forced - qcd;                  // the part of the forced withdrawal that is taxable and spendable
   const charityCash = charity - qcd;
-  const income = f.ss + p.pension + f.rent + f.business + dividends + rmdIncome;
+  const income = f.ss + p.pension + f.rent + f.business + earned + dividends + rmdIncome;
   const left = { ...avail, ira: avail.ira - forced };
   const basisRatio = avail.brokerage > 0 ? Math.min(1, bal.basis / avail.brokerage) : 1;
 
@@ -211,7 +221,7 @@ export function stepYear(p, bal, f, order = "brokerage") {
     for (const k of seq) { if (gap <= 0) break; const w = Math.min(gap, left[k] - draw[k]); draw[k] += w; gap -= w; }
     unmet = Math.max(0, gap);
     gain = draw.brokerage * (1 - basisRatio);
-    taxArgs = { filing: p.filing, state: p.state, over65, age, spouseAge, ordinary: p.pension + taxableRent + f.business + rmdIncome + draw.ira + interest,
+    taxArgs = { filing: p.filing, state: p.state, over65, age, spouseAge, ordinary: p.pension + taxableRent + f.business + earned + rmdIncome + draw.ira + interest, earned,
       ss: f.ss, ltcg: dividends + gain, nii: dividends + gain + taxableRent + interest };
     const next = totalTax(taxArgs);
     t = next.fed; st = next.state;
@@ -224,7 +234,7 @@ export function stepYear(p, bal, f, order = "brokerage") {
     ira: left.ira - draw.ira, roth: left.roth - draw.roth, bank: left.bank - draw.bank,
   };
   for (const k of Object.keys(end)) if (Math.abs(end[k]) < 0.005) end[k] = 0;
-  return { end, tax, taxFederal: t.tax, taxState: st, taxDetail: t, taxArgs, rmd, qcd, rmdIncome, dividends, interest, gain, draw, surplus, unmet,
+  return { end, tax, taxFederal: t.tax, taxState: st, taxDetail: t, taxArgs, rmd, qcd, rmdIncome, earned, dividends, interest, gain, draw, surplus, unmet,
     spending, charity, charityCash, mortgage, growth, income };
 }
 
@@ -256,7 +266,7 @@ export function projectOrder(p, order) {
     return { propertyNet: props.reduce((a, x) => a + x.value - x.owed, 0), mortgageLeft: props.reduce((a, x) => a + x.owed, 0),
       businessValue: p.business.value * p.business.share };
   };
-  const zero = { returns: 0, ss: 0, pension: 0, rent: 0, business: 0, spending: 0, charity: 0, mortgage: 0, taxes: 0, taxesFederal: 0, taxesState: 0 };
+  const zero = { returns: 0, earned: 0, ss: 0, pension: 0, rent: 0, business: 0, spending: 0, charity: 0, mortgage: 0, taxes: 0, taxesFederal: 0, taxesState: 0 };
   const o0 = others(0);
   const rows = [{ year: 0, age: p.age, spouseAge: p.spouseAge, balances: { ...bal }, total: total(bal), ...o0,
     heirs: heirsAfterTax(bal, o0.propertyNet + o0.businessValue), cum: { ...zero }, unmet: 0 }];
@@ -265,7 +275,7 @@ export function projectOrder(p, order) {
     const f = flowsFor(p, i);
     const y = stepYear(p, bal, f, order);
     bal = y.end;
-    cum = { returns: cum.returns + y.growth, ss: cum.ss + f.ss, pension: cum.pension + p.pension, rent: cum.rent + f.rent,
+    cum = { returns: cum.returns + y.growth, earned: cum.earned + f.earned, ss: cum.ss + f.ss, pension: cum.pension + p.pension, rent: cum.rent + f.rent,
       business: cum.business + f.business, spending: cum.spending + f.spending - Math.min(y.unmet, f.spending),
       charity: cum.charity + f.charity, mortgage: cum.mortgage + f.mortgage, taxes: cum.taxes + y.tax,
       taxesFederal: cum.taxesFederal + y.taxFederal, taxesState: cum.taxesState + y.taxState };
@@ -301,7 +311,7 @@ export function project(input) {
 export function paycheck(res) {
   const d = res.rows[1].detail, f = res.rows[1].flows;
   const monthly = Math.max(0, d.spending + d.charityCash - d.unmet) / 12;
-  const fromIncome = f.ss + res.inputs.pension + f.rent + f.business;
+  const fromIncome = f.ss + res.inputs.pension + f.rent + f.business + f.earned;
   const fromSavings = d.dividends + d.rmdIncome + d.draw.brokerage + d.draw.ira + d.draw.bank + d.draw.roth - d.surplus;
   return { monthly, fromIncome, fromSavings, tax: d.tax, mortgage: d.mortgage };
 }

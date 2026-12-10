@@ -127,3 +127,8 @@
 }
 .rt-card:has(.rt-info:hover) .rt-tip, .rt-card:has(.rt-info:focus-visible) .rt-tip { display: block; }
 @media (max-width: 680px) { .rt-col .rt-heirs { grid-column: 1 / -1; } }
+
+/* custom return: slider under the style switch */
+.rt-rate { display: grid; gap: 6px; margin: -4px 0 14px; max-width: 460px; }
+.rt-rate input[type="range"] { width: 100%; min-height: 44px; }
+.rt-rate p { margin: 0; }

@@ -1,15 +1,16 @@
 // Will your retirement money last? Step-by-step questions, then the money-flow tank and plain-words guidance.
 // Nothing is stored or sent anywhere: the answers live in this page only. The numbers come from retire-model.mjs.
 import { $, el, svg, money, parseMoney, groupDigits } from "./util.mjs";
-import { project, cheatSheet, heirsBreakdown, HEIR_TAX, STYLES, STATES } from "./retire-model.mjs";
+import { project, cheatSheet, heirsBreakdown, HEIR_TAX, STYLES, STATES, RATE_MAX } from "./retire-model.mjs";
 
 // Clearly invented example answers (replace with yours).
 const EXAMPLE = { plan: "us", age: "72", spouseAge: "66", state: "OH", endAge: "95",
   youReceiving: "yes", youSS: "26000", youStart: "", spReceiving: "no", spSS: "18000", spStart: "67", pension: "12000",
+  youPay: "", youStop: "", spPay: "", spStop: "",
   ira: "650000", roth: "90000", brokerage: "300000", basis: "", bank: "40000",
   hasRental: "yes", nProps: 1, p0type: "home", p0value: "450000", p0rent: "18000", p0share: "100", p0mort: "yes", p0bal: "90000", p0pay: "1100", p0rate: "",
   hasBusiness: "no", bizValue: "", bizIncome: "", bizShare: "100",
-  spending: "100000", charity: "8000", style: "balanced" };
+  spending: "100000", charity: "8000", style: "balanced", rate: "" };
 const answers = { ...EXAMPLE };
 const PROP_KEYS = ["type", "value", "rent", "share", "mort", "bal", "pay", "rate"];
 
@@ -21,6 +22,8 @@ const SHARE = "100% if your household owns all of it; less if others own part.";
 const BASIS_TIP = "What you paid for the investments in this account, including reinvested dividends. Your statement calls it ‘cost basis’. Not sure? Leave it blank and we’ll assume 60% of today’s value.";
 const yesNo = [["yes", "Yes"], ["no", "No"]];
 const EX = "Example values: replace with yours.";
+const RATE_NOTE = "Higher assumed returns are less certain.";
+const RATE_MAX_PCT = RATE_MAX * 100;
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 
 function propertyFields() {
@@ -52,6 +55,16 @@ const STEPS = [
       ...(married() ? [{ id: "spouseAge", label: "Spouse’s age", type: "age" }] : []),
       { id: "state", label: "Which state do you live in?", type: "select", options: STATES },
       { id: "endAge", label: "Plan to age", type: "choice", options: [["90", "90"], ["95", "95"], ["100", "100"]] },
+    ] },
+  { title: "Work", why: "Pay covers spending first; what’s left is saved. Skip this if you’ve stopped working.",
+    note: `Pay is in today’s dollars and taxed as ordinary income. ${EX}`,
+    fields: () => [
+      { id: "youPay", label: "Your pay, a year", type: "money", optional: true, hint: `Before tax. Blank: you’ve stopped working. ${INFL}` },
+      { id: "youStop", label: "Age you’ll stop working", type: "age", optional: true },
+      ...(married() ? [
+        { id: "spPay", label: "Spouse’s pay, a year", type: "money", optional: true },
+        { id: "spStop", label: "Age your spouse will stop working", type: "age", optional: true },
+      ] : []),
     ] },
   { title: "Social Security and pensions", why: "Steady income means less to take from savings.", note: EX,
     fields: () => [
@@ -91,7 +104,8 @@ const STEPS = [
     ] },
   { title: "Investing", why: "How fast your savings grow drives everything.", note: "",
     fields: () => [
-      { id: "style", label: "How you invest", type: "choice", options: Object.entries(STYLES).map(([k, r]) => [k, `${cap(k)} ${pct(r)}`]) },
+      { id: "style", label: "How you invest", type: "choice", options: [...Object.entries(STYLES).map(([k, r]) => [k, `${cap(k)} ${pct(r)}`]), ["custom", "Custom"]] },
+      ...(answers.style === "custom" ? [{ id: "rate", label: "Average return a year", type: "percent", range: [0, RATE_MAX_PCT], hint: `0% to ${RATE_MAX_PCT}%. ${RATE_NOTE}` }] : []),
     ] },
 ];
 
@@ -195,13 +209,17 @@ function validate() {
     const v = String(answers[f.id] ?? "").trim();
     if (f.type === "age") {
       const n = Number(v), lo = f.min || 50;
-      if (!/^\d+$/.test(v) || n < lo || n > 100) msg = `Enter an age from ${lo} to 100.`;
+      const stops = { youStop: ["youPay", answers.age], spStop: ["spPay", answers.spouseAge] }[f.id];
+      if (stops && v === "") { if (parseMoney(answers[stops[0]]) > 0) msg = "Enter the age you’ll stop working."; }
+      else if (stops && parseMoney(answers[stops[0]]) > 0 && /^\d+$/.test(v) && n <= +stops[1]) msg = "Enter an age after the age now.";
+      else if (!/^\d+$/.test(v) || n < lo || n > 100) msg = `Enter an age from ${lo} to 100.`;
       else if (f.id === "youStart" && n < +answers.age) msg = "Enter your age now or later.";
       else if (f.id === "spStart" && n < +answers.spouseAge) msg = "Enter their age now or later.";
     } else if (f.type === "select") {
       if (!v) msg = "Choose your state.";
     } else if (f.type === "percent") {
       if (v === "" && f.optional) msg = "";
+      else if (f.range) { if (!/^\d+(\.\d+)?$/.test(v) || +v < f.range[0] || +v > f.range[1]) msg = `Enter a percent from ${f.range[0]} to ${f.range[1]}.`; }
       else if (!/^\d+(\.\d+)?$/.test(v) || +v <= 0 || +v > 100) msg = "Enter a percent from 1 to 100.";
     } else if (f.type === "money") {
       if (v === "") { if (!f.optional) answers[f.id] = "0"; }
@@ -213,7 +231,7 @@ function validate() {
     setError(f.id, msg);
     if (msg) { ok = false; first ??= f.id; }
   }
-  if (ok && step === 2 && ["ira", "roth", "brokerage", "bank"].every((k) => !(parseMoney(answers[k]) > 0))) {
+  if (ok && STEPS[step].title === "Savings" && ["ira", "roth", "brokerage", "bank"].every((k) => !(parseMoney(answers[k]) > 0))) {
     setError("bank", "Enter at least one account."); ok = false; first = "bank";
   }
   if (first) $(`f-${first}`)?.focus();
@@ -256,6 +274,7 @@ const ICONS = {
   income: "M4 20h16M6 20V10M10 20V10M14 20V10M18 20V10M3 10l9-6 9 6",
   rent: "M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6",
   business: "M4 8h16v12H4zM9 8V5h6v3M4 13h16",
+  work: "M4 8h16v12H4zM9 8V5h6v3M12 11v5M10 12.5h3a1.2 1.2 0 010 2.5h-2a1.2 1.2 0 000 2.5h3",
   spending: "M5 7h14l-1 13H6L5 7zM9 7a3 3 0 016 0",
   mortgage: "M3 11l9-7 9 7M5 10v10h14V10M9 15h6",
   charity: "M12 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0119 10c0 5.6-7 10-7 10z",
@@ -282,12 +301,13 @@ function inputsFromAnswers() {
       mortgage: k("mort") === "yes" ? { balance: parseMoney(k("bal")) ?? 0, payment: parseMoney(k("pay")) ?? 0, rate: k("rate") === "" || k("rate") == null ? "" : +k("rate") / 100 } : undefined });
   }
   return { filing: married() ? "mfj" : "single", state: answers.state, endAge: +answers.endAge, age: +answers.age, spouseAge: married() ? +answers.spouseAge : 0,
-    you: { receiving: answers.youReceiving === "yes", ss: m("youSS"), startAge: +answers.youStart || +answers.age },
-    spouse: married() ? { receiving: answers.spReceiving === "yes", ss: m("spSS"), startAge: +answers.spStart || +answers.spouseAge } : undefined,
+    you: { receiving: answers.youReceiving === "yes", ss: m("youSS"), startAge: +answers.youStart || +answers.age, pay: m("youPay"), stopAge: +answers.youStop || 0 },
+    spouse: married() ? { receiving: answers.spReceiving === "yes", ss: m("spSS"), startAge: +answers.spStart || +answers.spouseAge, pay: m("spPay"), stopAge: +answers.spStop || 0 } : undefined,
     pension: m("pension"), ira: m("ira"), roth: m("roth"), brokerage: m("brokerage"),
     basis: String(answers.basis).trim() === "" ? "" : m("basis"), bank: m("bank"), properties,
     business: answers.hasBusiness === "yes" ? { value: m("bizValue"), income: m("bizIncome"), share: share("bizShare") } : undefined,
-    spending: m("spending"), charity: m("charity"), qcd: false, style: answers.style };
+    spending: m("spending"), charity: m("charity"), qcd: false,
+    ...(answers.style === "custom" ? { rate: Math.min(RATE_MAX_PCT, Math.max(0, parseFloat(answers.rate) || 0)) / 100 } : { style: answers.style }) };
 }
 
 // "Yours from now · your spouse's from 2027"
@@ -296,6 +316,15 @@ function ssStarts(p) {
   const parts = [];
   if (p.you.ss > 0) parts.push(`Yours from ${when(p.you.startAge, p.age)}`);
   if (p.filing === "mfj" && p.spouse.ss > 0) parts.push(`your spouse’s from ${when(p.spouse.startAge, p.spouseAge)}`);
+  return parts.join(" · ");
+}
+
+// "Yours to 2030 · your spouse's to 2033"
+function workEnds(p) {
+  const to = (stop, nowAge) => `${thisYear + stop - nowAge}`;
+  const parts = [];
+  if (p.you.pay > 0 && p.you.stopAge > p.age) parts.push(`Yours to ${to(p.you.stopAge, p.age)}`);
+  if (p.filing === "mfj" && p.spouse.pay > 0 && p.spouse.stopAge > p.spouseAge) parts.push(`your spouse’s to ${to(p.spouse.stopAge, p.spouseAge)}`);
   return parts.join(" · ");
 }
 
@@ -325,14 +354,22 @@ function showResults(fresh) {
     + (pc.mortgage > 0 ? ` and ${money(pc.mortgage)} mortgage.` : ".");
   $("order-line").textContent = orderLine();
   $("endage-line").textContent = `Planning to age ${p.endAge}. You can change it in step 1.`;
-  $("style-switch").replaceChildren(...Object.keys(STYLES).map((k) => {
+  $("style-switch").replaceChildren(...[...Object.keys(STYLES), "custom"].map((k) => {
     const b = el("button", { type: "button", "aria-pressed": String(answers.style === k) }, cap(k));
-    b.addEventListener("click", () => { answers.style = k; const keep = sel; stop(); showResults(false); sel = Math.min(keep, res.rows.length - 1); $("year").value = String(sel); drawYear(); });
+    b.addEventListener("click", () => {
+      answers.style = k;
+      if (k === "custom" && !(parseFloat(answers.rate) >= 0)) answers.rate = String(Math.round(p.rate * 200) / 2);   // start from the rate in use, to the half percent
+      const keep = sel; stop(); showResults(false); sel = Math.min(keep, res.rows.length - 1); $("year").value = String(sel); drawYear();
+    });
     return b;
   }));
+  const custom = answers.style === "custom";
+  $("rate-row").hidden = !custom;
+  if (custom) { $("rate").value = String(Math.round(p.rate * 200) / 2); $("rate-val").textContent = pct(p.rate); }
   const rate = `${pct(p.rate)} a year (${p.style || "custom"})`;
-  $("inflows").replaceChildren(flowCard("returns", "Investment growth", rate), flowCard("income", "Social Security + pensions", ssStarts(p)),
+  $("inflows").replaceChildren(flowCard("returns", "Investment growth", rate), flowCard("work", "Pay", workEnds(p)), flowCard("income", "Social Security + pensions", ssStarts(p)),
     flowCard("rent", "Rent"), flowCard("business", "Business income"));
+  $("v-work").closest(".rt-card").hidden = !(res.rows.at(-1).cum.earned > 0);
   const heirs = flowCard("heirs", "Left for heirs after tax");
   const [btn, tip] = infoTip("heirs", "");
   tip.classList.add("rt-heirs-tip"); heirs.querySelector(".rt-card-l").append(" ", btn); heirs.append(tip);
@@ -370,7 +407,7 @@ function drawYear() {
   $("year").setAttribute("aria-valuetext", `Age ${row.age}, ${when}`);
   const c = row.cum;
   const set = (k, v) => { $(`v-${k}`).textContent = money(v); };
-  set("returns", c.returns); set("income", c.ss + c.pension); set("rent", c.rent); set("business", c.business);
+  set("returns", c.returns); set("work", c.earned); set("income", c.ss + c.pension); set("rent", c.rent); set("business", c.business);
   set("spending", c.spending); set("mortgage", c.mortgage); set("charity", c.charity); set("taxes", c.taxes); set("heirs", row.heirs);
   if ($("s-taxes")) $("s-taxes").textContent = `Federal ${money(c.taxesFederal)} · Georgia ${money(c.taxesState)}`;
   $("tip-heirs").innerHTML = heirsListHtml(row);
@@ -435,6 +472,7 @@ function renderCheat() {
 function renderPrint() {
   const p = res.inputs, a = answers;
   const rows = [["Plan for", married() ? "You and your spouse" : "You"], ["Ages", married() ? `${p.age} and ${p.spouseAge}` : `${p.age}`], ["State", a.state], ["Plan to age", p.endAge],
+    ...(p.you.pay + p.spouse.pay > 0 ? [["Pay a year", `${money(p.you.pay + p.spouse.pay)} until ${[p.you.pay > 0 && `you ${p.you.stopAge}`, p.spouse.pay > 0 && `spouse ${p.spouse.stopAge}`].filter(Boolean).join(", ")}`]] : []),
     ["Social Security a year", money(p.you.ss + (married() ? p.spouse.ss : 0))], ["Pensions a year", money(p.pension)],
     ["IRA / 401(k)", money(p.ira)], ["Roth", money(p.roth)], ["Brokerage", money(p.brokerage)], ["Bank", money(p.bank)],
     ...p.properties.map((x, i) => [`Property ${i + 1}`, `${money(x.value)}, rent ${money(x.rent)} a year, ${Math.round(x.share * 100)}% owned${x.mortgage.balance ? `, mortgage ${money(x.mortgage.balance)}` : ""}`]),
@@ -452,6 +490,12 @@ function start() {
   timer = setInterval(() => { sel++; $("year").value = String(sel); drawYear(); if (sel >= res.rows.length - 1) stop(); }, SPEEDS[speed]);
 }
 $("play").addEventListener("click", () => (timer ? stop() : start()));
+// The custom-rate slider stays in the page (not rebuilt) so a drag isn't cut off.
+$("rate").max = String(RATE_MAX_PCT);
+$("rate").addEventListener("input", (e) => {
+  answers.rate = e.target.value; $("rate-val").textContent = `${e.target.value}%`;
+  const keep = sel; stop(); showResults(false); sel = Math.min(keep, res.rows.length - 1); $("year").value = String(sel); drawYear();
+});
 $("year").addEventListener("input", (e) => { stop(); sel = +e.target.value; drawYear(); });
 for (const b of document.querySelectorAll("#speed button")) b.addEventListener("click", () => {
   speed = b.dataset.v; syncSpeed();
