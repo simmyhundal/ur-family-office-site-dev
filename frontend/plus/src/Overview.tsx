@@ -1,11 +1,13 @@
 import {useMemo,useState} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
-import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,Takeaway,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
-import {RoiExhibit,BenchmarkSelect,type RoiProps} from './ui/roi';
+import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
+import {RoiExhibit,RoiCard,BenchmarkSelect,type RoiProps} from './ui/roi';
+import {useTheater,TheaterControls,type TheaterStep} from './theater';
+import {selectedRisk,type DetailsData} from './details-model';
 import {hasFamily,viewKey,whoWords,yearColumns,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
-import {money,formatDate,periodWords} from './ui/format';
+import {money,percent,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
 import type {Sources} from './types';
 import {SinceStartCard} from './SinceStart';
@@ -13,7 +15,16 @@ import {doNothingLine,startInView,clampToStart,lastValue,oldHolds,OLD_KEY} from 
 type Names={family:string;plus:string};
 type Props={data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
- sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
+ sel?:Selection;setSel?(f:(s:Selection)=>Selection):void;
+ /** Offer the guided first view (issue 675): the dashboard passes true; it still shows once per browser session. */
+ firstView?:boolean;
+ /** Overview is the tab in front and nothing covers it (the guided view waits, and ends if it stops being so). */
+ ready?:boolean};
+/** "Your money earned 8.1% a year over 5 years": the takeaway while the benchmark is off (the guided view's first steps). */
+export function ownWords(name:string,irr:number|null|undefined,span:string){
+ if(irr==null||!Number.isFinite(irr))return `${name} ${span}`;
+ return `${name} ${irr<0?'lost':'earned'} ${percent(Math.abs(irr))} ${span}`;
+}
 /** The household's Overview swapped for the selected people's (accounts plus their homes, business and other accounts). */
 function selected(data:DashboardData,sel?:Selection){
  if(!hasFamily(data)||!sel||!data.overview)return {shown:data,fv:undefined};
@@ -32,12 +43,22 @@ function SourcesRows({s}:{s:Sources}){
  return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
   <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
-export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}:Props){
+export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){
+ // The guided first view (issue 675) holds its own period and people while it runs, so nothing is saved until "Done".
+ const fam0=hasFamily(data)?data.family:undefined,others=fam0&&fam0.people.length>1?fam0.people.slice(1):[];
+ const steps:TheaterStep[]=others.length?['own','family','bench']:['own','bench'];
+ const [tPeriod,setTPeriod]=useState(sharedPeriod),[tSel,setTSel]=useState<Selection|undefined>(sharedSel);
+ // It starts on the reader's period with only their own money; relatives come in at step 2.
+ const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod(sharedPeriod);setTSel(sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map((p,i)=>[p.id,i===0]))}:sharedSel);}});
+ const period=th.active?tPeriod:sharedPeriod,sel=th.active?tSel??sharedSel:sharedSel;
+ const onPeriod=th.active?setTPeriod:setSharedPeriod,setSel=th.active?(sharedSel&&setSharedSel?(f:(s:Selection)=>Selection)=>setTSel(s=>f(s??sharedSel)):undefined):setSharedSel;
+ const finish=()=>{if(tPeriod!==sharedPeriod)setSharedPeriod(tPeriod);if(tSel&&setSharedSel)setSharedSel(()=>tSel);th.end();};
+ const noBench=th.step==='own'||th.step==='family';
  const names:Names=(data as {planNames?:Names}).planNames??{family:'',plus:''};
  const {shown,fv}=useMemo(()=>selected(data,sel),[data,sel]);
  // Since you started (issue 499): "Old Portfolio" is one more choice in the benchmark dropdown, only when the page has a start. It lives here, not in the
  // shared benchmark choice. Chosen, the view starts at the start day and the comparison is the old portfolio's line, value and yearly return.
- const since=data.since_start?.status==='ready'?data.since_start:undefined,[picked,setPicked]=useState(false),old=!!since&&picked;
+ const since=data.since_start?.status==='ready'?data.since_start:undefined,[picked,setPicked]=useState(false),old=!!since&&picked&&!th.active;
  const full=useMemo(()=>deriveView(shown,benchmark,old?'inception':period),[shown,benchmark,period,old]);
  const view=useMemo(()=>old?clampToStart(full,since!):full,[full,old,since]);
  // The start-day mark is always there; the old portfolio's line only when chosen. The investments-only view is the family chart's base.
@@ -53,22 +74,36 @@ export function Overview({data,benchmark,period,onBenchmark,onPeriod,sel,setSel}
  const bench=old?{value:nothing?lastValue(nothing.values):null,irr:oldIrr?.bench!=null?oldIrr.bench/100:null}:{value:view.comparison?.value,irr:view.comparison?.irr};
  const lede=compareWords(who?.subject??'Your investments are',own.irr!=null&&bench.irr!=null?own.irr-bench.irr:null,against,old||view.annualized&&period!=='1y'?`a year ${span}`:span);
  const choices={...data,benchmarks:since?[...data.benchmarks,[OLD_KEY,since.label] as [string,string]]:data.benchmarks,benchmarkHolds:since?{...data.benchmarkHolds,[OLD_KEY]:oldHolds(since)}:data.benchmarkHolds};
+ const spanWords=old||view.annualized&&period!=='1y'?`a year ${span}`:span;
+ const name=(who?.subject??'Your investments are').replace(/ (is|are)$/,'');
+ const takeaway=noBench?{text:ownWords(name,own.irr,spanWords)}:lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?{text:lede.text,tone:lede.tone}:null;
+ // Sharpe for the same window, from Python (the risk chart's whole-portfolio point): investment accounts only, so it says so when the line adds family pieces.
+ const sharpe=old||(fam&&sel&&!sel.on[fam.people[0].id])?null:selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio?.sharpe??null;
+ const hint=th.step==='own'?'Try each time horizon: the balance, IRR and Sharpe move with it.':th.step==='family'?`Add ${others.map(p=>p.name).join(' and ')}, or leave them out.`:`Now the yardstick: ${benchmark}, with the same deposits and withdrawals.`;
+ const ownLabel=who?.title??'Your portfolio',benchValues=old?nothing?.values:view.series[1]?.values;
  return <CardStack className="overview">
  <PageHeader title="Overview"/>
- {fam&&sel&&setSel&&<>{fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/></>}
- <Card className="overview-hero" data-tier={who?'family':undefined} data-label={`${who?.title??'Your portfolio'} vs. ${against}`}>{lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?<Takeaway tone={lede.tone}>{lede.text}</Takeaway>:null}<div className="ui-headline-controls"><h2>{who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}</h2><BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/></div>
- <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,benchmark:against,own,bench,
-  between:<>{old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>}</>,
-  chart:{label:`Portfolio and benchmark value over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
-   ownKey:view.series[0]?.key,ownLabel:who?.title??'Your portfolio',own:view.series[0]?.values??[],estimated:view.estimated,
+ <div id="overview-spot" className="overview-spot" data-step={th.step??undefined}>
+ {fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
+ <RoiCard className="overview-hero" tier={who?'family':undefined} label={`${ownLabel}${noBench?'':` vs. ${against}`}`} takeaway={takeaway} live={th.active}
+  title={who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}
+  action={noBench?undefined:<BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/>}
+  guide={th.active?{hint,controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}
+  share={{invented:!!(data as {demo?:string}).demo||!!fam?.invented,title:`${ownLabel}${noBench?'':` vs. ${against}`}`,dates:view.months,own:view.series[0]?.values??[],ownLabel,ownIrr:own.irr,basis:own.basis==='/year'?'a year':'for the period',
+   ...(noBench||!benchValues?{}:{bench:benchValues,benchLabel:against,benchIrr:bench.irr??null})}}>
+ <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,noBench,benchmark:against,own:{...own,sharpe,sharpeBasis:fv?(fam&&fam.people.length>1?(fam.people[0].sub?`${fam.people[0].sub}’s accounts`:'your accounts'):'investment accounts'):undefined},bench,
+  between:<div className="ui-theater-cue" data-cue={th.step==='own'||undefined}>{old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>}</div>,
+  chart:{label:`${noBench?'Portfolio value':'Portfolio and benchmark value'} over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
+   ownKey:view.series[0]?.key,ownLabel,own:view.series[0]?.values??[],estimated:view.estimated,
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:yearColumns(years)}}}/>
- <SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {old?`${since!.label}: your holdings on ${formatDate(since!.started_on,'day')} kept as they were`:`${benchmark} month-end prices with dividends reinvested`}. IRR {old||view.annualized?'a year':'for the period'}, same deposits and withdrawals for both.</SourceLine>
- </Card>
+ </RoiCard>
+ </div>
+ {fam&&sel&&setSel&&<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/>}
  {since&&<SinceStartCard since={since}/>}
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
  {view.sources&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
- <Disclosure variant="card" title="Fine print"><p>Periods under a year are cumulative; longer ones are annualized. The benchmark gets the same opening balance and payments. Dashed purple: reconstructed history.</p>{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{since?.short_history&&since.note&&<p>{since.note}</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. Bank balances have no history, so each is held flat (0% return).</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
+ <Disclosure variant="card" title="Fine print"><p>Periods under a year are cumulative; longer ones are annualized. The benchmark gets the same opening balance and payments. IRR {old||view.annualized?'a year':'for the period'}. Short purple dashes: estimated or reconstructed history.</p><SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {old?`${since!.label}: your holdings on ${formatDate(since!.started_on,'day')} kept as they were`:`${benchmark} month-end prices with dividends reinvested`}.</SourceLine>{sharpe!=null&&<p>Sharpe: from the investment accounts’ monthly values against 3-month Treasury bills; it needs at least 12 months.</p>}{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{since?.short_history&&since.note&&<p>{since.note}</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. Bank balances have no history, so each is held flat (0% return).</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
  </CardStack>;
 }
 export default Overview;

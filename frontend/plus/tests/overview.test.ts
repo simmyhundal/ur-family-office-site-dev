@@ -90,7 +90,7 @@ test('Overview: lines that do not make up the total, or no lines at all, leave t
  assert.equal(breakdowns(page('1y')).length,0);
  // Dropping an account: only figures it did not contribute to (deposits, withdrawals) still add up; the rest stay plain.
  assert.deepEqual(breakdowns(page('1y',withParts(parts.slice(0,2)))).map(x=>x.label),['What deposits is made of','What withdrawals is made of']);
- assert.doesNotMatch(page('1y'),/aria-expanded/);
+ assert.doesNotMatch(page('1y'),/<button(?![^>]*ui-share-button)[^>]*aria-expanded/,'only the Share button opens something');
 });
 test('breakdownLines: whole dollars that add up to the total shown, largest first; zero lines dropped; null when it does not add up',()=>{
  const l=breakdownLines([{label:'a',value:1.4},{label:'b',value:1.4},{label:'c',value:1.4},{label:'z',value:0}],4.2)!;

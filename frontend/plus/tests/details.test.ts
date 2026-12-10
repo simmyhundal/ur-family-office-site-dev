@@ -77,11 +77,11 @@ test('no numbered "Exhibit N" labels anywhere in the Plus styles',async()=>{
 });
 
 // First-visit confusions (issue 547) on Details. Invented figures.
-test('Details: benchmark (i), IRR (i) and the covered dates',()=>{
+test('Details: benchmark (i) and IRR (i); no covered-dates line',()=>{
  const html=renderToStaticMarkup(React.createElement(Details,{data:{...base,benchmarkHolds:{IDX:'About 3,600 invented companies.'},overview:{value:200,irr:.1,accounts:1,as_of:'2026-11-14',months:['2020-01-01','2026-11-14'],values:[100,200],estimated:[false,false],missing:[],statements:[],benchmarks:{}},entities:[{...entity,windows:{...entity.windows,'1y':{...stats,open:'2025-11-14',thru:'2026-11-14'}}}]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
  assert.match(html,/data-def-title="Index"[^>]*data-def-body="About 3,600 invented companies\."/);
  assert.ok((html.match(/data-def-body="Your yearly return, counting when money went in and out\./g)??[]).length>=2,'IRR (i) on the table header and the account exhibit');
- assert.match(html,/Covers [A-Z][a-z]{2} \d+, \d{4} – [A-Z][a-z]{2} \d+, \d{4}/);assert.match(html,/Covers Nov 14, 2025 – Nov 14, 2026/);
+ assert.doesNotMatch(html,/Covers /,'no "Covers" dates: the chart axis shows the range (issue 678)');
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Details,{data:{...base,overview:null,entities:[entity]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop})),/invented companies/);
 });
 

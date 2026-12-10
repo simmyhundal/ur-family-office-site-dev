@@ -175,3 +175,50 @@
 .plus-ui .ui-picker-card dl{margin:14px 0 0;display:grid;gap:8px}.plus-ui .ui-picker-card dl div{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding-top:8px}
 .plus-ui .ui-picker-card dt{color:var(--ink-3);font-size:13px}.plus-ui .ui-picker-card dd{margin:0;font-weight:650;text-align:right}
 .plus-ui .ui-picker-card .ui-gate-go{display:inline-flex;align-items:center;justify-content:center;margin-top:auto;padding-top:10px;text-decoration:none}.plus-ui .ui-picker-card dl{margin-bottom:18px}
+
+/* One ROI card (issue 680): Overview's return card and Details' ROI per account. */
+.plus-ui .overview-spot{display:contents}
+.plus-ui .ui-roi-card .ui-roi-takeaway{order:-1}
+.plus-ui .ui-roi-card .ui-roi-takeaway .ui-takeaway{margin:0}
+.plus-ui .ui-roi-head{margin-top:10px}
+.plus-ui .ui-roi-head h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-3);font-weight:650;margin:0}
+.plus-ui .ui-roi-card>.ui-select-field,.plus-ui .ui-roi-card>.ppl{margin-top:12px}
+.plus-ui .ui-metric-pair[data-solo]{grid-template-columns:minmax(0,1fr)}
+.plus-ui .ui-roi-sharpe{display:inline-flex;align-items:baseline;gap:4px;margin-left:14px;color:var(--ink-2)}
+@media(max-width:520px){.plus-ui .ui-roi-sharpe{display:flex;margin:2px 0 0}}
+.plus-ui .ui-roi-foot{display:flex;justify-content:flex-end;align-items:center;gap:12px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.plus-ui .ui-roi-hint{margin:8px 0 0;font-size:14px;line-height:1.45;color:var(--ink-3);min-height:1.45em}
+/* Share (issue 675): a quiet text button; a small panel with the choice, a preview and Download PNG. */
+.plus-ui .ui-share{width:100%;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.plus-ui .ui-share-button{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--line-2);border-radius:999px;background:none;color:var(--ink-2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.plus-ui .ui-share-button svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.plus-ui .ui-share-button:hover,.plus-ui .ui-share-button[aria-expanded=true]{color:var(--accent);border-color:var(--accent)}
+.plus-ui .ui-share-panel{width:100%;display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.plus-ui .ui-share-panel .ui-periods{margin:0;grid-template-columns:repeat(2,minmax(0,1fr));background:var(--surface)}
+.plus-ui .ui-share-preview{width:100%;height:auto;border-radius:6px;box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line);background:#fff}
+.plus-ui .ui-share-actions,.plus-ui .ui-theater-buttons{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.plus-ui .ui-share-primary,.plus-ui .ui-share-quiet{min-height:40px;padding:0 16px;border-radius:999px;font:inherit;font-size:14px;font-weight:650;cursor:pointer}
+.plus-ui .ui-share-primary{border:0;background:var(--accent);color:var(--accent-ink)}
+.plus-ui .ui-share-quiet{border:0;background:none;color:var(--ink-2)}
+.plus-ui .ui-share-quiet:hover{color:var(--ink)}
+.plus-ui .ui-share-status{font-size:13px;color:var(--ink-3)}
+.plus-ui .ui-share-button:focus-visible,.plus-ui .ui-share-primary:focus-visible,.plus-ui .ui-share-quiet:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* The guided first view (issue 675): the card stays lit, everything else steps back. */
+/* !important: the shell's own opacity rules (html.ufo-shown #tabs) and the demo's hint animation must not light a faded region. */
+html.ufo-theater [data-theater-dim]{opacity:.14!important;transition:opacity .6s ease;pointer-events:none}
+[data-theater-dim]{transition:opacity .45s ease}
+/* The website demo's phone hint (scripts/build_site_plus_demo.py) is added to <body> later; it waits behind the guided view. */
+html.ufo-theater .tabs-hint{opacity:0!important;pointer-events:none}
+.plus-ui .ui-roi-card[data-guided]{position:relative;z-index:21;box-shadow:0 0 0 1px var(--line),0 18px 48px -16px rgba(16,24,40,.22);outline:none}
+.plus-ui .ui-roi-card[data-guided] .ui-roi-takeaway{animation:ui-theater-line .5s ease-out}
+.plus-ui .ui-roi-card[data-guided] .ui-roi-hint{color:var(--accent);font-weight:550}
+.plus-ui .overview-spot[data-step=own]>.ppl{opacity:.35}
+.plus-ui .overview-spot[data-step=family]>.ppl{box-shadow:inset 0 -2px 0 var(--accent)}
+.plus-ui .ui-theater-cue[data-cue] .ui-periods{box-shadow:0 0 0 2px var(--accent-soft)}
+.plus-ui .ui-theater-controls{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.plus-ui .ui-theater-steps{display:inline-flex;gap:6px}
+.plus-ui .ui-theater-steps i{width:22px;height:3px;border-radius:2px;background:var(--line-2);transition:background .3s ease}
+.plus-ui .ui-theater-steps i[data-on]{background:var(--accent)}
+@keyframes ui-theater-line{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){html.ufo-theater [data-theater-dim],[data-theater-dim],.plus-ui .ui-theater-steps i{transition:none}.plus-ui .ui-roi-card[data-guided] .ui-roi-takeaway{animation:none}}
+.plus-ui .ui-roi-card[tabindex="-1"]:focus{outline:none}
