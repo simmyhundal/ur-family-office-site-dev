@@ -33,6 +33,7 @@ test('axis labels follow rounded money steps, with a tighter short-period range'
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {Overview} from '../src/Overview';
+import {MoneyMapCard} from '../src/Family';
 import {IRR_DEF} from '../src/ui/definitions';
 const noop=()=>{};
 const page=(period:string,extra:object={})=>renderToStaticMarkup(React.createElement(Overview,{data:{...data,benchmarkHolds:{IDX:'About 3,600 invented companies.'},...extra} as never,benchmark:'IDX',period,onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
@@ -146,4 +147,33 @@ test('Overview: the By asset class note shows with the columns, and names the mo
  const h=page('inception',{overview:{...data.overview,years}});
  assert.match(h,/By asset class: one column a year/);assert.doesNotMatch(h,/split as on the money map/);
  assert.doesNotMatch(page('inception'),/By asset class: one column/);
+});
+// Clicking a kind in the money map's chart opens Details, opens that kind's row and scrolls to it (issue 550).
+test('Overview money map: a kind in the chart opens its breakdown (click or keyboard), and the Family tab’s chart stays an image',()=>{
+ const dom=new JSDOM('<div id="r"></div>');Object.assign(globalThis,{window:dom.window,document:dom.window.document,IS_REACT_ACT_ENVIRONMENT:true});
+ const scrolled:string[]=[];(dom.window as never as {HTMLElement:{prototype:Record<string,unknown>}}).HTMLElement.prototype.scrollIntoView=function(this:HTMLElement){scrolled.push(this.id);};
+ const root=createRoot(dom.window.document.getElementById('r')!);
+ flushSync(()=>root.render(React.createElement(Overview,{data:{...data,...withParts(),family} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop,sel:{on:{you:true,par:true}},setSel:noop})));
+ const doc=dom.window.document,details=doc.querySelector('.sk-drill details') as HTMLDetailsElement;
+ const kinds=[...doc.querySelectorAll('g.sk-kind')];
+ assert.equal(kinds.length,5);
+ assert.ok(kinds.every(k=>k.getAttribute('role')==='button'&&k.getAttribute('tabindex')==='0'&&/^Show what is in /.test(k.getAttribute('aria-label')!)));
+ assert.ok(!doc.querySelector('.sk-wide[role=img]'));assert.equal(doc.querySelector('.sk-wide svg')!.getAttribute('role'),'group');
+ assert.ok(!details.open);
+ const re=kinds.find(k=>k.getAttribute('aria-label')==='Show what is in Real estate')!;
+ flushSync(()=>{re.dispatchEvent(new dom.window.MouseEvent('click',{bubbles:true}));});
+ assert.ok(details.open,'Details opens');
+ const btn=(label:string)=>[...details.querySelectorAll('button[aria-expanded]')].find(b=>doc.getElementById(b.getAttribute('aria-controls')!)!.querySelector('ul')!.getAttribute('aria-label')===label)!;
+ assert.equal(btn('What real estate is made of').getAttribute('aria-expanded'),'true');
+ assert.equal(scrolled.length,1);assert.match(scrolled[0],/-kind-/);
+ // A row the reader closed opens again from the chart; the keyboard does the same.
+ flushSync(()=>{(btn('What bank cash is made of') as HTMLElement).click();});
+ assert.equal(btn('What bank cash is made of').getAttribute('aria-expanded'),'false');
+ const bank=kinds.find(k=>k.getAttribute('aria-label')==='Show what is in Bank cash')!;
+ flushSync(()=>{bank.dispatchEvent(new dom.window.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));});
+ assert.equal(btn('What bank cash is made of').getAttribute('aria-expanded'),'true');assert.equal(scrolled.length,2);
+ flushSync(()=>root.unmount());
+ // No drill (the Family tab): the chart is an image with no buttons, as before.
+ const fam=renderToStaticMarkup(React.createElement(MoneyMapCard,{data:family as never,sel:{on:{you:true,par:true}}}));
+ assert.match(fam,/class="sk-wide"[^>]*role="img"/);assert.doesNotMatch(fam,/sk-kind/);
 });

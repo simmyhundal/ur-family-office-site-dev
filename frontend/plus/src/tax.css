@@ -116,3 +116,7 @@ svg [data-def]{outline:none}
 .plus-ui .room-warn{font-size:14px}.plus-ui .room-warn b{color:var(--warn)}
 
 .tax2 .ui-gate{display:grid;grid-template-columns:minmax(0,1fr);gap:56px}
+/* Overview money map: a kind in the middle column opens its breakdown (issue 550). No tooltip; pointer, underline and focus ring show it is clickable. */
+.sk .sk-kind{cursor:pointer;outline:none}.sk .sk-kind .sk-hit{fill:transparent}
+.sk .sk-kind:hover .sk-name{text-decoration:underline}
+.sk .sk-kind:focus-visible .sk-hit{stroke:var(--accent);stroke-width:2;rx:6}

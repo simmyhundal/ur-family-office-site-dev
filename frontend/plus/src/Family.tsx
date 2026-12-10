@@ -1,6 +1,6 @@
 // Family: the family tab (docs/mocks/mothership-v2.html). Parents' and children's assets together, with the people toggles.
 // Shown only when the page data carries a `family` block. Invented figures in the demo. Information, not investment advice.
-import {useMemo,useState,type ReactNode} from 'react';
+import {useEffect,useId,useMemo,useState,type KeyboardEvent,type ReactNode} from 'react';
 import {Card,CardStack,PageHeader,Takeaway,Disclosure,TotalBreakdown,BreakdownChevron} from './ui/components';
 import type {BreakdownItem} from './ui/format';
 import {useDefinitions,IRR_DEF} from './ui/definitions';
@@ -22,7 +22,8 @@ function band(x0:number,a0:number,b0:number,x1:number,a1:number,b1:number,c:stri
 }
 
 type Kinds=ReturnType<typeof kinds>;
-function Sankey({ps,A,tot,width,kd}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;width:number;kd:Kinds}){
+/** `onKind` (Overview only, issue 550): each kind in the middle column is a button that asks for that kind's breakdown. */
+function Sankey({ps,A,tot,width,kd,onKind,label}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;width:number;kd:Kinds;onKind?:(k:string)=>void;label?:string}){
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0);
  const W=Math.max(600,width),NW=12,top=30,k=280/tot,SLOT=36,GAP=12,PGAP=28,hh=(v:number)=>Math.max(2,v*k);
  const xL=Math.min(150,W*.18),xM=Math.round(W*.5),xR=W-Math.min(170,W*.2);
@@ -36,23 +37,27 @@ function Sankey({ps,A,tot,width,kd}:{ps:{id:string;name:string}[];A:Record<strin
  const bands:ReactNode[]=[];
  T.forEach(t=>ps.forEach(p=>{const v=A[p.id][t.k];if(v<=0)return;const d=v*k;bands.push(band(xL+NW,out[p.id],out[p.id]+d,xM,inn[t.k],inn[t.k]+d,t.c,`${p.id}-${t.k}`));out[p.id]+=d;inn[t.k]+=d;}));
  let ro=RY;T.forEach(t=>{const d=t.v*k;bands.push(band(xM+NW,M[t.k].y,M[t.k].y+d,xR,ro,ro+d,t.c,`out-${t.k}`));ro+=d;});
- return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} aria-hidden="true">{bands}
-  <text x={xL+NW} y={14} textAnchor="end" className="sk-col">Who</text><text x={xM+NW/2} y={14} textAnchor="middle" className="sk-col">Held in</text><text x={xR} y={14} className="sk-col">Total</text>
-  {ps.map(p=>{const a=L[p.id],cy=a.y+a.h/2;return <g key={p.id}><rect x={xL} y={a.y} width={NW} height={a.h} className="per"/><text x={xL-8} y={cy-3} textAnchor="end" className="sk-name">{p.name}</text><text x={xL-8} y={cy+13} textAnchor="end" className="sk-amt">{usdK(a.v)}</text></g>;})}
-  {T.map(t=>{const m=M[t.k];return <g key={t.k}><rect x={xM} y={m.y} width={NW} height={m.h} style={{fill:t.c}}/><text x={xM+NW+8} y={m.y+m.h/2-3} className="sk-name">{t.name}</text><text x={xM+NW+8} y={m.y+m.h/2+13} className="sk-amt">{usdK(t.v)}</text></g>;})}
-  <rect x={xR} y={RY} width={NW} height={Math.max(2,RH)} className="tot"/><text x={xR+NW+10} y={RY+RH/2+8} className="sk-big">{usdK(tot)}</text></svg>;
+ const go=(k:string)=>(e:KeyboardEvent)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onKind?.(k);}};
+ // With `onKind` the chart holds buttons, so it cannot be an image (an image's children are not exposed): the bands and the other labels stay hidden, the summary is the group's name.
+ return <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} {...(onKind?{role:'group','aria-label':label}:{'aria-hidden':true})}><g aria-hidden={onKind?true:undefined}>{bands}</g>
+  <g aria-hidden={onKind?true:undefined}><text x={xL+NW} y={14} textAnchor="end" className="sk-col">Who</text><text x={xM+NW/2} y={14} textAnchor="middle" className="sk-col">Held in</text><text x={xR} y={14} className="sk-col">Total</text>
+  {ps.map(p=>{const a=L[p.id],cy=a.y+a.h/2;return <g key={p.id}><rect x={xL} y={a.y} width={NW} height={a.h} className="per"/><text x={xL-8} y={cy-3} textAnchor="end" className="sk-name">{p.name}</text><text x={xL-8} y={cy+13} textAnchor="end" className="sk-amt">{usdK(a.v)}</text></g>;})}</g>
+  {T.map(t=>{const m=M[t.k],cy=m.y+m.h/2,inner=<><rect x={xM} y={m.y} width={NW} height={m.h} style={{fill:t.c}}/><text x={xM+NW+8} y={cy-3} className="sk-name">{t.name}</text><text x={xM+NW+8} y={cy+13} className="sk-amt">{usdK(t.v)}</text></>;
+   return onKind?<g key={t.k} className="sk-kind" role="button" tabIndex={0} aria-label={`Show what is in ${t.name}`} onClick={()=>onKind(t.k)} onKeyDown={go(t.k)}><rect className="sk-hit" x={xM-4} y={cy-Math.max(m.h,SLOT)/2} width={NW+8+150} height={Math.max(m.h,SLOT)}/>{inner}</g>:<g key={t.k}>{inner}</g>;})}
+  <g aria-hidden={onKind?true:undefined}><rect x={xR} y={RY} width={NW} height={Math.max(2,RH)} className="tot"/><text x={xR+NW+10} y={RY+RH/2+8} className="sk-big">{usdK(tot)}</text></g></svg>;
 }
 
 /** `drill` (Overview only, issue 550): each group's lines by kind key; the group's row then opens them. The Family tab passes none. */
 /** `open`: every group starts open (Overview's desktop Details, under the Sankey that already shows the totals). */
-function SankeyList({ps,A,tot,kd,drill,open}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>;open?:boolean}){
+/** `rows`: the rows' open state held by the card, so a click on a kind in the chart can open its row (and the Details disclosure above it). */
+function SankeyList({ps,A,tot,kd,drill,open,rows,rowId}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>;open?:boolean;rows?:{open:Record<string,boolean>;set:(k:string,open:boolean)=>void};rowId?:(k:string)=>string}){
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0);
  return <>{ps.length>1&&<div className="sk-key">{ps.map((p,i)=><span key={p.id}><i style={{background:PERSON_TYPE('var(--ink-3)',i===0)}}/>{p.name}</span>)}</div>}
   {drill&&!open&&<p className="ui-caption">Tap a total to see what is in it.</p>}
   {T.map(t=>{const row=<><span><i className="sw2" style={{background:t.c}}/>{t.name}{drill&&<BreakdownChevron/>}</span>
    <small>{ps.filter(p=>A[p.id][t.k]>0).map(p=>`${p.name} ${usdK(A[p.id][t.k])}`).join(' · ')}</small><b>{usdK(t.v)}</b>
    <span className="bar" style={{display:'flex'}}>{ps.map((p,i)=><i key={p.id} style={{width:`${(A[p.id][t.k]/tot*100).toFixed(1)}%`,background:PERSON_TYPE(t.c,i===0)}}/>)}</span></>;
-   return drill?<TotalBreakdown key={t.k} label={t.name.toLowerCase()} total={t.v} items={drill[t.k]} className="skn-row" defaultOpen={open}>{row}</TotalBreakdown>:<div className="skn-row" key={t.k}>{row}</div>;})}
+   return drill?<TotalBreakdown key={t.k} label={t.name.toLowerCase()} total={t.v} items={drill[t.k]} className="skn-row" defaultOpen={open} id={rowId?.(t.k)} {...(rows?{open:rows.open[t.k]??true,onOpenChange:(o:boolean)=>rows.set(t.k,o)}:{})}>{row}</TotalBreakdown>:<div className="skn-row" key={t.k}>{row}</div>;})}
   <div className="skn-total"><span>Total</span><span>{usd(tot)}</span></div></>;
 }
 
@@ -79,15 +84,20 @@ function AdvisorChart({d}:{d:FamilyData}){
 /** "Where the family's money is": who holds what, by kind (a Sankey; a list on phones).
  * Overview's first exhibit (issue 462) and the Family tab's; Family-only, so it carries the Family colour. */
 export function MoneyMapCard({data,sel,className,drill}:{data:FamilyData;sel:Selection;className?:string;drill?:Record<string,BreakdownItem[]>}){
- const [ref,w]=useWidth();
+ const [ref,w]=useWidth(),uid=useId();
+ // Overview: a kind clicked in the chart opens Details, opens that kind's row and scrolls to it (issue 550).
+ const [det,setDet]=useState(false),[rowsOpen,setRowsOpen]=useState<Record<string,boolean>>({}),[req,setReq]=useState<{k:string;n:number}|null>(null);
+ const rowId=(k:string)=>`${uid}-kind-${k}`;
+ useEffect(()=>{if(!req)return;const el=document.getElementById(rowId(req.k));
+  el?.scrollIntoView?.({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'nearest'});},[req]);// eslint-disable-line react-hooks/exhaustive-deps
  const ps=people(data,sel);if(!ps.length)return null;
  const kd=kinds(data),A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id);});
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0),tot=T.reduce((s,t)=>s+t.v,0),big=T.slice().sort((a,b)=>b.v-a.v)[0];
  const two=ps.length===2,onlyYou=ps.length===1&&ps[0].id==='you';
  return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${two?'family':onlyYou?'your':'Mom & Dad’s'} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
-   <div className="sk"><div className="sk-wide" ref={ref} role="img" aria-label={ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd}/></div>
+   <div className="sk"><div className="sk-wide" ref={ref} {...(drill?{}:{role:'img'})} aria-label={drill?undefined:ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd} onKind={drill?k=>{setDet(true);setRowsOpen(r=>({...r,[k]:true}));setReq(r=>({k,n:(r?.n??0)+1}));}:undefined} label={drill?ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.':undefined}/></div>
     <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div></div>
-   {drill&&<div className="sk-wide sk-drill"><Disclosure title="Details"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill} open/></Disclosure></div>}</Card>;
+   {drill&&<div className="sk-wide sk-drill"><Disclosure title="Details" open={det} onOpenChange={setDet}><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill} open rows={{open:rowsOpen,set:(k,o)=>setRowsOpen(r=>({...r,[k]:o}))}} rowId={rowId}/></Disclosure></div>}</Card>;
 }
 
 export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:string}}){

@@ -48,7 +48,8 @@ export function SliderField({label,value,onChange,min,max,step=1,unit,prefix,inf
   <span className="ui-slider-row"><input type="range" className="ui-slider" aria-label={aria} aria-valuetext={said} min={min} max={max} step={step} value={ok?Math.min(max,Math.max(min,value)):min} onChange={e=>{setDraft(null);set(e.target.value);}}/>
   <span className="ui-number-wrap">{prefix&&<span aria-hidden="true">{prefix}</span>}<input id={id} aria-label={aria} type="text" inputMode="decimal" autoComplete="off" value={draft??(ok?groupedNumber(num,dec):'')} onChange={e=>setDraft(e.target.value)} onFocus={e=>e.target.select()} onBlur={commit} onKeyDown={e=>{if(e.key==='Enter')commit();else if(e.key==='Escape')setDraft(null);}}/>{unit&&<span aria-hidden="true">{unit}</span>}</span></span></div>;}
 /** 'inline' is quiet fine print; 'section' is a collapsed block of the page whose title reads as a section heading (the site's h3). */
-export function Disclosure({title,children,variant='inline',defaultOpen=false}:{title:string;children:ReactNode;variant?:'inline'|'card'|'section';defaultOpen?:boolean}){return <details className={`ui-disclosure ${variant==='card'?'card ui-card':''}${variant==='section'?'ui-disclosure-section':''}`} open={defaultOpen||undefined}><summary><span>{title}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div className="ui-disclosure-content">{children}</div></details>;}
+/** `open` + `onOpenChange` make it controlled (a chart can open it); without them it is as before. */
+export function Disclosure({title,children,variant='inline',defaultOpen=false,open,onOpenChange}:{title:string;children:ReactNode;variant?:'inline'|'card'|'section';defaultOpen?:boolean;open?:boolean;onOpenChange?:(open:boolean)=>void}){return <details className={`ui-disclosure ${variant==='card'?'card ui-card':''}${variant==='section'?'ui-disclosure-section':''}`} open={open!==undefined?open:defaultOpen||undefined} onToggle={onOpenChange?e=>onOpenChange(e.currentTarget.open):undefined}><summary><span>{title}</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg></summary><div className="ui-disclosure-content">{children}</div></details>;}
 export type MetricSpec={label:ReactNode;value:ReactNode;detail?:ReactNode;basis?:string;tone?:Tone;className?:string;hideLabel?:boolean};
 export function Metric({label,value,detail,basis,tone='portfolio',className='',hideLabel=false}:MetricSpec){return <div className={`ui-metric ${className}`} data-tone={tone}><span className={hideLabel?'ui-sr':'ui-label'}>{label}</span><strong className="ui-metric-value">{value}{basis&&<small className="ui-metric-basis">{basis}</small>}</strong>{detail!=null&&<span className="ui-metric-detail">{detail}</span>}</div>;}
 export function MetricPair({left,right}:{left:MetricSpec;right:MetricSpec}){return <div className="ui-metric-pair"><Metric {...left}/><Metric {...right}/></div>;}
@@ -61,8 +62,8 @@ export function DataCoverage({from,to,lead,precision='month',children}:{from?:st
  * or assets with their figures, ending in a Total line that is the total shown. The list is always in the page (hidden while closed).
  * No button when the items do not make up the total, or there are none: the figure stays plain. `trigger(content,className)` and `panel`
  * are separate so a figure inside another component (a Metric) can open a panel placed elsewhere. */
-export function useBreakdown({label,total,items,totalLabel='Total',defaultOpen=false}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string;defaultOpen?:boolean}){
- const id=useId(),[open,setOpen]=useState(defaultOpen);
+export function useBreakdown({label,total,items,totalLabel='Total',defaultOpen=false,open:controlled,onOpenChange}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string;defaultOpen?:boolean;open?:boolean;onOpenChange?:(open:boolean)=>void}){
+ const id=useId(),[own,setOwn]=useState(defaultOpen),open=controlled??own,setOpen=(f:(o:boolean)=>boolean)=>{const v=f(open);setOwn(v);onOpenChange?.(v);};
  const lines=items&&total!=null?breakdownLines(items,total):null;
  const trigger=(content:ReactNode,className='')=>lines?<button type="button" className={`ui-breakdown-toggle ${className}`} aria-expanded={open} aria-controls={id} onClick={()=>setOpen(o=>!o)}>{content}</button>:<span className={className}>{content}</span>;
  const panel=lines?<div id={id} className="ui-breakdown-panel" hidden={!open}><ul className="ui-breakdown-list" aria-label={`What ${label} is made of`}>{lines.map(l=><li key={l.label}><span>{l.label}</span><span className="own-value">{money(l.value)}</span></li>)}<li className="ui-breakdown-total"><span>{totalLabel}</span><span>{money(Math.round(total as number))}</span></li></ul></div>:null;
@@ -70,9 +71,10 @@ export function useBreakdown({label,total,items,totalLabel='Total',defaultOpen=f
 }
 export const BreakdownChevron=()=><svg className="ui-breakdown-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>;
 /** A total that opens its breakdown: the children are the figure (a row), the panel opens right below it. */
-export function TotalBreakdown({label,total,items,totalLabel,className='',defaultOpen,children}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string;className?:string;defaultOpen?:boolean;children:ReactNode}){
- const b=useBreakdown({label,total,items,totalLabel,defaultOpen});
- return <div className="ui-breakdown">{b.trigger(children,className)}{b.panel}</div>;
+/** `open` + `onOpenChange` make it controlled; `id` lets a chart scroll to the row. */
+export function TotalBreakdown({label,total,items,totalLabel,className='',defaultOpen,open,onOpenChange,id,children}:{label:string;total:number|null|undefined;items?:readonly BreakdownItem[];totalLabel?:string;className?:string;defaultOpen?:boolean;open?:boolean;onOpenChange?:(open:boolean)=>void;id?:string;children:ReactNode}){
+ const b=useBreakdown({label,total,items,totalLabel,defaultOpen,open,onOpenChange});
+ return <div className="ui-breakdown" id={id}>{b.trigger(children,className)}{b.panel}</div>;
 }
 export function DataTable({children,label}:{children:ReactNode;label:string}){return <div className="ui-table-scroll" role="region" aria-label={label} tabIndex={0}><table className="ui-table"><caption className="ui-sr">{label}</caption>{children}</table></div>;}
 export function AllocationBreakdown({weights,names={},tone='portfolio'}:{weights:Record<string,number>;names?:Record<string,string>;tone?:Tone}){return <ul className="ui-allocation" data-tone={tone}>{Object.entries(weights).map(([s,w])=><li key={s}><span>{names[s]??s}</span><strong className="own-value">{percent(w)}</strong><span className="ui-allocation-track"><i style={{width:`${Math.max(0,Math.min(100,w*100))}%`}}/></span></li>)}</ul>;}
