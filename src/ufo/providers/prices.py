@@ -185,12 +185,21 @@ class WebClient:
         return parse_yahoo_chart(payload, symbol)
 
     def fetch_fred(self, series_id: str, start: date, end: date, user_agent: str | None = None) -> list[Point]:
-        """`user_agent` None sends Python's own: on 2026-12-02 FRED timed out on FRED_UA and answered the default."""
+        """`user_agent` None sends Python's own. FRED drops some user agents without an answer (FRED_UA on 2026-12-02 and
+        again on 2026-12-10, when it failed every account in a fresh install), so on a connection failure try the others."""
         q = urllib.parse.urlencode({"id": series_id, "cosd": start.isoformat(), "coed": end.isoformat()})
-        return parse_fred_csv(self._get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?{q}", user_agent).decode("utf-8", "replace"), series_id)
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?{q}"
+        agents = [user_agent] + [a for a in (None, self.FRED_UA) if a != user_agent]
+        for i, agent in enumerate(agents):
+            try:
+                return parse_fred_csv(self._get(url, agent).decode("utf-8", "replace"), series_id)
+            except PriceError as e:
+                if i == len(agents) - 1 or "Could not reach" not in str(e):
+                    raise
+        raise AssertionError("unreachable")
 
     def fetch_risk_free(self, start: date, end: date) -> list[Point]:
-        return self.fetch_fred(RISK_FREE_ID, start, end, self.FRED_UA)
+        return self.fetch_fred(RISK_FREE_ID, start, end)
 
 
 # ---- cache + fallback ----
