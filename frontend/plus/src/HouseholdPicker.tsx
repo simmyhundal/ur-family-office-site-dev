@@ -13,23 +13,24 @@ export const showPicker=(households:HouseholdCard[]|undefined,search:string,hash
 /** Where a card goes: the same page with ?household=<id> (the first household is the page's own data). */
 export const householdHref=(id:string)=>`?household=${encodeURIComponent(id)}`;
 
-/** The picker fades into the demo (owner, 2026-12-10): 3 seconds over the first household, which is already drawn underneath;
- * for another household it fades for half that, then the page loads it and the demo fades in (scripts/build_site_plus_demo.py). */
-export const FADE_MS=3000;
+/** Picking a household (owner, 2026-12-10): the picker fades out, the page loads that household and plays the "Welcome aboard"
+ * greeting once (react_pilot.py's intro, switched on by the 'play' flag; scripts/build_site_plus_demo.py), then the demo fades in. */
+export const FADE_MS=400;
 const still=()=>!!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-export function HouseholdPicker({households,onClose}:{households:HouseholdCard[];onClose():void}){
+export function HouseholdPicker({households}:{households:HouseholdCard[];onClose?():void}){
  const first=useRef<HTMLAnchorElement>(null);
- const [leaving,setLeaving]=useState<'here'|'away'|null>(null);
+ const [leaving,setLeaving]=useState(false);
  useEffect(()=>{first.current?.focus();},[]);
- const go=(e:MouseEvent,id:string,i:number)=>{
+ const go=(e:MouseEvent,id:string)=>{
   if(e.metaKey||e.ctrlKey||e.shiftKey)return;
   e.preventDefault();if(leaving)return;
-  const href=householdHref(id),quick=still();
-  if(i===0){history.replaceState(null,'',href);if(quick){onClose();return;}setLeaving('here');setTimeout(onClose,FADE_MS);}
-  else{if(quick){location.href=href;return;}setLeaving('away');setTimeout(()=>{location.href=href;},FADE_MS/2);}
+  const href=householdHref(id);
+  if(still()){location.href=href;return;}
+  try{sessionStorage.setItem('ufo-intro','play');}catch{/* no greeting, still opens */}
+  setLeaving(true);setTimeout(()=>{location.href=href;},FADE_MS);
  };
- return <div className={`plus-ui ui-picker${leaving?` ui-picker-${leaving}`:''}`} role="dialog" aria-modal="true" aria-labelledby="ui-picker-h">
+ return <div className={`plus-ui ui-picker${leaving?' ui-picker-away':''}`} role="dialog" aria-modal="true" aria-labelledby="ui-picker-h">
   <div className="ui-picker-inner">
    <h2 id="ui-picker-h" className="ui-picker-h">Pick a household</h2>
    <p className="ui-caption">All invented. Same app, different families.</p>
@@ -38,7 +39,7 @@ export function HouseholdPicker({households,onClose}:{households:HouseholdCard[]
      <h3>{h.name}</h3>
      <p>{h.line}</p>
      <dl><div><dt>Total</dt><dd>{money(h.total)}</dd></div><div><dt>Biggest asset</dt><dd>{h.main.name} · {money(h.main.value)}</dd></div></dl>
-     <a ref={i===0?first:undefined} className="ui-gate-go" href={householdHref(h.id)} onClick={e=>go(e,h.id,i)}>See {h.name.split(',')[0]}</a>
+     <a ref={i===0?first:undefined} className="ui-gate-go" href={householdHref(h.id)} onClick={e=>go(e,h.id)}>See {h.name.split(',')[0]}</a>
     </Card>)}
    </div>
   </div>
