@@ -21,12 +21,16 @@ export const OLD_KEY='old-portfolio';
 /** What the old portfolio is, in a few words (the (i) beside the dropdown and the details). */
 export const oldHolds=(since:SinceStart)=>`The holdings you had on ${formatDate(since.started_on,'day')}, kept as they were, dividends reinvested, with the same deposits and withdrawals.`;
 
-/** The Overview's view cut to start at the start day: the last month on or before it, so the "Started with UFO" mark is inside.
+/** The Overview's view cut to start exactly on the start day, so the period, the chart's first point and every label begin there.
+ * A month-end before it is replaced by the start day itself, its value read along the line between the two months around it.
  * What belongs to the whole period (where the money came from, the benchmark line) is dropped. */
 export function clampToStart(view:OverviewView,since:SinceStart):OverviewView{
  const t=time(since.started_on);let cut=0;view.months.forEach((m,i)=>{if(time(m)<=t)cut=i;});
- return {...view,sources:null,comparison:null,months:view.months.slice(cut),values:view.values.slice(cut),estimated:view.estimated.slice(cut),
-  series:view.series.slice(0,1).map(s=>({...s,values:s.values.slice(cut)})),start:view.start+cut};
+ const onDay=view.months[cut]===since.started_on,v0=onDay?view.values[cut]:atDate(view.months,view.values,since.started_on);
+ const months=view.months.slice(cut),values=view.values.slice(cut);
+ if(!onDay&&v0!=null&&months.length){months[0]=since.started_on;values[0]=v0;}
+ return {...view,sources:null,comparison:null,months,values,estimated:view.estimated.slice(cut),
+  series:view.series.slice(0,1).map(s=>({...s,values:s.values.slice(cut).map((x,i)=>i===0&&!onDay&&v0!=null?v0:x)})),start:view.start+cut};
 }
 
 /** The gap over time, in percentage points, 0 at the start: you minus the old portfolio, from the engine's two indexes (100 at the start). */

@@ -47,10 +47,8 @@ test('Overview: IRR is labelled next to each figure and explained once in the sh
  assert.ok(h.includes(`data-def-body="${IRR_DEF[1]}"`));
  assert.equal(IRR_DEF[1],'Your yearly return, counting when money went in and out. Like an interest rate on everything you put in.');
 });
-test('Overview: the dates the gains and returns cover show next to them, from the data',()=>{
- assert.match(page('1y'),/Covers Nov 14, 2025 – Nov 14, 2026/);
- assert.match(page('ytd'),/Covers Dec 31, 2025 – Nov 14, 2026/);
- assert.match(page('inception'),/Covers Jan 1, 2020 – Nov 14, 2026/);
+test('Overview: no "Covers" line under the hero figures (the chart axis and period selector say it)',()=>{
+ for(const k of ['1y','ytd','inception'])assert.doesNotMatch(page(k),/Covers /);
 });
 
 // Tap a total to see what is behind it (issue 550). Invented accounts; every figure on the page adds up from its lines.
