@@ -167,6 +167,7 @@
 .plus-ui .details-table .ui-table th[scope=row] .ui-caption{margin:2px 0 0;font-weight:450;color:var(--ink-3);font-size:12px}.plus-ui .details-table .ui-table th .ui-quality{margin-left:4px;vertical-align:1px}.plus-ui .details-refresh{margin-top:8px}.plus-ui .details-refresh .ui-status{margin-top:8px}
 /* The public demo's household picker (HouseholdPicker.tsx): a full-screen first step over the page. */
 .plus-ui.ui-picker{position:fixed;inset:0;z-index:1000;overflow:auto;background:var(--bg);display:flex;align-items:flex-start;justify-content:center;padding:clamp(20px,8vh,96px) 16px 32px}
+.plus-ui.ui-picker-here{opacity:0;transition:opacity 3s ease-in-out;pointer-events:none}.plus-ui.ui-picker-away .ui-picker-inner{opacity:0;transition:opacity 1.5s ease-in-out}.plus-ui.ui-picker-away{pointer-events:none}
 .plus-ui .ui-picker-inner{width:min(1040px,100%)}:root:root .plus-ui.ui-picker .ui-picker-h{margin:0 0 6px;font-size:clamp(26px,4vw,36px);line-height:1.15;font-weight:700}
 .plus-ui .ui-picker-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--ui-gap);margin-top:20px}
 .plus-ui .ui-picker-card{display:flex;flex-direction:column}.plus-ui .ui-picker-card h3{margin:0;font-size:20px}.plus-ui .ui-picker-card p{color:var(--ink-2);flex:0 0 auto}

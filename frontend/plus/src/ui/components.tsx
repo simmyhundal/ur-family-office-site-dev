@@ -97,6 +97,8 @@ export function FamilyMark({name}:{name:string}){return <span className="ui-fami
 /** Whose money to show (issue 332): one toggle per person or household; at least one stays on. Overview, Details and the
  * Family tab share it. Family-only, so it wears the Family colour. */
 /** Always in the flow: a sticky row sat under the sticky header and left a gap above the money map (interview, 2026-12-02). */
-export function PeopleToggles({people,on,onToggle}:{people:{id:string;name:string}[];on:Record<string,boolean>;onToggle(id:string):void}){
- return <div className="ppl ppl-inline" role="group" aria-label="Whose money to show" data-tier="family"><span>Showing</span>{people.map(p=><button type="button" key={p.id} className="pt" aria-pressed={!!on[p.id]} onClick={()=>onToggle(p.id)}><i aria-hidden="true"/>{p.name}</button>)}</div>;
+/** "You" names the couple ("Alex & Sam") when the data says who that is, so the two buttons read as two households. */
+export const toggleName=(p:{name:string;sub?:string})=>p.name==='You'&&p.sub?p.sub:p.name;
+export function PeopleToggles({people,on,onToggle}:{people:{id:string;name:string;sub?:string}[];on:Record<string,boolean>;onToggle(id:string):void}){
+ return <div className="ppl ppl-inline" role="group" aria-label="Whose money to show" data-tier="family"><span>Showing</span>{people.map(p=><button type="button" key={p.id} className="pt" aria-pressed={!!on[p.id]} onClick={()=>onToggle(p.id)}><i aria-hidden="true"/>{toggleName(p)}</button>)}</div>;
 }

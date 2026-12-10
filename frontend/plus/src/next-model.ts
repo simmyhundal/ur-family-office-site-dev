@@ -30,6 +30,8 @@ export const FUND_NAMES:Record<string,string>={SPY:'US large cap · SPY',VTI:'US
  AGG:'US bonds · AGG',EFA:'Developed markets outside the US · EFA',IWM:'US small companies · IWM',GLD:'Gold · GLD',CASH:'Cash (3-month T-bills)',BND:'US bonds · BND',QQQ:'Nasdaq-100 · QQQ',IXN:'World technology · IXN',AOR:'Balanced growth · AOR',BNDW:'World bonds · BNDW'};
 /** Features kept for the Pro tier and switched off in Plus (issue 329: the trailing Sharpe chart). */
 export const PRO_FEATURES={sharpeOverTime:false};
+/** Shelved until we decide how to show it (owner, 2026-12-10; issue 657): "Track a change you made" under What if. */
+export const SHELVED={trackChange:true};
 /** Shelved, not deleted: read-only draft buys and sells. Off until holdings are reliably available (issue 371). Tests flip it on. */
 export const SHELVED_FEATURES={draftTrades:false};
 

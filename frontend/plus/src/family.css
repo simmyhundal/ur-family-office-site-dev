@@ -15,7 +15,8 @@
 .pt[aria-pressed=true] i{background:var(--family);border-color:var(--family);color:var(--family-ink)}
 /* top:auto: `.plus-ui [data-tier=family]` makes the row position:relative, and .ppl's top:57px then pushed it 57px down over the
    next exhibit (the "floating bar" in the 2026-12-02 interview). */
-.ppl-inline{position:static;top:auto;border-bottom:0;margin-top:0;padding:0}
+/* z-index:auto: with .ppl's z-index 20 the row tied the sticky header (also 20) and, coming later, scrolled over it. */
+.ppl-inline{position:static;top:auto;z-index:auto;border-bottom:0;margin-top:0;padding:0}
 .pt[aria-pressed=true] i::before{content:"✓"}
 .pt:disabled{cursor:not-allowed;opacity:.6}.pt:disabled i::before{content:"🔒";font-size:10px}
 /* Who's included: big toggle cards */

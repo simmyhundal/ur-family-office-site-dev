@@ -8,7 +8,7 @@ import {ChoiceGate,GhostOutput} from './ui/ChoiceGate';
 import {Card,CardHeader,CardStack,PageHeader,SplitLayout,SelectField,CheckRow,Disclosure,StatusMessage,DataTable,AllocationBreakdown,Metric,MetricPair,ComparisonSummary,DataCoverage} from './ui/components';
 import {TimeSeriesChart,RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {money,percent,ratio,formatDate} from './ui/format';
-import {FUND_NAMES,PRO_FEATURES,SHELVED_FEATURES,title,portfolios,defaultPortfolio,draftTrades,rollingSharpe,swappedHousehold,monthlyReturns,commonMonths,riskRow,type NextData,type NextPayload,type Mix,type Account,type Row} from './next-model';
+import {FUND_NAMES,PRO_FEATURES,SHELVED,SHELVED_FEATURES,title,portfolios,defaultPortfolio,draftTrades,rollingSharpe,swappedHousehold,monthlyReturns,commonMonths,riskRow,type NextData,type NextPayload,type Mix,type Account,type Row} from './next-model';
 export type {NextData} from './next-model';
 
 const WRAPPER:Record<string,string>={taxable:'Taxable',roth_ira:'Roth IRA',traditional_ira:'Traditional IRA',hsa:'HSA','401k':'401(k)'};
@@ -117,9 +117,9 @@ function Replay({n,mix,chosen,accounts}:{n:NextPayload;mix?:Mix;chosen:string[];
 // Last confirmed choice, kept for this session only (module memory; never saved to disk).
 let remembered:{pick:string;chosen:string[]}|null=null;
 
-export function NextSteps({data,benchmark,initial}:{data:NextData;initial?:{pick:string;chosen:string[]};onNavigate?(tab:string):void;benchmark?:string;onBenchmark?(symbol:string):void}){
+export function NextSteps({data,benchmark,initial,blank}:{data:NextData;initial?:{pick:string;chosen:string[]};blank?:boolean;onNavigate?(tab:string):void;benchmark?:string;onBenchmark?(symbol:string):void}){
  const n=data.nextSteps,list=portfolios(n),accounts=n?.accounts??[];
- const start=initial??remembered,ok=start&&list.some(m=>m.key===start.pick)?start:null;
+ const start=initial??(blank?null:remembered),ok=start&&list.some(m=>m.key===start.pick)?start:null;
  const [pick,setPick]=useState(ok?.pick??''),[chosen,setChosen]=useState<string[]>(ok?.chosen.filter(id=>accounts.some(a=>a.id===id))??[]),[confirmed,setConfirmed]=useState(!!ok);
  const whatif=(data as NextData&{whatif?:WhatIfData}).whatif;
  // WHAT IF ANALYSIS (issue 463): one destination dropdown for the page (`pick`: a portfolio, or residential real estate),
@@ -152,7 +152,7 @@ export function NextSteps({data,benchmark,initial}:{data:NextData;initial?:{pick
   {PRO_FEATURES.sharpeOverTime&&<SharpeOverTime n={n} mix={mix} chosen={chosen} accounts={accounts}/>}
  </SplitLayout>
  </ChoiceGate>
- {n.adoptionTracking&&<section className="ui-track" aria-labelledby="track-change"><hr className="ui-track-rule"/>
+ {n.adoptionTracking&&!SHELVED.trackChange&&<section className="ui-track" aria-labelledby="track-change"><hr className="ui-track-rule"/>
   <h2 id="track-change" className="ui-track-title">Track a change you made</h2>
   <p className="ui-caption">Separate from the proposed portfolio above: once you have changed your real holdings, this compares what happened with keeping the old ones.</p>
   <AdoptionTracking tracking={n.adoptionTracking} accounts={accounts}/></section>}
