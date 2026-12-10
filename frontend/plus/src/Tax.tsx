@@ -172,11 +172,13 @@ function load():Rate|null{try{return parseRate(localStorage.getItem(RATE_KEY));}
 function save(r:Rate){try{localStorage.setItem(RATE_KEY,JSON.stringify(r));}catch{/* private mode: the answer just isn't remembered */}}
 
 export function Tax({data,initialRate}:{data?:TaxData;initialRate?:Rate|null}){
- const [rate,setRate]=useState<Rate|null>(initialRate??null);
- const [editing,setEditing]=useState(!initialRate);
- const [status,setStatus]=useState<Status|null>(initialRate?.status??null);
- const [digits,setDigits]=useState(initialRate?String(initialRate.pay):'');
- useEffect(()=>{if(initialRate!==undefined)return;const r=load();if(r){setRate(r);setStatus(r.status);setDigits(String(r.pay));setEditing(false);}},[initialRate]);
+ // The invented demo households carry a sample rate: it wins over a rate left in this browser by an earlier visit.
+ const sample=data?.sampleRate??null,start=initialRate??sample;
+ const [rate,setRate]=useState<Rate|null>(start);
+ const [editing,setEditing]=useState(!start);
+ const [status,setStatus]=useState<Status|null>(start?.status??null);
+ const [digits,setDigits]=useState(start?String(start.pay):'');
+ useEffect(()=>{if(initialRate!==undefined||sample)return;const r=load();if(r){setRate(r);setStatus(r.status);setDigits(String(r.pay));setEditing(false);}},[initialRate,sample]);
  const tip=useDefinitions(DEFS);
  if(!data)return <CardStack className="tax2"><PageHeader title="Tax"/><Card><StatusMessage kind="missing">The tax view is not available for this report. Refresh it in the UFO app.</StatusMessage></Card></CardStack>;
  const pay=digits?+digits:null,ok=!!status&&!!pay&&pay>0,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);

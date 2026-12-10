@@ -12,6 +12,8 @@ export type TaxData={
  gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[]}[];noPositions:string[];cashOmitted:number;term:string;
   total:{basis:number;value:number;gain:number;gainPct:number|null;excluded:{account:string;symbol:string;value:number}[];excludedValue:number}};
  investment?:Investment;
+ /** Only in the invented demo households: the filing status and pay the Tax tab opens with, in place of a rate typed in this browser. */
+ sampleRate?:{status:Status;pay:number};
  disclaimer:string;
 };
 export const MISSING_BASIS='cost basis not in your export';
