@@ -14,7 +14,7 @@ const DEFS:Record<string,[string,string]>={
  lt:['Long-term gains','Profit on shares held more than a year before selling. Taxed at 0%, 15% or 20%, depending on income.'],
  od:['Ordinary dividends','Dividends that don’t qualify for the lower rate, such as most bond-fund and money-market payouts. Taxed like your pay.'],
  qd:['Qualified dividends','Most stock-fund dividends, if you held the shares more than 60 days around the payout. Taxed at the lower long-term rate.'],
- wash:['Wash sale','Selling at a loss and buying the same or a nearly identical fund within 30 days before or after. The loss moves into the new shares instead of counting this year.'],
+ wash:['Wash sale','Selling at a loss and buying the same or a nearly identical fund within 30 days before or after, in any of your accounts, including a reinvested dividend. The loss moves into the new shares instead of counting this year. The IRS doesn’t define “nearly identical”: funds that track the same index are commonly treated as identical, so the avoid list is the cautious view. A fund that tracks a different index is generally treated as different. Not tax advice.'],
  ltcg:['Long-term capital gains tax','What you’d owe if you sold today and every lot had been held over a year, with the gains added on top of this year’s income. A loss lowers it.'],
  taxable:['Taxable','Brokerage accounts. Gains, dividends and interest are taxed the year they happen.'],
  deferred:['Tax-deferred','Traditional IRAs and 401(k)s. No yearly tax; withdrawals are taxed as income.'],
@@ -92,7 +92,8 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
    <div className="wi-hd" aria-hidden="true"><span/><span>Holding</span><span>Loss</span><span>Tax saved</span></div>
    {lots.map((l,i)=><label className="ui-check-row" data-tone="portfolio" key={l.lotId}>
     <input type="checkbox" checked={on.has(l.lotId)} onChange={e=>setOn(s=>{const t=new Set(s);if(e.target.checked)t.add(l.lotId);else t.delete(l.lotId);return t;})}/>
-    <span><span className="wi-nm">{l.symbol}</span><small>{l.detail}<span className="lossm">{` · loss ${dollars(l.loss)}`}</span></small></span>
+    <span><span className="wi-nm">{l.symbol}</span><small>{l.detail}<span className="lossm">{` · loss ${dollars(l.loss)}`}</span></small>
+     {l.avoid&&l.avoid.length>0&&<small className="wi-avoid">{`Avoid buying for 30 days: ${l.avoid.join(', ')}${l.avoid.length>1?' (same index)':''}`}</small>}</span>
     <span className="num loss">{`−${dollars(l.loss)}`}</span>
     {l.wash||Math.round(cuts[i])<1?<span className="num zero">$0 this year</span>:<span className="num save">{`saves ${dollars(cuts[i])}`}</span>}
     {l.wash&&<span className="ui-status wi-warn" data-kind="estimated"><b data-def="wash" tabIndex={0}>Wash sale.</b>{` ${l.wash}`}</span>}</label>)}
@@ -154,7 +155,9 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
   <li><b>If you sold at a loss</b><ul>
    <li>Tax lots from your latest Positions export{pos?` (${formatDate(pos,'day')})`:''}, at the same rates as above.</li>
    <li>Short-term losses offset short-term gains first; long-term losses offset long-term gains.</li>
-   <li>Assumes no matching fund is bought within 30 days before or after a sale, in any of your accounts (IRAs and reinvested dividends count).</li>
+   <li>Assumes no matching fund is bought within 30 days before or after a sale, in any of your accounts (IRAs, your spouse's accounts and reinvested dividends count). Automatic investing and dividend reinvestment in any account can cause a wash sale, so pause them for the 30 days if you sell.</li>
+   <li>The avoid list is the fund itself plus funds that track the same index. The IRS does not define “substantially identical”: funds on the same index are commonly treated as identical, funds on a different index generally are not. The list covers common funds only; a fund that is not on it shows just itself, which does not mean others are safe. Check a fund's prospectus. Only the part of a loss matching the shares bought back is deferred.</li>
+   <li>A warning uses the purchases in your exports; it clears 31 days after the latest one if nothing more is bought.</li>
    <li>Taxable accounts only.</li></ul></li>
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>
