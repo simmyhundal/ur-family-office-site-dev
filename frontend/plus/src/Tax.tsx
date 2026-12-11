@@ -7,7 +7,7 @@ import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,incomeOf,parseRate,
- type TaxData,type Rate,type Status,type Income,type Investment,type LossLot} from './tax-model';
+ type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
  st:['Short-term gains','Profit on shares sold within a year of buying them. Taxed at your ordinary rate, like your pay.'],
@@ -130,6 +130,26 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
     <tfoot><tr><th scope="row">Total</th><td>{dollars(V)}</td><td>{`${G<0?'':'+'}${dollars(G)}`}</td><td>{extra==null?'—':dollars(extra)}</td></tr></tfoot></table></div></Card>;
 }
 
+const TERM:Record<string,string>={st:'Short-term',lt:'Long-term',mixed:'Short and long',unknown:'Unknown'};
+const shares=(q:number)=>String(+q.toFixed(4));
+/** Issue 757: this year's realized gains and each holding's lots with purchase date, cost and term. Estimated unless Fidelity's own closed-lot file is present. */
+function Lots({data}:{data:TaxData}){
+ const rz=data.investment?.realized,rows=data.gains.accounts.flatMap(a=>a.holdings.filter(h=>h.lots&&h.lots.length).map(h=>({a:a.label,h}))),
+  flags=[...(rz?.flags??[]),...data.gains.accounts.flatMap(a=>a.lotsFlags??[]).filter(f=>!rz?.flags.some(x=>x.endsWith(f)))];
+ if(!rz&&!rows.length)return <NotAvailable label="Realized gains and lots">Your exports do not list tax lots. Add Fidelity’s Realized Gain/Loss download or an activity history to see them.</NotAvailable>;
+ const sold=rz&&rz.covered?`Realized so far in ${rz.year}: ${rz.shortTerm<0?'−':''}${dollars(Math.abs(rz.shortTerm))} short-term, ${rz.longTerm<0?'−':''}${dollars(Math.abs(rz.longTerm))} long-term`:`Realized gains for ${rz?rz.year:'this year'} are not available`;
+ const lot=(l:OpenLot,i:number)=><tr key={i}><td>{l.acquired?formatDate(l.acquired,'day'):'Not in your history'}</td><td>{shares(l.quantity)}</td><td>{l.cost==null?'—':dollars(l.cost)}</td>
+  <td data-direction={l.gain==null?undefined:l.gain<0?'down':'up'}>{l.gain==null?'—':`${l.gain<0?'':'+'}${dollars(l.gain)}`}</td><td>{TERM[l.term]}</td></tr>;
+ return <Card data-label="Realized gains and lots"><Takeaway>{sold}</Takeaway>
+  {rz&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (no cost in your history)`:''}.`}</p>}
+  {flags.map(f=><StatusMessage key={f} kind="estimated">{f}</StatusMessage>)}
+  {rows.length>0&&<Disclosure variant="card" title={`Lots in ${rows.length} holding${rows.length===1?'':'s'}`}>
+   {rows.map(({a,h})=><div key={`${a}${h.symbol}`}><p className="ui-caption"><b>{h.symbol}</b>{` · ${a} · ${TERM[h.term]}`}{h.lotsNote?` · ${h.lotsNote}`:''}</p>
+    <div className="ui-table-scroll" role="region" aria-label={`Lots of ${h.symbol}`} tabIndex={0}><table className="ui-table gains"><thead><tr><th>Bought</th><th>Shares</th><th>Cost</th><th>Gain or loss</th><th>Term</th></tr></thead>
+     <tbody>{h.lots!.map(lot)}</tbody></table></div></div>)}</Disclosure>}
+ </Card>;
+}
+
 function Where({t}:{t:TaxData['whereTaxesApply']}){
  const groups=t.groups;const tax=groups.find(g=>g.key==='taxable');
  const color={taxable:'var(--tx-ord)',deferred:'var(--tx-lt)',free:'var(--tx-pale)'};
@@ -169,6 +189,9 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    <li>The tax column assumes every fund lot was held over a year, with the gains added on top of this year's income.</li>
    {data.gains.accounts.some(a=>a.holdings.some(h=>h.shortGain!=null))&&<li>Vested company shares: each lot's cost is its value when it vested, already taxed as pay, so only the rise since is a gain. Lots held a year or less are taxed at your ordinary rate, the rest at the long-term rate. The same figures as the Company stock card.</li>}
    <li>Nothing is taxed until you sell.</li></ul></li>
+  <li><b>Realized gains and lots</b><ul>
+   <li>A sale counts as Fidelity’s own closed lot when its Realized Gain/Loss download is in your history folder. Otherwise it is rebuilt first in first out from your activity history, which may not match the lots you chose to sell.</li>
+   <li>Shares bought before your history starts, or moved in from another account, have no date or cost in it. They are shown as not in your history and left out of the gains, never guessed.</li></ul></li>
   <li><b>Where taxes apply</b><ul><li>From the account type you set for each account.</li></ul></li>
  </ul></Disclosure>;
 }
@@ -195,7 +218,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
-  <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Where t={data.whereTaxesApply}/></div>
+  <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
   <FinePrint r={fine?r:null} data={data}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.
  const bracket=rate?pct(ordRateAt(rate.status,inv?compute(rate,inv).base.ordTop:Math.max(0,rate.pay-STD[rate.status]))):'';

@@ -3,14 +3,20 @@
 export type TaxAccount={id:string;label:string;value:number;nonMarket:boolean};
 export type TaxGroup={key:'taxable'|'deferred'|'free';label:string;meaning:string;value:number;share:number;accounts:TaxAccount[]};
 /** `shortGain` (issue 683; vested company shares only): the part of `gain` from lots held a year or less, which a sale today taxes at the ordinary rate. Missing for a fund, whose lots are taken as held over a year. */
-export type TaxHolding={symbol:string;name:string;value:number;basis:number|null;gain:number|null;gainPct:number|null;term:string;shortGain?:number|null};
+/** One open lot (issue 757), rebuilt from the activity history; a null date or cost means the history does not say (never guessed). `term` is as of today. */
+export type OpenLot={acquired:string|null;quantity:number;cost:number|null;value:number|null;gain:number|null;term:'st'|'lt'|'unknown'};
+/** `term` is 'st', 'lt', 'mixed' or 'unknown'. `lots` are estimated from the activity history (or the broker's closed lots); `lotsNote` says what is missing. */
+export type TaxHolding={symbol:string;name:string;value:number;basis:number|null;gain:number|null;gainPct:number|null;term:string;shortGain?:number|null;lots?:OpenLot[];lotsNote?:string};
+/** This year's realized sales (issue 757). `source` 'broker' is Fidelity's own closed lot; 'estimated' is first in first out from the history. */
+export type RealizedSale={symbol:string;sold:string;acquired:string|null;quantity:number;proceeds:number;cost:number;gain:number;term:'st'|'lt';source:'broker'|'estimated';account?:string};
+export type Realized={year:number;shortTerm:number;longTerm:number;count:number;brokerCount:number;estimatedCount:number;leftOut:number;covered:boolean;complete:boolean;asof:string|null;flags:string[];label:string;sales:RealizedSale[]};
 /** One lot sold at a loss would realize. `term` is known only when the source says so. */
 export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string};
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
-export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;status:string};
+export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null};
 export type TaxData={
  whereTaxesApply:{total:number;groups:TaxGroup[]};
- gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[]}[];noPositions:string[];cashOmitted:number;term:string;
+ gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[];lotsFlags?:string[]}[];noPositions:string[];cashOmitted:number;term:string;
   total:{basis:number;value:number;gain:number;gainPct:number|null;excluded:{account:string;symbol:string;value:number}[];excludedValue:number}};
  investment?:Investment;
  /** Only in the invented demo households: the filing status and pay the Tax tab opens with, in place of a rate typed in this browser. */
