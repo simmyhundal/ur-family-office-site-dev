@@ -11,9 +11,13 @@ export type TaxHolding={symbol:string;name:string;value:number;basis:number|null
 export type RealizedSale={symbol:string;sold:string;acquired:string|null;quantity:number;proceeds:number;cost:number;gain:number;term:'st'|'lt';source:'broker'|'estimated';account?:string};
 export type Realized={year:number;shortTerm:number;longTerm:number;count:number;brokerCount:number;estimatedCount:number;leftOut:number;covered:boolean;complete:boolean;asof:string|null;flags:string[];label:string;sales:RealizedSale[]};
 /** One lot sold at a loss would realize. `term` is known only when the source says so. */
-export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string};
+export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string;/** The account the lot sits in, and whose it is (shown when the household has more than one owner). */account?:string;owner?:string};
+/** Issue 758: the loss lots across every taxable account, largest first (lots a wash sale would disallow last), and what the losses do this year. `offset` is null when this year's gains are not known. */
+export type Harvest={lots:LossLot[];count:number;washCount:number;shortTerm:number;longTerm:number;total:number;washed:number;limit:number;owners:string[];
+ carryover:{shortTerm:number;longTerm:number}|null;
+ offset:{gains:number;losses:number;againstGains:number;againstOrdinary:number;carriedForward:number;room:number}|null};
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
-export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null};
+export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null};
 export type TaxData={
  whereTaxesApply:{total:number;groups:TaxGroup[]};
  gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[];lotsFlags?:string[]}[];noPositions:string[];cashOmitted:number;term:string;

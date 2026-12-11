@@ -7,7 +7,7 @@ import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,incomeOf,parseRate,
- type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
+ type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
  st:['Short-term gains','Profit on shares sold within a year of buying them. Taxed at your ordinary rate, like your pay.'],
@@ -22,6 +22,7 @@ const DEFS:Record<string,[string,string]>={
  free:['Tax-free','Roth accounts. No yearly tax, and qualified withdrawals are not taxed.'],
  bracket:['Tax bracket','The rate on your last dollar of ordinary income. Lower dollars are taxed at lower rates.']};
 const Def=({k,children}:{k:string;children:string})=><span data-def={k} tabIndex={0}>{children}</span>;
+const TERM:Record<string,string>={st:'Short-term',lt:'Long-term',mixed:'Short and long',unknown:'Unknown'};
 const statusWords=(s:Status)=>STATUSES.find(x=>x.value===s)!.words;
 /** The year the investment figures belong to, for the headline. */
 const yearOf=(i?:Investment)=>i?.asof?i.asof.slice(0,4):'';
@@ -106,6 +107,25 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
  </Card>;
 }
 
+/** Issue 758: loss lots across the household, largest first, each with term, loss and wash-sale status, and how far the losses go this year.
+ * Facts and rules only; nothing here says to sell. The lots counted are those with no wash sale in the way. */
+function HarvestList({h}:{h?:Harvest|null}){
+ if(!h)return <NotAvailable label="Loss lots across your household">Your exports do not list tax lots with purchase dates, so lot-by-lot losses are not available.</NotAvailable>;
+ if(!h.count)return <Card data-label="Loss lots across your household"><Takeaway>No lots at a loss in your taxable accounts</Takeaway></Card>;
+ const o=h.offset,many=h.owners.length>1,usable=h.count-h.washCount;
+ const line=o==null?'This year’s realized gains are not available, so how far these losses go is not shown.'
+  :`${dollars(o.losses)} of losses${h.carryover?' (with those carried over)':''} would cancel ${dollars(o.againstGains)} of this year’s ${dollars(Math.max(o.gains,0))} in gains${o.againstOrdinary>0?` and lower other income by ${dollars(o.againstOrdinary)} (limit ${dollars(h.limit)})`:''}${o.carriedForward>0?`; ${dollars(o.carriedForward)} would carry to next year`:''}.`;
+ return <Card data-label="Loss lots across your household"><Takeaway>{`${dollars(h.total)} of losses sit in ${usable} lot${usable===1?'':'s'} across your taxable accounts`}</Takeaway>
+  <p className="ui-caption">{line}</p>
+  <div className="ui-table-scroll" role="region" aria-label="Loss lots, largest first" tabIndex={0}>
+   <table className="ui-table gains"><thead><tr><th>Holding</th><th>Account</th><th>Term</th><th>Loss</th><th><Def k="wash">Wash sale</Def></th></tr></thead>
+    <tbody>{h.lots.map(l=><tr key={l.lotId}><th scope="row">{l.symbol}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
+     <td data-direction="down">{`−${dollars(l.loss)}`}</td>
+     <td>{l.wash?(l.washClears?`Not allowed before ${formatDate(l.washClears,'day')}`:'Flagged'):'None found'}</td></tr>)}</tbody></table></div>
+  {o!=null&&o.room>=1&&<p className="ui-caption">{`About ${dollars(o.room)} more in losses would still count this year.`}</p>}
+ </Card>;
+}
+
 type Row={symbol:string;value:number;gain:number;short:number};
 function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  const by=new Map<string,Row>();const missing=new Set<string>();
@@ -130,7 +150,6 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
     <tfoot><tr><th scope="row">Total</th><td>{dollars(V)}</td><td>{`${G<0?'':'+'}${dollars(G)}`}</td><td>{extra==null?'—':dollars(extra)}</td></tr></tfoot></table></div></Card>;
 }
 
-const TERM:Record<string,string>={st:'Short-term',lt:'Long-term',mixed:'Short and long',unknown:'Unknown'};
 const shares=(q:number)=>String(+q.toFixed(4));
 /** Issue 757: this year's realized gains and each holding's lots with purchase date, cost and term. Estimated unless Fidelity's own closed-lot file is present. */
 function Lots({data}:{data:TaxData}){
@@ -184,6 +203,11 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    <li>The avoid list is the fund itself plus funds that track the same index. The IRS does not define “substantially identical”: funds on the same index are commonly treated as identical, funds on a different index generally are not. The list covers common funds only; a fund that is not on it shows just itself, which does not mean others are safe. Check a fund's prospectus. Only the part of a loss matching the shares bought back is deferred.</li>
    <li>A warning uses the purchases in your exports; it clears 31 days after the latest one if nothing more is bought.</li>
    <li>Taxable accounts only.</li></ul></li>
+  <li><b>Loss lots across your household</b><ul>
+   <li>Every lot at a loss in your taxable accounts, whoever owns it, largest first. Lots a recent purchase would make a wash sale are listed last and left out of the total.</li>
+   <li>{`Losses first cancel this year's gains. Up to ${dollars(LOSS_CAP)} more ($1,500 if married filing separately) can lower other income; the rest carries to later years. Short-term and long-term losses are netted against each other before the limit applies.`}</li>
+   <li>Losses carried over from earlier years are not in your exports. To include them, add {'"carryover": {"shortTerm": 0, "longTerm": 0}'} (from last year's return) to the local file .data/tax-year.json.</li>
+   <li>Only this year's gains in your exports count. Gains in accounts UFO does not read, or an account you hid, are not included.</li></ul></li>
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>
    <li>The tax column assumes every fund lot was held over a year, with the gains added on top of this year's income.</li>
@@ -218,6 +242,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
+  <HarvestList h={data.investment?.harvest}/>
   <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
   <FinePrint r={fine?r:null} data={data}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.
