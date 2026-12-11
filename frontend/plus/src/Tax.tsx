@@ -109,6 +109,12 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
 
 /** Issue 758: loss lots across the household, largest first, each with term, loss and wash-sale status, and how far the losses go this year.
  * Facts and rules only; nothing here says to sell. The lots counted are those with no wash sale in the way. */
+/** Issue 760: the rule for keeping this loss, as a fact: the fund and its same-index funds, in any account, for 30 days after the sale. */
+const keepLine=(l:LossLot)=>{
+ if(!l.holdUntil||!l.avoid?.length)return '';
+ const peers=l.avoid.slice(1),shown=peers.slice(0,4).join(', ')+(peers.length>4?` and ${peers.length-4} more`:'');
+ return `To keep the loss, don’t buy ${l.avoid[0]}${peers.length?` or a same-index fund (${shown})`:''} in any account through ${formatDate(l.holdUntil,'day')}${l.saleOn?` (30 days after a sale on ${formatDate(l.saleOn,'day')})`:''}.`;
+};
 function HarvestList({h}:{h?:Harvest|null}){
  if(!h)return <NotAvailable label="Loss lots across your household">Your exports do not list tax lots with purchase dates, so lot-by-lot losses are not available.</NotAvailable>;
  if(!h.count)return <Card data-label="Loss lots across your household"><Takeaway>No lots at a loss in your taxable accounts</Takeaway></Card>;
@@ -119,7 +125,7 @@ function HarvestList({h}:{h?:Harvest|null}){
   <p className="ui-caption">{line}</p>
   <div className="ui-table-scroll" role="region" aria-label="Loss lots, largest first" tabIndex={0}>
    <table className="ui-table gains"><thead><tr><th>Holding</th><th>Account</th><th>Term</th><th>Loss</th><th><Def k="wash">Wash sale</Def></th></tr></thead>
-    <tbody>{h.lots.map(l=><tr key={l.lotId}><th scope="row">{l.symbol}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
+    <tbody>{h.lots.map(l=><tr key={l.lotId}><th scope="row">{l.symbol}{keepLine(l)&&<small className="hv-keep">{keepLine(l)}</small>}{(l.forward??[]).map((f,i)=><small key={i} className="hv-keep" data-kind={f.kind}>{f.text}</small>)}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
      <td data-direction="down">{`−${dollars(l.loss)}`}</td>
      <td>{l.wash?(l.washClears?`Not allowed before ${formatDate(l.washClears,'day')}`:'Flagged'):'None found'}</td></tr>)}</tbody></table></div>
   {o!=null&&o.room>=1&&<p className="ui-caption">{`About ${dollars(o.room)} more in losses would still count this year.`}</p>}
@@ -207,6 +213,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    <li>Every lot at a loss in your taxable accounts, whoever owns it, largest first. Lots a recent purchase would make a wash sale are listed last and left out of the total.</li>
    <li>{`Losses first cancel this year's gains. Up to ${dollars(LOSS_CAP)} more ($1,500 if married filing separately) can lower other income; the rest carries to later years. Short-term and long-term losses are netted against each other before the limit applies.`}</li>
    <li>Losses carried over from earlier years are not in your exports. To include them, add {'"carryover": {"shortTerm": 0, "longTerm": 0}'} (from last year's return) to the local file .data/tax-year.json.</li>
+   <li>The 30 days after a sale: a purchase of the same fund, or a fund on the same index, in any of your accounts (IRAs, 401(k)s and a spouse's too) would make it a wash sale. Reinvested dividends and recurring buys are inferred from your activity history (at least three buys at a steady gap, or an earlier reinvestment); UFO cannot see what is switched on at the broker or in a plan, so check those settings.</li>
    <li>Only this year's gains in your exports count. Gains in accounts UFO does not read, or an account you hid, are not included.</li></ul></li>
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>

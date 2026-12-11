@@ -83,6 +83,7 @@ svg [data-def]{outline:none}
 .sw-pale{box-shadow:inset 0 0 0 1px var(--tx-lt)}
 .plus-ui .gains th:nth-child(n+2),.plus-ui .gains td:nth-child(n+2){text-align:right}
 .plus-ui .gains thead th{white-space:normal}
+.plus-ui .gains .hv-keep{display:block;text-align:left;font-weight:400;font-size:13px;line-height:1.35;color:var(--ink-3);margin-top:3px;white-space:normal}
 .plus-ui .gains thead th:last-child{min-width:96px}
 @media (max-width:560px){.plus-ui .gains th:nth-child(2),.plus-ui .gains td:nth-child(2){display:none}.plus-ui .gains thead th:last-child{min-width:0}}
 .plus-ui .gains tfoot td,.plus-ui .gains tfoot th{font-weight:700;border-top:1px solid var(--ink);border-bottom:0}

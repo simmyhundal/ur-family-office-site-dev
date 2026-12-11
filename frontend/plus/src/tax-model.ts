@@ -11,7 +11,12 @@ export type TaxHolding={symbol:string;name:string;value:number;basis:number|null
 export type RealizedSale={symbol:string;sold:string;acquired:string|null;quantity:number;proceeds:number;cost:number;gain:number;term:'st'|'lt';source:'broker'|'estimated';account?:string};
 export type Realized={year:number;shortTerm:number;longTerm:number;count:number;brokerCount:number;estimatedCount:number;leftOut:number;covered:boolean;complete:boolean;asof:string|null;flags:string[];label:string;sales:RealizedSale[]};
 /** One lot sold at a loss would realize. `term` is known only when the source says so. */
-export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string;/** The account the lot sits in, and whose it is (shown when the household has more than one owner). */account?:string;owner?:string};
+export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string;/** The account the lot sits in, and whose it is (shown when the household has more than one owner). */account?:string;owner?:string;
+ /** Issue 760: the first sale day that keeps the loss (today, or the day a recent purchase clears) and the last day a purchase would still count (30 days later), ISO dates. */
+ saleOn?:string;holdUntil?:string;
+ /** Purchases the activity history says could land in those 30 days, in any household account. `next` is null when only a past reinvestment is known. */
+ forward?:ForwardRisk[]};
+export type ForwardRisk={kind:'reinvestment'|'recurring';symbol:string;account:string;owner:string;other:boolean;everyDays:number|null;next:string|null;text:string};
 /** Issue 758: the loss lots across every taxable account, largest first (lots a wash sale would disallow last), and what the losses do this year. `offset` is null when this year's gains are not known. */
 export type Harvest={lots:LossLot[];count:number;washCount:number;shortTerm:number;longTerm:number;total:number;washed:number;limit:number;owners:string[];
  carryover:{shortTerm:number;longTerm:number}|null;
