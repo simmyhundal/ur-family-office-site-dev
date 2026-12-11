@@ -101,3 +101,14 @@ test('Details risk chart: short axis title, source and estimated said once in Fi
  assert.doesNotMatch(table,/Covers /);assert.doesNotMatch(table,/Each account from its own first record/);
  assert.match(render('inception').slice(h.indexOf('details-table')),/Each account from its own first record/);
 });
+
+// Issue 672: the takeaway above the excess bars names the account furthest behind its benchmark, not the best one.
+test('Excess IRR takeaway names the worst account against its benchmark (issue 672)',()=>{
+ const win=(excess:number)=>({...stats,excess,irr:.08+excess});
+ const mk=(label:string,excess:number):Entity=>({...entity,label,windows:{inception:win(excess),'1y':win(excess)}});
+ const h=(es:Entity[])=>renderToStaticMarkup(React.createElement(Details,{data:{...base,entities:es} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+ const excess=(html:string)=>html.slice(html.indexOf('details-excess'),html.indexOf('details-risk')).match(/<p class="ui-takeaway"[^>]*>([^<]*)<\/p>/)![1];
+ assert.match(excess(h([mk('Best IRA',.03),mk('Worst IRA',-.017),mk('Middle IRA',.004)])),/^Worst IRA is behind IDX by 1\.7% over the past year/);
+ assert.doesNotMatch(excess(h([mk('Best IRA',.03),mk('Worst IRA',-.017)])),/Best IRA/);
+ assert.match(excess(h([mk('Only IRA',.03),mk('Other IRA',.05)])),/^Only IRA is ahead of IDX/,'all ahead: the one least ahead');
+});

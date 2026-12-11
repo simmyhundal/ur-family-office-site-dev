@@ -42,9 +42,9 @@ test('Overview: an (i) by the benchmark says what it holds, read from the page d
  assert.match(h,/data-def-title="Index"[^>]*data-def-body="About 3,600 invented companies\."/);
  assert.doesNotMatch(page('1y',{benchmarkHolds:undefined}),/invented companies/);
 });
-test('Overview: IRR is labelled next to each figure and explained once in the shared wording',()=>{
+test('Overview: no "IRR a year" text beside the figures; the (i) explains IRR once in the shared wording (issue 673)',()=>{
  const h=page('1y');
- assert.equal((h.match(/IRR a year<\/small>/g)??[]).length,2);
+ assert.doesNotMatch(h.slice(0,h.indexOf('Fine print')).replace(/aria-label="[^"]*"/g,''),/IRR (a year|for the period)/);
  assert.ok(h.includes(`data-def-body="${IRR_DEF[1]}"`));
  assert.equal(IRR_DEF[1],'Your yearly return, counting when money went in and out. Like an interest rate on everything you put in.');
 });

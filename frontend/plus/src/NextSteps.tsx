@@ -106,7 +106,7 @@ function Replay({n,mix,chosen,accounts}:{n:NextPayload;mix?:Mix;chosen:string[];
   :<div className="ui-metric-pair"><Metric label="Your portfolio" value={money(now)}/></div>}
  {g?<><TimeSeriesChart key={(mix?.key??'')+chosen.join()} label={`Household value: your portfolio${changed&&mix?` and with the checked accounts in ${title(mix)}`:''}`} dates={g.months}
    series={[{key:'as-is',label:'Your portfolio',role:'portfolio',values:g.values,quality},...(changed&&mix?[{key:'moved',label:'With the change',role:'proposal' as const,values:changed.values,quality:'modeled' as const}]:[])]}/>
-  <DataCoverage from={g.months[0]} to={g.months.at(-1)}>{changed?'same deposits and withdrawals · past replay':'recorded household value'}</DataCoverage></>
+  <DataCoverage>{changed?'Same deposits and withdrawals · past replay':'Recorded household value'}</DataCoverage></>
   :<StatusMessage kind="missing">The household’s monthly history is unavailable{picked.length?', so only each checked account is shown':''}.</StatusMessage>}
  {!picked.length?(accounts.length?<p className="small">Check an account to see it in {mix?title(mix):'a portfolio'}.</p>:null):!mix?<StatusMessage kind="missing">No portfolio is available.</StatusMessage>:<>
   {swap?.skipped.length?<p className="small">Not in the household total, so left as is: {swap.skipped.map(name).join(', ')}.</p>:null}

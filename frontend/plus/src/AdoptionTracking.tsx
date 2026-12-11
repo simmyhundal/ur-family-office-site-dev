@@ -17,7 +17,7 @@ export function AdoptionTracking({tracking,accounts=[]}:{tracking?:Tracking;acco
  {tracking?.error?<StatusMessage kind="error">{tracking.error}</StatusMessage>:!baseline?<StatusMessage kind="info">Before changing your holdings, choose “Save previous-holdings baseline” in the local installer menu. Viewing a proposal does not save a baseline or record a trade.</StatusMessage>:<>
  {tracking!.baselines.length>1&&<SelectField label="Saved baseline" value={baseline.id} onChange={setId} options={tracking!.baselines.map(b=>({value:b.id,label:`${b.label} · ${b.adopted_on}`}))}/>}
  {baseline.status!=='ready'?<StatusMessage kind="missing">{baseline.reason??'Import later observed balances to begin this comparison.'}</StatusMessage>:<>
- <DataCoverage from={baseline.adopted_on} to={baseline.as_of}>since you changed {names.join(', ')}{into?` to ${into}`:''}</DataCoverage>
+ <DataCoverage>Since you changed {names.join(', ')}{into?` to ${into}`:''}</DataCoverage>
  <MetricPair left={{label:'Your portfolio',value:baseline.actual_return!=null?percent(baseline.actual_return,true):money(baseline.actual_value),detail:baseline.actual_return!=null?money(baseline.actual_value):undefined}}
   right={{label:'Previous holdings kept',tone:'previous',value:baseline.previous_return!=null?percent(baseline.previous_return,true):money(baseline.previous_value),detail:baseline.previous_return!=null?money(baseline.previous_value):undefined}}/>
  <ComparisonSummary difference={baseline.difference} tolerance={.5}>{money(Math.abs(baseline.difference??0))} {(baseline.difference??0)>=0?'more':'less'} than if you had kept them</ComparisonSummary>
