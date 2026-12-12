@@ -7,17 +7,21 @@ export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:n
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
 /** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over; `costSeg` (issue 561) the share of the building taken as short-life parts, 0 or missing for none, `bonus` the share of those parts deducted in year 1 (default `BONUS_RATE`). */
-export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean;costSeg?:number;bonus?:number;/** A home you live in: `income` is the rent you stop paying, a saving that is not taxed; no depreciation, recapture, exchange or cost segregation; up to `exclusion` of gain is not taxed on the sale (default `HOME_EXCLUSION_SINGLE`). */primary?:boolean;exclusion?:number;/** A home you live in, each off when absent (the page always sets them): `std` the standard deduction for the filing status (itemizing saves tax only above it; the saving is at `tax.ordinary`), `propTax` the property-tax share of the value (part of `runCost`), `pmi` a yearly share of the original loan while it is above `PMI_STOP_LTV` of the price, `moving` dollars paid at purchase. */std?:number;propTax?:number;pmi?:number;moving?:number};
-export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi};
+export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean;costSeg?:number;bonus?:number;/** A home you live in: `income` is the rent you stop paying, a saving that is not taxed; no depreciation, recapture, exchange or cost segregation; up to `exclusion` of gain is not taxed on the sale (default `HOME_EXCLUSION_SINGLE`). */primary?:boolean;exclusion?:number;/** A home you live in, each off when absent (the page always sets them): `std` the standard deduction for the filing status (itemizing saves tax only above it; the saving is at `tax.ordinary`), `propTax` the property-tax share of the value (part of `runCost`), `pmi` a yearly share of the original loan while it is above `PMI_STOP_LTV` of the price, `moving` dollars paid at purchase. */std?:number;propTax?:number;pmi?:number;moving?:number;/** The renter in the first-home story (issue 774): `renterIns` renter's insurance in dollars a year, which owning also saves (it rises with rent); `deposit` the security deposit in months of rent, paid today and returned at the end with no return. */renterIns?:number;deposit?:number};
+export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi;/** A fair renter (issue 774; a home you live in only; `withRenter` sets it): the S&P 500's growth, which the owner's yearly surplus over renting earns; `adds` what renting leaves to invest, from the home's middle case (adds[0] the moving costs less the deposit, today; adds[t] year t's cost of owning above rent, invested at its end); `deposit` the security deposit in dollars, returned at the end. */fair?:Fair};
+/** See `Inputs.fair`. */
+export type Fair={spy:Growth;adds:number[];deposit:number};
 export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number;pmi?:number;moving?:number;propTax?:number};rentGrowth:number;runCost?:number;dividend?:number;cashReturn?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
 /** The gain on a home you live in that a sale does not tax (IRS section 121): the one default, a single filer's $250,000; a married couple filing jointly sets $500,000 (`ResLevers.exclusion`). Mirrors HOME_EXCLUSION_SINGLE in the Python model. */
 export const HOME_EXCLUSION_SINGLE=250000;
 /** A home you live in: what a purchase costs and saves beyond the loan. Mirror the Python model's PMI_RATE, PMI_STOP_LTV, PMI_TOLERANCE, MOVING_COST, PROPERTY_TAX, SALT_CAP and MORTGAGE_DEBT_CAP. PMI: a yearly share of the original loan, charged while the loan is above 80% of the purchase price (under 20% down); moving costs: dollars paid once at purchase; property tax: a yearly share of the value, part of the running costs; SALT cap: the 2025 law's $40,000 (no high-income phase-down, no state income tax); the mortgage interest counts on at most $750,000 of the original loan. */
+/** The renter in the first-home story (issue 774): renter's insurance a month and the security deposit in months of rent, placeholders. */
+export const RENTER_INSURANCE=15,SECURITY_DEPOSIT=1;
 export const PMI_RATE=.007,PMI_STOP_LTV=.8,PMI_TOLERANCE=.5,MOVING_COST=3000,PROPERTY_TAX=.01,SALT_CAP=40000,MORTGAGE_DEBT_CAP=750000;
 /** What a home you live in adds to `property` (src/ufo/whatif_forward.py `_own_use`): the federal bracket, the standard deduction (none: no deduction), the property-tax share, the yearly PMI in dollars, the loan balance PMI stops at, the moving costs and the share of the interest that counts. */
-type Own={rate:number;std?:number;propTax:number;pmi:number;pmiBelow:number;moving:number;debt:number};
+type Own={rate:number;std?:number;propTax:number;pmi:number;pmiBelow:number;moving:number;debt:number;/** A fair renter (issue 774): the owner's yearly surplus over renting goes into the S&P 500 (growth `g`, dividend yield `dy`, gains taxed at `rate`); a shortfall and the moving costs are paid from the budget both sides share, so they are not cash out here (`Breakdown.budget`). */side?:{g:Growth;dy:number;rate:number}};
 /** Cost segregation (issue 561): the share of the building treated as short-life parts when it is on (default; the slider runs 0 to `COST_SEG_MAX`), the share of those parts deducted in year 1 as bonus depreciation (a data default: the rate depends on the law and the date the property is placed in service) and the years the rest of them depreciate over (a simplification of the 5, 7 and 15-year classes). Mirrors the Python model. */
 export const COST_SEG_SHARE=.25,COST_SEG_MAX=.4,BONUS_RATE=1,SHORT_LIFE=7;
 /** The kinds sold through an agent (issue 564): a business or an account sold today pays no selling costs here. Mirrors SELLING_KINDS in the Python model. */
@@ -65,10 +69,11 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
  // cashReturn x (1 - rent rate), compounding; the balance at the start of a year earns, so a year's own flow starts earning the year after. `earn` is what it has earned so far; the ending value includes it.
  // `closing` (issue 515) is the closing cost already paid at purchase, part of `basis`; it only shows in the breakdown.
  // Cost segregation (issue 561): `seg` adds bonus depreciation in year 1 and a faster rest on top of the building's straight-line (`deprYear`, `deprLeft` already exclude the short-life share); `shortAcc` is what the sale recaptures as ordinary income.
- const first=bal,rentRate=tax.ordinary+tax.niit+tax.state,afterTax=cashReturn*(1-rentRate);const moving=ownUse?.moving??0;let pot=-moving,earn=0,v=value,accrued=0,shortAcc=0,remAcc=0,rentTax=0,costsSum=moving,carried=0;const out=[v-v*sell-bal-saleTax(v*(1-sell),basis,depr,tax)+pot];unsold?.push(v-bal);
+ const first=bal,rentRate=tax.ordinary+tax.niit+tax.state,afterTax=cashReturn*(1-rentRate);const moving=ownUse?.moving??0,side=ownUse?.side;let pot=side?0:-moving,budget=side?moving:0,sv=0,sb=0,earn=0,v=value,accrued=0,shortAcc=0,remAcc=0,rentTax=0,costsSum=moving,carried=0;const out=[v-v*sell-bal-saleTax(v*(1-sell),basis,depr,tax)+pot];unsold?.push(v-bal);
  rows?.push({year:0,rent:0,costs:moving,payments:0,interest:0,depreciation:0,rentTax:0,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:saleTax(v*(1-sell),basis,depr,tax),cash:out[0],divTax:0,carried:0,earned:0});
  for(let t=0;t<horizon;t++){
-  earn+=(pot+earn)*afterTax;
+  if(!side)earn+=(pot+earn)*afterTax;
+  const pot0=pot;
   if(refi&&refi.add&&t===refi.year&&bal>0&&payment>0){
    let r=rate/12;
    const left=payment/12<=r*bal?360:r>0?Math.ceil(-Math.log(1-r*bal/(payment/12))/Math.log(1+r)):Math.ceil(bal/(payment/12));
@@ -82,12 +87,20 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
    if(ownUse.std!=null)dueTax=-Math.max(interest*ownUse.debt+Math.min(Math.min(ownUse.propTax,runCost)*v,SALT_CAP)-ownUse.std,0)*ownUse.rate;} // itemizing: mortgage interest plus property tax (SALT, capped) over the standard deduction saves tax at the bracket
   else if(lossUse==='now')dueTax=net*rentRate;
   else{const used=Math.min(carried,Math.max(net,0));carried+=Math.max(-net,0)-used;dueTax=(Math.max(net,0)-used)*rentRate;}
-  pot+=rent-costs-dueTax;accrued+=step;shortAcc+=shortStep;remAcc+=remStep;rentTax+=dueTax;costsSum+=costs;
+  pot+=rent-costs-dueTax;
+  if(side){const f=pot-pot0,div=sv*side.dy,dt=div*side.rate;pot=pot0+Math.max(f,0);budget+=Math.max(-f,0);sv=sv*(1+gAt(side.g,t))-dt+Math.max(f,0);sb+=div-dt+Math.max(f,0);earn=sv-Math.max(sv-sb,0)*side.rate-pot;}
+  accrued+=step;shortAcc+=shortStep;remAcc+=remStep;rentTax+=dueTax;costsSum+=costs;
   bal=Math.max(bal,0);v*=1+gAt(g,t);const soldTax=saleTax(v*(1-sell),basis-accrued,depr+accrued,tax,shortAcc)-carried*rentRate;out.push(v-v*sell-bal-soldTax+pot+earn);unsold?.push(v-bal+pot+earn);
   rows?.push({year:t+1,rent,costs,payments:paid,interest,depreciation:step,rentTax:dueTax,kept:pot,value:v,loan:bal,sellCost:v*sell,saleTax:soldTax,cash:out.at(-1)!,divTax:0,carried,earned:earn});
  }
- if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,cashReturn:earn,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax,shortAcc)-carried*rentRate,end:out.at(-1)!});
+ if(parts)Object.assign(parts,{start:value-first+closing,growth:v-value,paydown:first-bal,rent:pot-budget+rentTax+costsSum,costs:costsSum,rentTax,divTax:0,cashReturn:earn,closing,selling:v*sell,tax:saleTax(v*(1-sell),basis-accrued,depr+accrued,tax,shortAcc)-carried*rentRate,end:out.at(-1)!,...(side?{budget}:{})});
  return out;
+}
+/** A portfolio (issue 774's fair renter; the S&P 500 option): `start` today, then `adds[t]` put in at the end of year t; each year its dividend (`dy` of the value at the start of the year, part of the growth) is taxed at `rate` and the rest reinvested and added to the basis; `out` is its value after the tax on the gain, each year end. */
+function invest(start:number,adds:number[]|undefined,g:Growth,h:number,dy:number,rate:number){
+ let v=start,basis=start,divSum=0,put=start;const out=[v-Math.max(v-basis,0)*rate],vs=[v],puts=[put],divs=[0];
+ for(let t=0;t<h;t++){const div=v*dy,divTax=div*rate,c=adds?.[t+1]??0;v=v*(1+gAt(g,t))-divTax;basis+=div-divTax;divSum+=divTax;v+=c;basis+=c;put+=c;out.push(v-Math.max(v-basis,0)*rate);vs.push(v);puts.push(put);divs.push(divTax);}
+ return {out,vs,puts,divs,divSum};
 }
 /** What selling today leaves: value less selling costs (issue 564), the loan and the tax on the gain, which is measured on the price less selling costs. In a 1031 exchange (issue 562) there is no tax today. */
 export const proceeds=(a:Inputs['asset'],tax:Tax,exchange=false)=>{const net=a.value*(1-(a.sellCost??0)),t=shelteredTax(a,tax);return net-a.loan-(exchange?0:saleTax(net,a.basis,a.depreciation,t)+shortTermExtra(a,t));};
@@ -103,27 +116,32 @@ export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdo
   const out=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
   const extra=shortTermExtra(a,tax); // today's row only (issue 681): later year ends have no short-term lots left
   if(extra){out[0]-=extra;if(rows?.length){rows[0].saleTax+=extra;rows[0].cash=out[0];}}
+  if(inp.fair&&inp.res.primary){ // a fair renter (issue 774): keeping the cash means renting too, so what renting leaves goes in at the kept asset's own growth
+   const f=inp.fair,p=invest(f.adds[0]??0,f.adds,g,h,0,gainRate(tax));
+   out.forEach((_,t)=>{const add=p.out[t]+f.deposit;out[t]+=add;if(rows?.[t]){rows[t].kept+=p.puts[t]+f.deposit;rows[t].earned+=p.out[t]-p.puts[t];rows[t].cash=out[t];}});
+   if(parts){parts.budget=p.puts[h]+f.deposit;parts.cashReturn=(parts.cashReturn??0)+p.out[h]-p.puts[h];parts.end=out[h];}}
   return out;}
  if(option==='res'&&a.sheltered)throw new Error('money cannot leave a retirement account to buy residential property here: taking money out of the account is not modelled');
  const own=option==='res'&&!!inp.res.primary,ex=option==='res'&&!!inp.res.exchange&&!own,cash=proceeds(a,tax,ex);
+ const fair=inp.fair&&inp.res.primary?inp.fair:undefined,dep=fair?.deposit??0;
  if(option==='market'){
   // The S&P 500 (issue 558): its dividend (a share of the value, part of the total return) is taxed each year at the gain rate; what is left is reinvested and added to the basis.
-  const rate=gainRate(tax),dy=inp.dividend??0,out=[cash];let v=cash,basis=cash,divSum=0;
-  rows?.push({year:0,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:cash,loan:0,sellCost:0,saleTax:0,cash,divTax:0,carried:0,earned:0});
-  for(let t=0;t<h;t++){const div=v*dy,divTax=div*rate;v=v*(1+gAt(g,t))-divTax;basis+=div-divTax;divSum+=divTax;out.push(v-Math.max(v-basis,0)*rate);
-   rows?.push({year:t+1,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v,loan:0,sellCost:0,saleTax:v-out.at(-1)!,cash:out.at(-1)!,divTax,carried:0,earned:0});}
-  if(parts)Object.assign(parts,{start:cash,growth:v-cash+divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:divSum,cashReturn:0,closing:0,selling:0,tax:v-out.at(-1)!,end:out.at(-1)!});return out;}
+  // A fair renter (issue 774): what renting leaves to invest goes in too (`fair.adds`), and the security deposit comes back at the end.
+  const rate=gainRate(tax),p=invest(cash+(fair?.adds[0]??0),fair?.adds,g,h,inp.dividend??0,rate),out=p.out.map(x=>x+dep);
+  p.vs.forEach((v,t)=>rows?.push({year:t,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v+dep,loan:0,sellCost:0,saleTax:v+dep-out[t],cash:out[t],divTax:p.divs[t],carried:0,earned:0}));
+  const v=p.vs[h],put=p.puts[h]-cash;
+  if(parts)Object.assign(parts,{start:cash,growth:v-cash-put+p.divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:p.divSum,cashReturn:0,closing:0,selling:0,tax:v+dep-out[h],end:out[h],...(fair?{budget:put+dep}:{})});return out;}
  // Closing costs (issue 515) come out of the cash the sale leaves, so for the loan as set the price is (cash + loan) / (1 + closing); they are added to the basis.
  const r=inp.res,loan=Math.max(r.loan,0),close=r.closing??0,price=(cash+loan)/(1+close),paid=price*close;
  // 1031 exchange (issue 562): the deferred gain comes off the new basis and the old depreciation carries over, so the final sale taxes both; the building share of that new basis is depreciated over `life` years (a simplification).
  const defer=ex?deferredGain(a):0,newBasis=Math.max(price+paid-defer,0)+(own?r.exclusion??HOME_EXCLUSION_SINGLE:0),building=own?0:(ex?newBasis:price)*(r.building??BUILDING_SHARE);
  // Cost segregation (issue 561): `costSeg` of the building is short-life parts, `bonus` of those deducted in year 1 and the rest over SHORT_LIFE years; the remaining building depreciates over `life` as before.
  const cs=own?0:Math.min(Math.max(r.costSeg??0,0),1),shortPart=building*cs,bonus=Math.min(Math.max(r.bonus??BONUS_RATE,0),1),longPart=building-shortPart,seg:Seg={bonus:shortPart*bonus,year:shortPart*(1-bonus)/SHORT_LIFE,left:shortPart*(1-bonus)};
- return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income,inp.rentGrowth,g,ex||own?newBasis:price+paid,ex?a.depreciation:0,h,tax,refi,undefined,parts,longPart/(r.life??RENTAL_LIFE),longPart,rows,r.runCost??0,r.sellCost??0,paid,inp.lossUse,seg,inp.cashReturn,own?{rate:tax.ordinary,std:r.std,propTax:r.propTax??PROPERTY_TAX,pmi:(r.pmi??0)*loan,pmiBelow:PMI_STOP_LTV*price,moving:r.moving??0,debt:loan>0?Math.min(1,MORTGAGE_DEBT_CAP/loan):1}:undefined);
+ return property(price,loan,r.rate,loanPayment(loan,r.rate,r.term),r.income+(own?r.renterIns??0:0),inp.rentGrowth,g,ex||own?newBasis:price+paid,ex?a.depreciation:0,h,tax,refi,undefined,parts,longPart/(r.life??RENTAL_LIFE),longPart,rows,r.runCost??0,r.sellCost??0,paid,inp.lossUse,seg,inp.cashReturn,own?{rate:tax.ordinary,std:r.std,propTax:r.propTax??PROPERTY_TAX,pmi:(r.pmi??0)*loan,pmiBelow:PMI_STOP_LTV*price,moving:r.moving??0,debt:loan>0?Math.min(1,MORTGAGE_DEBT_CAP/loan):1,...(fair?{side:{g:fair.spy,dy:inp.dividend??0,rate:gainRate(tax)}}:{})}:undefined);
 }
 /** The year-by-year cash flow behind one option's after-tax value (issue 494); row 0 is today, then one row a year. Mirrors src/ufo/whatif_forward.py cashflow. */
 export function cashflow(inp:Inputs,option:Option,g:Growth):CashRow[]{const rows:CashRow[]=[];project(inp,option,g,undefined,rows);return rows;}
-export type Breakdown={start:number;growth:number;paydown:number;rent:number;costs:number;rentTax:number;divTax:number;cashReturn:number;closing:number;selling:number;tax:number;end:number};
+export type Breakdown={start:number;growth:number;paydown:number;rent:number;costs:number;rentTax:number;divTax:number;cashReturn:number;closing:number;selling:number;tax:number;end:number;/** A fair renter (issue 774): money from the budget both sides share. Buying: the moving costs and each year's cost of owning above rent (not cash out). Renting and keeping: the same money, invested. */budget?:number};
 /** Why an option ends where it does (issues 492, 514, 564, 515, 577): start + growth + paydown + rent - costs - rentTax - divTax - closing - selling - tax + cashReturn = end; start is what the sale leaves (closing costs are paid out of it), closing the closing costs on buying residential, selling the selling costs on the final sale; rent is before costs and tax, divTax the tax paid each year on the S&P 500's dividends (issue 558; growth is before it), cashReturn what the property's yearly cash flow earned, after tax (issue 577), tax the tax on the sale. Mirrors src/ufo/whatif_forward.py breakdown. */
 export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const parts={} as Breakdown;project(inp,option,g,parts);return parts;}
 /** The keep line as drawn (issue 493): value less the loan, plus rent kept (net of loan payments), while held, before tax; at the
@@ -150,3 +168,34 @@ export function stress<K extends string>(inp:Inputs,growth:Record<K,{mid:number;
 export const gainRate=(t:Tax)=>t.federal+t.niit+t.state;
 /** Cap rate (issue 560): yearly rent after running costs (their rate times the value), as a share of the value; 0 when there is no value. */
 export const capRateOf=(rent:number,value:number,runCost:number)=>value>0?(rent-runCost*value)/value:0;
+
+/** A fair renter (issue 774; a home you live in): the inputs with `fair` set. Owning's yearly cash flow is worked out once, on the home's middle case
+ * (`gHome`): what owning costs above the rent you stop paying, and the moving costs, renting puts into the S&P 500 (and keeping into its own asset);
+ * what owning costs below the rent, the owner puts into the S&P 500 (`gSpy`). The security deposit (`res.deposit` months of today's rent) is paid
+ * today and returned at the end. Mirrors src/ufo/whatif_forward.py with_renter. */
+export function withRenter(inp:Inputs,gHome:Growth,gSpy:Growth):Inputs{
+ const rows=cashflow({...inp,fair:undefined},'res',gHome),deposit=(inp.res.deposit??0)*inp.res.income/12;
+ const adds=rows.map((r,i)=>i===0?-r.kept-deposit:Math.max(rows[i-1].kept-r.kept,0));
+ return {...inp,fair:{spy:gSpy,adds,deposit}};
+}
+/** The rent a month at which buying and renting end even after `inp.horizon` years, middle case (issue 774; bisection on `res.income`):
+ * renting a similar home for less comes out ahead. 'buy' when buying wins even at $0 rent; 'rent' when renting still wins at `top` a month. Mirrors break_even_rent. */
+export function breakEvenRent(inp:Inputs,gHome:Growth,gSpy:Growth,top=20000,steps=40):{rent:number;kind:'cross'|'buy'|'rent'}{
+ const gap=(m:number)=>{const i=withRenter({...inp,res:{...inp.res,income:m*12}},gHome,gSpy);return project(i,'res',gHome).at(-1)!-project(i,'market',gSpy).at(-1)!;};
+ if(gap(0)>=0)return {rent:0,kind:'buy'};
+ if(gap(top)<0)return {rent:top,kind:'rent'};
+ let lo=0,hi=top;for(let k=0;k<steps;k++){const m=(lo+hi)/2;if(gap(m)<0)lo=m;else hi=m;}
+ return {rent:(lo+hi)/2,kind:'cross'};
+}
+export type CostSide={initial:number;recurring:number;opportunity:number;proceeds:number;total:number};
+/** What buying and renting each cost over the stay (issue 774, the NYT calculator's table), middle case, for `withRenter` inputs: initial (buying: the cash down,
+ * closing and moving costs; renting: the deposit), recurring (buying: loan payments, running costs and PMI less the tax saved; renting: rent and renter's insurance),
+ * opportunity (what the other side's invested money earned, after tax) and net proceeds at the end (buying: the sale after costs, loan and tax; renting: the deposit back).
+ * total = initial + recurring + opportunity - proceeds, and rent.total - buy.total is buying's lead at the end. */
+export function costTable(inp:Inputs,gHome:Growth,gSpy:Growth):{buy:CostSide;rent:CostSide}{
+ const f=inp.fair!,h=Math.round(inp.horizon),own=cashflow(inp,'res',gHome),renter=cashflow(inp,'market',gSpy),cash=proceeds(inp.asset,shelteredTax(inp.asset,inp.tax)),last=own[h];
+ const yrs=own.slice(1),sum=(fn:(r:CashRow)=>number)=>yrs.reduce((t,r)=>t+fn(r),0),put=cash+f.adds.slice(0,h+1).reduce((t,x)=>t+x,0);
+ const side=(s:Omit<CostSide,'total'>)=>({...s,total:s.initial+s.recurring+s.opportunity-s.proceeds});
+ return {buy:side({initial:cash+own[0].costs,recurring:sum(r=>r.payments+r.costs+r.rentTax),opportunity:renter[h].cash-f.deposit-put,proceeds:last.value-last.sellCost-last.loan-last.saleTax}),
+  rent:side({initial:f.deposit,recurring:sum(r=>r.rent),opportunity:last.earned,proceeds:f.deposit})};
+}

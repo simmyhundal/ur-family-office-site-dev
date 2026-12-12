@@ -134,3 +134,13 @@ export function BandChart({years,bands,label,marker,highlight}:{years:number[];b
  <DateInspector date="" heading={String(Math.floor(years[active]))} values={ok.map(b=>({label:b.label,value:b.mid[active],role:b.role}))} previous={()=>pick(active-1)} next={()=>pick(active+1)} atStart={active===0} atEnd={active===years.length-1}/>
  </div>;
 }
+
+/** A slider's effect (issue 774, the NYT rent-or-buy calculator's small curves): one quiet line of `values` across the slider's range, left to right,
+ * in the slider's tone, with a tick where the slider sits (`at`, 0 to 1). No axes; `label` says what it shows and its range in words. */
+export function Sparkline({values,at,label}:{values:number[];at:number;label:string}){
+ const ok=values.filter(Number.isFinite);if(ok.length<2)return null;
+ const lo=Math.min(...ok),hi=Math.max(...ok),span=hi-lo||1,n=values.length-1,y=(v:number)=>22-(v-lo)/span*20;
+ const pts=values.map((v,i)=>Number.isFinite(v)?`${(i/n*100).toFixed(2)},${y(v).toFixed(2)}`:null).filter(Boolean).join(' '),x=Math.min(1,Math.max(0,at))*100;
+ return <svg className="ui-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label={label}><title>{label}</title>
+  <polyline points={pts} fill="none" vectorEffect="non-scaling-stroke"/><line x1={x} x2={x} y1={0} y2={24} vectorEffect="non-scaling-stroke"/></svg>;
+}

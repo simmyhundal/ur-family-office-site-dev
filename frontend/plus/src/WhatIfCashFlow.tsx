@@ -6,7 +6,7 @@ import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
 import {PMI_TOLERANCE,type CashRow,type LossUse} from './whatif-model';
 
-export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean;/** A home with PMI: the yearly premium in dollars and the loan balance at which it stops (`pmi` 0 or missing: none). */pmi?:number;pmiBelow?:number};
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** The first-home story's fair renter (issue 774). */fair?:boolean;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean;/** A home with PMI: the yearly premium in dollars and the loan balance at which it stops (`pmi` 0 or missing: none). */pmi?:number;pmiBelow?:number};
 type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number;lossUse?:LossUse};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
@@ -14,12 +14,13 @@ const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+mone
 const T=({title,body,children}:{title:string;body:string;children:string})=><Term title={title} body={body}>{children}</Term>;
 
 /** The reasons the figures change from year to year, in plain words (one short line each). */
-export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'|'home'|'pmi'|'pmiBelow'>,c:Ctx):string[]{
+export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'|'home'|'pmi'|'pmiBelow'|'fair'>,c:Ctx):string[]{
  const rows=s.rows,h=rows.length-1,first=rows[1];
  if(!first)return [];
- if(!s.property)return [rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
+ const renter=s.fair&&!s.home?['Renting invests what buying would have cost more: the moving costs today, and each year owning costs more than the rent, the difference. The security deposit is paid today and returned at the end, with no return.']:[];
+ if(!s.property)return [...renter,rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
   :`Value grows ${percent(s.growth)} a year; the tax on a sale is on the gain only.`];
- const out:string[]=[];
+ const out:string[]=s.home?[]:[...renter];
  out.push(s.home?`The rent you stop paying starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year; it is a saving, not income, so it is not taxed.`:first.rent>0?`Rent starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year.`:'No rent is counted.');
  if(rows[0].loan>0){
   const paid=rows.find(r=>r.year>0&&r.loan<=.005);
@@ -27,7 +28,8 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'
  }
  const pmiOn=!!s.home&&(s.pmi??0)>0,pmiEnd=pmiOn?rows.find(r=>r.year>0&&r.loan<=(s.pmiBelow??0)+PMI_TOLERANCE):undefined;
  if(first.costs-(pmiOn?s.pmi!:0)>0)out.push(`Running costs start at ${money(first.costs-(pmiOn?s.pmi!:0))} a year and grow with the property’s value.`);
- if(s.home&&rows[0].costs>0)out.push(`Moving costs of ${money(rows[0].costs)} are paid today, out of your cash, and are not deducted from tax.`);
+ if(s.home&&rows[0].costs>0)out.push(s.fair?`Moving costs of ${money(rows[0].costs)} are paid today and are not deducted from tax; renting invests the same amount instead.`:`Moving costs of ${money(rows[0].costs)} are paid today, out of your cash, and are not deducted from tax.`);
+ if(s.home&&s.fair)out.push('Years owning costs more than the rent, the difference comes from the same budget renting invests, so it is not taken off here. Years it costs less, the difference goes into the S&P 500: Kept so far, and what it earned after tax in Return on cash.');
  if(pmiOn)out.push(pmiEnd?`PMI of ${money(s.pmi!)} a year is in the running costs until the loan falls to ${money(s.pmiBelow!)}, 80% of the purchase price, in ${c.year(pmiEnd.year)}; then it stops.`:`PMI of ${money(s.pmi!)} a year is in the running costs: the loan stays above 80% of the purchase price to the end.`);
  if(s.home){const saved=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0),yrs=rows.filter(r=>r.rentTax<0).length;
   out.push(saved>0?`Loan interest and property tax beat the standard deduction in ${yrs} of ${h} years, which saves ${money(saved)} of income tax in all: a plus under Mortgage-interest tax saved.`:'Loan interest and property tax do not beat the standard deduction, so the mortgage-interest deduction saves nothing.');}
