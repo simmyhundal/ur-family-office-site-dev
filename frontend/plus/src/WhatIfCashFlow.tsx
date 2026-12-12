@@ -4,9 +4,9 @@
 import {DataTable,type Role} from './ui/components';
 import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
-import type {CashRow,LossUse} from './whatif-model';
+import {PMI_TOLERANCE,type CashRow,type LossUse} from './whatif-model';
 
-export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean};
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean;/** A home with PMI: the yearly premium in dollars and the loan balance at which it stops (`pmi` 0 or missing: none). */pmi?:number;pmiBelow?:number};
 type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number;lossUse?:LossUse};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
@@ -14,7 +14,7 @@ const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+mone
 const T=({title,body,children}:{title:string;body:string;children:string})=><Term title={title} body={body}>{children}</Term>;
 
 /** The reasons the figures change from year to year, in plain words (one short line each). */
-export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'|'home'>,c:Ctx):string[]{
+export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'|'home'|'pmi'|'pmiBelow'>,c:Ctx):string[]{
  const rows=s.rows,h=rows.length-1,first=rows[1];
  if(!first)return [];
  if(!s.property)return [rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
@@ -25,10 +25,15 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'
   const paid=rows.find(r=>r.year>0&&r.loan<=.005);
   out.push(first.payments>0?`Loan payments are ${money(first.payments)} a year${paid&&paid.year<h?`; the loan is paid off in ${c.year(paid.year)}, so they stop`:paid?'; the loan is paid off in the last year':`; the loan is not paid off by ${c.year(h)}`}.`:'The loan needs no payments.');
  }
- if(first.costs>0)out.push(`Running costs start at ${money(first.costs)} a year and grow with the property’s value.`);
+ const pmiOn=!!s.home&&(s.pmi??0)>0,pmiEnd=pmiOn?rows.find(r=>r.year>0&&r.loan<=(s.pmiBelow??0)+PMI_TOLERANCE):undefined;
+ if(first.costs-(pmiOn?s.pmi!:0)>0)out.push(`Running costs start at ${money(first.costs-(pmiOn?s.pmi!:0))} a year and grow with the property’s value.`);
+ if(s.home&&rows[0].costs>0)out.push(`Moving costs of ${money(rows[0].costs)} are paid today, out of your cash, and are not deducted from tax.`);
+ if(pmiOn)out.push(pmiEnd?`PMI of ${money(s.pmi!)} a year is in the running costs until the loan falls to ${money(s.pmiBelow!)}, 80% of the purchase price, in ${c.year(pmiEnd.year)}; then it stops.`:`PMI of ${money(s.pmi!)} a year is in the running costs: the loan stays above 80% of the purchase price to the end.`);
+ if(s.home){const saved=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0),yrs=rows.filter(r=>r.rentTax<0).length;
+  out.push(saved>0?`Loan interest and property tax beat the standard deduction in ${yrs} of ${h} years, which saves ${money(saved)} of income tax in all: a plus under Mortgage-interest tax saved.`:'Loan interest and property tax do not beat the standard deduction, so the mortgage-interest deduction saves nothing.');}
  const lossYears=s.home?0:rows.filter((r,i)=>i>0&&r.carried>rows[i-1].carried).length,credit=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0);
  if(lossYears>0)out.push(`Rent less running costs, loan interest and depreciation is negative in ${lossYears} of ${h} years. That loss is carried forward: it lowers the tax on later rent, and ${rows.at(-1)!.carried>0?`the ${money(rows.at(-1)!.carried)} left at the end lowers Tax on sale`:'all of it is used by the end'}.`);
- if(credit>0)out.push(`Years when rent less running costs, loan interest and depreciation is negative lower other tax at ${percent(c.rentRate)}: ${money(credit)} in all, a plus under Tax on rent.`);
+ if(credit>0&&!s.home)out.push(`Years when rent less running costs, loan interest and depreciation is negative lower other tax at ${percent(c.rentRate)}: ${money(credit)} in all, a plus under Tax on rent.`);
  if(s.home)out.push('No depreciation: a home you live in is not depreciated, so the sale taxes only the gain over the exclusion.');
  else if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: running costs, loan interest and depreciation cover it.');
  else{
@@ -51,9 +56,9 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
   <DataTable label={`Cash flow each year: ${name}`}>
    <thead><tr><th>Year</th>
     {property&&<>{head(s.home?'Rent saved':'Rent',s.home?'The rent you stop paying, for the year. It rises by the yearly rent increase. A saving, not income: not taxed.':'Rent for the year, before running costs, loan payments and tax. It rises by the yearly rent increase.')}
-     {head('Running costs','Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
+     {head(s.home?'Running costs, PMI and moving':'Running costs',s.home?'Property tax, insurance and upkeep: a share of the home’s value at the start of the year; PMI while the loan is above 80% of the purchase price; and, in the first row, the moving costs paid today.':'Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
-     {head('Tax on rent',c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
+     {head(s.home?'Mortgage-interest tax saved':'Tax on rent',s.home?'Loan interest plus property tax (capped), less the standard deduction, at your federal bracket: income tax you do not pay, shown as a plus. Nothing in years they do not beat the standard deduction.':c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
      {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest; what it earns is in the next column when there is any.')}
      {earns&&head('Return on cash','What the cash kept so far has earned, after tax: each year’s balance earns the Return on cash set under Advanced assumptions, taxed at the rate for rent, and it compounds.')}
      {carries&&head('Loss carried','The rental loss carried forward at the end of the year: what is left after offsetting rent. If sold, it lowers Tax on sale.')}</>}
@@ -65,10 +70,10 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
    <tbody>{rows.map(r=><tr key={r.year}><th>{r.year===0?first:c.year(r.year)}</th>
     {property&&<>
      <td>{r.year===0?'—':<T title={`Rent, ${c.year(r.year)}`} body={r.year===1?'Rent today.':`${percent(c.rentGrowth)} more than the year before.`}>{signed(r.rent)}</T>}</td>
-     <td>{r.year===0?'—':<T title={`Running costs, ${c.year(r.year)}`} body="The running-cost rate times the property’s value at the start of the year.">{signed(-r.costs)}</T>}</td>
+     <td>{r.year===0?(r.costs>0?signed(-r.costs):'—'):<T title={`Running costs, ${c.year(r.year)}`} body={s.home?'The running-cost rate times the home’s value at the start of the year, plus any PMI.':'The running-cost rate times the property’s value at the start of the year.'}>{signed(-r.costs)}</T>}</td>
      <td>{r.year===0?'—':<T title={`Loan payments, ${c.year(r.year)}`} body={`${money(r.interest)} interest and ${money(r.payments-r.interest)} principal. Loan left: ${money(r.loan)}.`}>{signed(-r.payments)}</T>}</td>
-     <td>{r.year===0?'—':<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.${r.rentTax<0?' A loss: it lowers other tax.':''}`}>{signed(-r.rentTax)}</T>}</td>
-     <td>{r.year===0?'—':signed(r.kept)}</td>
+     <td>{r.year===0?'—':s.home?<T title={`Mortgage-interest tax saved, ${c.year(r.year)}`} body={`Interest ${money(r.interest)} plus property tax, less the standard deduction, at your federal bracket.`}>{signed(-r.rentTax)}</T>:<T title={`Tax on rent, ${c.year(r.year)}`} body={`Rent ${money(r.rent)} less running costs ${money(r.costs)}, interest ${money(r.interest)} and depreciation ${money(r.depreciation)}, taxed at ${percent(c.rentRate)}.${r.rentTax<0?' A loss: it lowers other tax.':''}`}>{signed(-r.rentTax)}</T>}</td>
+     <td>{r.year===0?(r.kept!==0?signed(r.kept):'—'):signed(r.kept)}</td>
      {earns&&<td>{r.year===0?'—':signed(r.earned)}</td>}
      {carries&&<td>{r.year===0?'—':money(r.carried)}</td>}</>}
     {divs&&<td>{r.year===0?'—':signed(-r.divTax)}</td>}
