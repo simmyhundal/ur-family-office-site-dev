@@ -6,7 +6,7 @@ import {useDefinitions} from './ui/definitions';
 import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
-import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,incomeOf,parseRate,
+import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,incomeOf,parseRate,
  type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
@@ -115,7 +115,19 @@ const keepLine=(l:LossLot)=>{
  const peers=l.avoid.slice(1),shown=peers.slice(0,4).join(', ')+(peers.length>4?` and ${peers.length-4} more`:'');
  return `To keep the loss, don’t buy ${l.avoid[0]}${peers.length?` or a same-index fund (${shown})`:''} in any account through ${formatDate(l.holdUntil,'day')}${l.saleOn?` (30 days after a sale on ${formatDate(l.saleOn,'day')})`:''}.`;
 };
-function HarvestList({h}:{h?:Harvest|null}){
+/** Issue 759: the federal tax a harvest of every usable lot would remove, from the filing status and pay entered above. An estimate; state tax is issue 397. */
+function SavedLine({h,r,inv}:{h:Harvest;r:Rate|null;inv:Income|null}){
+ if(!r)return <p className="ui-status hv-save" data-kind="missing">Enter your filing status and pay above to see the federal tax these losses could save.</p>;
+ if(!inv)return <p className="ui-status hv-save" data-kind="missing">This year’s gains and dividends are not available, so the tax these losses could save is not shown.</p>;
+ const usable=h.lots.filter(l=>!l.wash);
+ if(!usable.length)return <p className="ui-status hv-save" data-kind="estimated">Every lot would be a wash sale today, so none would lower this year’s tax.</p>;
+ const s=harvestSaving(r,inv,usable,h.carryover);
+ return <p className="ui-status hv-save" data-kind="estimated" aria-live="polite"><b>{s.saved>=1?`About ${dollars(s.saved)} less federal tax this year`:'No change in federal tax this year'}</b>
+  {` if all ${usable.length} lot${usable.length===1?'':'s'} without a wash sale were sold (estimate, federal only).`}
+  {s.niit>=1?` ${dollars(s.niit)} of it is the 3.8% net investment income tax.`:''}{s.carryForward>=1?` ${dollars(s.carryForward)} of the loss would carry to next year instead.`:''}
+  {' State tax is not included (issue 397).'}</p>;
+}
+function HarvestList({h,r,inv}:{h?:Harvest|null;r:Rate|null;inv:Income|null}){
  if(!h)return <NotAvailable label="Loss lots across your household">Your exports do not list tax lots with purchase dates, so lot-by-lot losses are not available.</NotAvailable>;
  if(!h.count)return <Card data-label="Loss lots across your household"><Takeaway>No lots at a loss in your taxable accounts</Takeaway></Card>;
  const o=h.offset,many=h.owners.length>1,usable=h.count-h.washCount;
@@ -123,6 +135,7 @@ function HarvestList({h}:{h?:Harvest|null}){
   :`${dollars(o.losses)} of losses${h.carryover?' (with those carried over)':''} would cancel ${dollars(o.againstGains)} of this year’s ${dollars(Math.max(o.gains,0))} in gains${o.againstOrdinary>0?` and lower other income by ${dollars(o.againstOrdinary)} (limit ${dollars(h.limit)})`:''}${o.carriedForward>0?`; ${dollars(o.carriedForward)} would carry to next year`:''}.`;
  return <Card data-label="Loss lots across your household"><Takeaway>{`${dollars(h.total)} of losses sit in ${usable} lot${usable===1?'':'s'} across your taxable accounts`}</Takeaway>
   <p className="ui-caption">{line}</p>
+  <SavedLine h={h} r={r} inv={inv}/>
   <div className="ui-table-scroll" role="region" aria-label="Loss lots, largest first" tabIndex={0}>
    <table className="ui-table gains"><thead><tr><th>Holding</th><th>Account</th><th>Term</th><th>Loss</th><th><Def k="wash">Wash sale</Def></th></tr></thead>
     <tbody>{h.lots.map(l=><tr key={l.lotId}><th scope="row">{l.symbol}{keepLine(l)&&<small className="hv-keep">{keepLine(l)}</small>}{(l.forward??[]).map((f,i)=><small key={i} className="hv-keep" data-kind={f.kind}>{f.text}</small>)}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
@@ -214,6 +227,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    <li>{`Losses first cancel this year's gains. Up to ${dollars(LOSS_CAP)} more ($1,500 if married filing separately) can lower other income; the rest carries to later years. Short-term and long-term losses are netted against each other before the limit applies.`}</li>
    <li>Losses carried over from earlier years are not in your exports. To include them, add {'"carryover": {"shortTerm": 0, "longTerm": 0}'} (from last year's return) to the local file .data/tax-year.json.</li>
    <li>The 30 days after a sale: a purchase of the same fund, or a fund on the same index, in any of your accounts (IRAs, 401(k)s and a spouse's too) would make it a wash sale. Reinvested dividends and recurring buys are inferred from your activity history (at least three buys at a steady gap, or an earlier reinvestment); UFO cannot see what is switched on at the broker or in a plan, so check those settings.</li>
+   <li>{`Estimated tax saved: the federal tax with and without these losses, from your filing status and pay (the standard deduction, 2026 brackets). Losses cancel gains of the same term first (short-term at your ordinary rate, long-term at 0%, 15% or 20%), then the other term, then up to ${dollars(LOSS_CAP)} of other income at your ordinary rate; the rest carries forward and saves nothing this year. The 3.8% net investment income tax is included where income passes $250,000 (married filing jointly) or $200,000. State tax is not included (issue 397).`}</li>
    <li>Only this year's gains in your exports count. Gains in accounts UFO does not read, or an account you hid, are not included.</li></ul></li>
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>
@@ -249,7 +263,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
-  <HarvestList h={data.investment?.harvest}/>
+  <HarvestList h={data.investment?.harvest} r={fine?r:null} inv={inv}/>
   <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
   <FinePrint r={fine?r:null} data={data}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.

@@ -143,3 +143,25 @@ export function lotCut(r:Rate,inv:Income,total:number,lot:LossLot){
  return total-(lot.term==='st'?scenario(r.status,r.pay,inv,lot.loss,0):scenario(r.status,r.pay,inv,0,lot.loss)).tax;
 }
 export const sumLoss=(lots:LossLot[],term:'st'|'lt')=>lots.filter(l=>!l.wash&&l.term===term).reduce((a,l)=>a+l.loss,0);
+
+// ---- Tax saved by a harvest (issue 759): the federal estimate, the 3.8% net investment income tax included. State tax is issue 397. ----
+export const NIIT_RATE=.038;
+/** The 3.8% tax applies to the smaller of net investment income and income over this line (not indexed for inflation). */
+export const NIIT_AT:Record<Status,number>={mfj:250000,single:200000,hoh:200000};
+/** The 3.8% surtax with stL/ltL realized as losses. Net investment income is gains (net of losses, up to $3,000 of net loss) plus dividends. */
+export function niitOf(st:Status,pay:number,inv:Income,stL=0,ltL=0):number{
+ let nST=inv.shortTerm-stL,nLT=inv.longTerm-ltL;
+ if(nST<0&&nLT>0){nLT+=nST;nST=0;}else if(nLT<0&&nST>0){nST+=nLT;nLT=0;}
+ const loss=(nST<0?-nST:0)+(nLT<0?-nLT:0),ded=Math.min(loss,LOSS_CAP);
+ const nii=Math.max(0,Math.max(nST,0)+Math.max(nLT,0)+inv.ordinaryDividends+inv.qualifiedDividends-ded);
+ return NIIT_RATE*Math.min(nii,Math.max(0,pay+nii-NIIT_AT[st]));
+}
+/** `saved` is the federal tax this year (ordinary and long-term brackets plus the 3.8% tax) that realizing `lots` would remove, on top of any loss carried over from earlier years;
+ * `niit` is the part of it from the 3.8% tax. Lots a wash sale would disallow count for nothing. Losses cancel gains of the same term first, then the other term, then up to $3,000 of other income; the rest carries forward (no saving this year). */
+export type Saving={saved:number;niit:number;carryForward:number};
+export function harvestSaving(r:Rate,inv:Income,lots:LossLot[],carry?:{shortTerm:number;longTerm:number}|null):Saving{
+ const cs=carry?.shortTerm??0,cl=carry?.longTerm??0,ls=cs+sumLoss(lots,'st'),ll=cl+sumLoss(lots,'lt');
+ const a=scenario(r.status,r.pay,inv,cs,cl),b=scenario(r.status,r.pay,inv,ls,ll);
+ const na=niitOf(r.status,r.pay,inv,cs,cl),nb=niitOf(r.status,r.pay,inv,ls,ll);
+ return {saved:Math.max(0,a.tax+na-b.tax-nb),niit:Math.max(0,na-nb),carryForward:Math.max(0,b.carry-a.carry)};
+}
