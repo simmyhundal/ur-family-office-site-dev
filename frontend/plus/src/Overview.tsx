@@ -46,13 +46,16 @@ function SourcesRows({s}:{s:Sources}){
 export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){
  // The guided first view (issue 675) holds its own period and people while it runs, so nothing is saved until "Done".
  const fam0=hasFamily(data)?data.family:undefined,others=fam0&&fam0.people.length>1?fam0.people.slice(1):[];
- const steps:TheaterStep[]=others.length?['own','family','bench']:['own','bench'];
+ // Steps: your own return, relatives added, the benchmark (all over the last 12 months), then one more over the whole history.
+ const has1y=!!data.overview?.windows?.['1y']&&(!fam0||Object.values(fam0.views??{}).every(v=>!!v.windows?.['1y']));
+ const base:TheaterStep[]=others.length?['own','family','bench']:['own','bench'];
+ const steps:TheaterStep[]=has1y?[...base,'all']:base;
  const [tPeriod,setTPeriod]=useState(sharedPeriod),[tSel,setTSel]=useState<Selection|undefined>(sharedSel);
- // Each Next changes the chart for the reader (issue 699): the full history with only their own money, then relatives added, then
- // the benchmark. Back undoes the step. Nothing asks the reader to change anything.
+ // Each Next changes the chart for the reader (issue 699): the last 12 months with only their own money, then relatives added, then
+ // the benchmark, then the whole history. Back undoes the step. Nothing asks the reader to change anything.
  const peopleFor=(all:boolean)=>sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map((p,i)=>[p.id,all||i===0]))}:sharedSel;
- const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod('inception');setTSel(peopleFor(false));}});
- useEffect(()=>{if(th.step)setTSel(peopleFor(th.step!=='own'));},[th.step]);// eslint-disable-line react-hooks/exhaustive-deps
+ const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod(has1y?'1y':'inception');setTSel(peopleFor(false));}});
+ useEffect(()=>{if(th.step){setTSel(peopleFor(th.step!=='own'));setTPeriod(th.step==='all'||!has1y?'inception':'1y');}},[th.step]);// eslint-disable-line react-hooks/exhaustive-deps
  const period=th.active?tPeriod:sharedPeriod,sel=th.active?tSel??sharedSel:sharedSel;
  const onPeriod=th.active?setTPeriod:setSharedPeriod,setSel=th.active?(sharedSel&&setSharedSel?(f:(s:Selection)=>Selection)=>setTSel(s=>f(s??sharedSel)):undefined):setSharedSel;
  const finish=()=>{if(tPeriod!==sharedPeriod)setSharedPeriod(tPeriod);if(tSel&&setSharedSel)setSharedSel(()=>tSel);th.end();};
@@ -71,7 +74,7 @@ export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPerio
  const fam=hasFamily(data)?data.family:undefined,who=fam&&sel&&fv?whoWords(fam,sel.on):undefined;
  const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  if(!o||view.empty)return <CardStack className="overview"><PageHeader title="Overview"/><Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card></CardStack>;
- const span=old?'since you started':periodWords(period),against=old?since!.label:benchmark;
+ const span=old?'since you started':th.active&&period==='1y'?'in the last 12 months':periodWords(period),against=old?since!.label:benchmark;
  const oldIrr=old?{own:since!.return_pct.actual,bench:since!.return_pct.do_nothing}:null;  // percent points: the yearly return since the start, money-weighted
  const own={value:view.value,irr:oldIrr?.own!=null?oldIrr.own/100:view.irr,basis:old||view.annualized?'/year':undefined};
  const bench=old?{value:nothing?lastValue(nothing.values):null,irr:oldIrr?.bench!=null?oldIrr.bench/100:null}:{value:view.comparison?.value,irr:view.comparison?.irr};

@@ -1,11 +1,11 @@
 // The guided first view (issue 675). The first time a visitor opens the Overview in a browser session, the return card is the
-// only thing lit: the rest of the page and the header fade back (and are inert, so the keyboard stays on the card). Three short
-// steps, each Next changing the chart for the reader: your own return (no benchmark), then relatives added, then the benchmark. "Skip" and Esc end it
+// only thing lit: the rest of the page and the header fade back (and are inert, so the keyboard stays on the card). Four short
+// steps, each Next changing the chart for the reader: your own return over the last 12 months (no benchmark), then relatives added, then the benchmark, then the whole history. "Skip" and Esc end it
 // at any step; "Done" keeps the reader's choices. Remembered per tab session (sessionStorage `ufo-theater`), like the opening
 // intro (src/ufo/performance/react_pilot.py), and it waits until that intro has gone. Reduced motion: the same steps, no animation.
 import {useCallback,useEffect,useRef,useState} from 'react';
 
-export type TheaterStep='own'|'family'|'bench';
+export type TheaterStep='own'|'family'|'bench'|'all';
 export const THEATER_KEY='ufo-theater';
 const seen=()=>{try{return sessionStorage.getItem(THEATER_KEY)==='1';}catch{return true;}};
 const remember=()=>{try{sessionStorage.setItem(THEATER_KEY,'1');}catch{/* private mode: show once per page load */}};
