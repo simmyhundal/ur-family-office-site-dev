@@ -6,8 +6,8 @@ import {useDefinitions} from './ui/definitions';
 import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
-import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,incomeOf,parseRate,
- type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest} from './tax-model';
+import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,buildChecklist,incomeOf,parseRate,
+ type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest,type Checklist} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
  st:['Short-term gains','Profit on shares sold within a year of buying them. Taxed at your ordinary rate, like your pay.'],
@@ -123,11 +123,9 @@ function SavedLine({h,r,inv}:{h:Harvest;r:Rate|null;inv:Income|null}){
  if(!usable.length)return <p className="ui-status hv-save" data-kind="estimated">Every lot would be a wash sale today, so none would lower this year’s tax.</p>;
  const s=harvestSaving(r,inv,usable,h.carryover);
  return <p className="ui-status hv-save" data-kind="estimated" aria-live="polite"><b>{s.saved>=1?`About ${dollars(s.saved)} less federal tax this year`:'No change in federal tax this year'}</b>
-  {` if all ${usable.length} lot${usable.length===1?'':'s'} without a wash sale were sold (estimate, federal only).`}
-  {s.niit>=1?` ${dollars(s.niit)} of it is the 3.8% net investment income tax.`:''}{s.carryForward>=1?` ${dollars(s.carryForward)} of the loss would carry to next year instead.`:''}
-  {' State tax is not included (issue 397).'}</p>;
+  {` if all ${usable.length} lot${usable.length===1?'':'s'} without a wash sale were sold (estimate, federal only; state is issue 397).`}</p>;
 }
-function HarvestList({h,r,inv}:{h?:Harvest|null;r:Rate|null;inv:Income|null}){
+function HarvestList({h,r,inv,on,toggle}:{h?:Harvest|null;r:Rate|null;inv:Income|null;on:Set<string>;toggle(id:string):void}){
  if(!h)return <NotAvailable label="Loss lots across your household">Your exports do not list tax lots with purchase dates, so lot-by-lot losses are not available.</NotAvailable>;
  if(!h.count)return <Card data-label="Loss lots across your household"><Takeaway>No lots at a loss in your taxable accounts</Takeaway></Card>;
  const o=h.offset,many=h.owners.length>1,usable=h.count-h.washCount;
@@ -137,12 +135,52 @@ function HarvestList({h,r,inv}:{h?:Harvest|null;r:Rate|null;inv:Income|null}){
   <p className="ui-caption">{line}</p>
   <SavedLine h={h} r={r} inv={inv}/>
   <div className="ui-table-scroll" role="region" aria-label="Loss lots, largest first" tabIndex={0}>
-   <table className="ui-table gains"><thead><tr><th>Holding</th><th>Account</th><th>Term</th><th>Loss</th><th><Def k="wash">Wash sale</Def></th></tr></thead>
-    <tbody>{h.lots.map(l=><tr key={l.lotId}><th scope="row">{l.symbol}{keepLine(l)&&<small className="hv-keep">{keepLine(l)}</small>}{(l.forward??[]).map((f,i)=><small key={i} className="hv-keep" data-kind={f.kind}>{f.text}</small>)}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
+   <table className="ui-table gains"><thead><tr><th><span className="ui-sr">On your checklist</span></th><th>Holding</th><th>Account</th><th>Term</th><th>Loss</th><th><Def k="wash">Wash sale</Def></th></tr></thead>
+    <tbody>{h.lots.map(l=><tr key={l.lotId}><td className="hv-tick"><input type="checkbox" checked={on.has(l.lotId)} onChange={()=>toggle(l.lotId)} aria-label={`Add the ${l.symbol} lot${l.account?` in ${l.account}`:''} to your broker checklist`}/></td><th scope="row">{l.symbol}{keepLine(l)&&<small className="hv-keep">{keepLine(l)}</small>}{(l.forward??[]).map((f,i)=><small key={i} className="hv-keep" data-kind={f.kind}>{f.text}</small>)}</th><td>{l.account?`${l.account}${many&&l.owner?` · ${l.owner}`:''}`:'—'}</td><td>{TERM[l.term]}</td>
      <td data-direction="down">{`−${dollars(l.loss)}`}</td>
      <td>{l.wash?(l.washClears?`Not allowed before ${formatDate(l.washClears,'day')}`:'Flagged'):'None found'}</td></tr>)}</tbody></table></div>
   {o!=null&&o.room>=1&&<p className="ui-caption">{`About ${dollars(o.room)} more in losses would still count this year.`}</p>}
  </Card>;
+}
+
+// ---- Issue 762: the list to take to the broker. Read-only: UFO places no orders and links to no trading page. ----
+const TICK_KEY='ufo.plus.tax.checklist';
+function loadTicks():string[]{try{const v=JSON.parse(localStorage.getItem(TICK_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[];}catch{return [];}}
+function saveTicks(ids:Set<string>){try{localStorage.setItem(TICK_KEY,JSON.stringify([...ids]));}catch{/* private mode: the ticks just aren't remembered */}}
+const keepShort=(avoid:string[])=>{
+ const peers=avoid.slice(1),shown=peers.slice(0,4).join(', ')+(peers.length>4?` and ${peers.length-4} more`:'');
+ return `${avoid[0]}${peers.length?` and same-index funds (${shown})`:''}`;
+};
+export function BrokerChecklist({c,year}:{c:Checklist;year:number}){
+ const print=()=>{
+  const b=document.body;b.classList.add('print-checklist');
+  const done=()=>{b.classList.remove('print-checklist');window.removeEventListener('afterprint',done);};
+  window.addEventListener('afterprint',done);window.print();};
+ const n=c.groups.reduce((t,g)=>t+g.items.length,0),by=formatDate(c.deadline,'day'),thru=formatDate(c.holdThroughDeadline,'day');
+ return <Card data-label="Checklist for your broker" className="hv-checklist"><Takeaway>{`${n} lot${n===1?'':'s'} on your checklist for your broker`}</Takeaway>
+  <p className="ui-caption">{`Trade date by ${by}. The sale has to trade by then; the settlement date does not count. To sell a particular lot, ask the broker for specific lot identification: the default is usually the oldest shares first. After a sale, no buying the same or a same-index fund in any account for 30 days after the trade date: through ${thru} for a trade on ${by}.`}</p>
+  {c.lateCount>0&&<StatusMessage kind="estimated">{`${c.lateCount} lot${c.lateCount===1?'':'s'} below cannot be sold by ${by} without a wash sale, so the loss would not count in ${year}.`}</StatusMessage>}
+  {c.groups.map(g=><div key={g.account} className="hv-acct"><h3 className="hv-acct-h">{g.account}<small>{[g.broker,g.owner].filter(Boolean).join(' · ')}</small></h3>
+   <div className="ui-table-scroll" role="region" aria-label={`Lots on the checklist, ${g.account}`} tabIndex={0}>
+    <table className="ui-table gains"><thead><tr><th>Holding</th><th>Lot bought</th><th>Shares</th><th>Loss</th><th>Do not buy</th></tr></thead>
+     <tbody>{g.items.map(x=><tr key={x.lotId}><th scope="row">{x.symbol}{x.waitUntilSale&&x.saleOn&&<small className="hv-keep">{x.inTime?`Trade on or after ${formatDate(x.saleOn,'day')}: a recent purchase would make an earlier sale a wash sale.`:`The earliest sale that keeps the loss is ${formatDate(x.saleOn,'day')}, after the deadline.`}</small>}</th>
+      <td>{x.acquired?formatDate(x.acquired,'day'):'—'}</td><td>{x.quantity!=null?shares(x.quantity):'—'}</td><td data-direction="down">{`−${dollars(x.loss)}`}</td>
+      <td>{x.avoid.length?`${keepShort(x.avoid)}, in any account, for 30 days after the trade date`:'—'}</td></tr>)}</tbody></table></div></div>)}
+  {c.stops.length>0&&<div className="hv-stops"><h3 className="hv-acct-h">Automatic purchases to check</h3><ul>{c.stops.map(x=><li key={`${x.kind}${x.symbol}${x.account}`}>
+   {`${x.kind==='reinvestment'?'Turn off dividend reinvestment on':'Pause automatic buys of'} ${x.symbol} in ${x.account}${x.other?` (${x.owner}’s account)`:''} until 30 days after the trade date (through ${thru} for a trade on ${by}).`}</li>)}</ul></div>}
+  <p className="ui-caption">Lot dates, shares and losses are estimated from your exports; check them against the broker’s own lot list. Information, not tax advice. UFO places no orders.</p>
+  <div className="hv-print"><button type="button" className="ui-button" onClick={print}>Print this list</button></div>
+ </Card>;
+}
+function HarvestSection({h,r,inv,persist}:{h?:Harvest|null;r:Rate|null;inv:Income|null;persist:boolean}){
+ const [on,setOn]=useState<Set<string>>(new Set());
+ const year=new Date().getFullYear();
+ useEffect(()=>{if(persist)setOn(new Set(loadTicks()));},[persist]);
+ const toggle=(id:string)=>setOn(s=>{const t=new Set(s);if(t.has(id))t.delete(id);else t.add(id);if(persist)saveTicks(t);return t;});
+ const chosen=(h?.lots??[]).filter(l=>on.has(l.lotId));
+ return <><HarvestList h={h} r={r} inv={inv} on={on} toggle={toggle}/>
+  {h&&h.count>0&&(chosen.length?<BrokerChecklist c={buildChecklist(chosen,year)} year={year}/>
+   :<Card data-label="Checklist for your broker"><Takeaway>Your checklist for your broker is empty</Takeaway><p className="ui-caption">Tick lots in the table above to list them here with the date they must trade by and what not to buy afterwards.</p></Card>)}</>;
 }
 
 type Row={symbol:string;value:number;gain:number;short:number};
@@ -263,7 +301,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
-  <HarvestList h={data.investment?.harvest} r={fine?r:null} inv={inv}/>
+  <HarvestSection h={data.investment?.harvest} r={fine?r:null} inv={inv} persist={!blank}/>
   <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
   <FinePrint r={fine?r:null} data={data}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.

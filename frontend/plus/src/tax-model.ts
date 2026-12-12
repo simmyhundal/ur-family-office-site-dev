@@ -14,6 +14,8 @@ export type Realized={year:number;shortTerm:number;longTerm:number;count:number;
 export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string;/** The account the lot sits in, and whose it is (shown when the household has more than one owner). */account?:string;owner?:string;
  /** Issue 760: the first sale day that keeps the loss (today, or the day a recent purchase clears) and the last day a purchase would still count (30 days later), ISO dates. */
  saleOn?:string;holdUntil?:string;
+ /** Issue 762: who holds the account, when the lot was bought (ISO date) and how many shares: what a broker needs to find the lot. Missing for a lot typed by hand. */
+ broker?:string;acquired?:string;quantity?:number;
  /** Purchases the activity history says could land in those 30 days, in any household account. `next` is null when only a past reinvestment is known. */
  forward?:ForwardRisk[]};
 export type ForwardRisk={kind:'reinvestment'|'recurring';symbol:string;account:string;owner:string;other:boolean;everyDays:number|null;next:string|null;text:string};
@@ -164,4 +166,31 @@ export function harvestSaving(r:Rate,inv:Income,lots:LossLot[],carry?:{shortTerm
  const a=scenario(r.status,r.pay,inv,cs,cl),b=scenario(r.status,r.pay,inv,ls,ll);
  const na=niitOf(r.status,r.pay,inv,cs,cl),nb=niitOf(r.status,r.pay,inv,ls,ll);
  return {saved:Math.max(0,a.tax+na-b.tax-nb),niit:Math.max(0,na-nb),carryForward:Math.max(0,b.carry-a.carry)};
+}
+
+// ---- Take-to-your-broker checklist (issue 762): the lots the member ticked, per account, with the trade-date deadline and the do-not-buy dates. Read-only: no orders. ----
+export type ChecklistItem={lotId:string;symbol:string;acquired:string|null;quantity:number|null;loss:number;term:'st'|'lt';saleOn:string|null;holdUntil:string|null;avoid:string[];/** True when a recent purchase means the loss only counts if the sale trades on or after `saleOn`. */waitUntilSale:boolean;
+ /** False when the first day a sale keeps the loss comes after the deadline: a sale by then would be a wash sale. */inTime:boolean};
+export type ChecklistStop={kind:'reinvestment'|'recurring';symbol:string;account:string;owner:string;other:boolean;until:string};
+export type ChecklistGroup={account:string;broker:string|null;owner:string|null;items:ChecklistItem[]};
+export type Checklist={deadline:string;/** The last day a purchase would still count for a sale that trades on the deadline: 30 days later. */holdThroughDeadline:string;groups:ChecklistGroup[];stops:ChecklistStop[];loss:number;lateCount:number};
+/** The sale must TRADE by Dec 31 of the tax year; the settlement date does not count. */
+export const deadlineOf=(year:number)=>`${year}-12-31`;
+export const plus30=(iso:string)=>{const d=new Date(`${iso}T00:00:00Z`);d.setUTCDate(d.getUTCDate()+30);return d.toISOString().slice(0,10);};
+export function buildChecklist(lots:LossLot[],year:number):Checklist{
+ const deadline=deadlineOf(year),by=new Map<string,ChecklistGroup>(),stops=new Map<string,ChecklistStop>();
+ for(const l of lots){
+  const name=l.account||'Account not named',g=by.get(name)??{account:name,broker:l.broker??null,owner:l.owner??null,items:[]};
+  g.items.push({lotId:l.lotId,symbol:l.symbol,acquired:l.acquired??null,quantity:l.quantity??null,loss:l.loss,term:l.term,saleOn:l.saleOn??null,holdUntil:l.holdUntil??null,avoid:l.avoid??[],waitUntilSale:!!l.washClears,
+   inTime:!l.saleOn||l.saleOn<=deadline});
+  by.set(name,g);
+  if(l.holdUntil)for(const f of l.forward??[]){
+   if(f.kind!=='reinvestment'&&f.kind!=='recurring')continue;
+   const k=`${f.kind}|${f.symbol}|${f.account}`,old=stops.get(k);
+   if(!old||old.until<l.holdUntil)stops.set(k,{kind:f.kind,symbol:f.symbol,account:f.account,owner:f.owner,other:f.other,until:l.holdUntil});}
+ }
+ const groups=[...by.values()].sort((a,b)=>a.account.localeCompare(b.account));
+ groups.forEach(g=>g.items.sort((a,b)=>b.loss-a.loss));
+ const items=groups.flatMap(g=>g.items);
+ return {deadline,holdThroughDeadline:plus30(deadline),groups,stops:[...stops.values()].sort((a,b)=>a.account.localeCompare(b.account)||a.symbol.localeCompare(b.symbol)),loss:items.reduce((t,x)=>t+x.loss,0),lateCount:items.filter(x=>!x.inTime).length};
 }

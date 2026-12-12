@@ -122,3 +122,19 @@ svg [data-def]{outline:none}
 .sk .sk-kind{cursor:pointer;outline:none}.sk .sk-kind .sk-hit{fill:transparent}
 .sk .sk-kind:hover .sk-name{text-decoration:underline}
 .sk .sk-kind:focus-visible .sk-hit{stroke:var(--accent);stroke-width:2;rx:6}
+
+/* Issue 762: the broker checklist. The tick column is narrow; printing shows only the checklist, plain black on white. */
+.plus-ui .gains .hv-tick{width:44px;text-align:center}
+.plus-ui .gains .hv-tick input{width:20px;height:20px;accent-color:var(--accent)}
+.plus-ui .hv-checklist .hv-acct{margin-top:14px}
+.plus-ui .hv-checklist .hv-acct-h{font-size:15px;font-weight:700;margin:0 0 6px}
+.plus-ui .hv-checklist .hv-acct-h small{display:block;font-weight:400;font-size:13px;color:var(--ink-3)}
+.plus-ui .hv-checklist .hv-stops{margin-top:14px}
+.plus-ui .hv-checklist .hv-stops ul{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
+.plus-ui .hv-checklist .hv-print{margin-top:12px}
+@media print{
+ body.print-checklist *{visibility:hidden}
+ body.print-checklist .hv-checklist,body.print-checklist .hv-checklist *{visibility:visible;color:#000;background:#fff;box-shadow:none}
+ body.print-checklist .hv-checklist{position:absolute;left:0;top:0;width:100%;border:0}
+ body.print-checklist .hv-checklist .hv-print{display:none}
+}
