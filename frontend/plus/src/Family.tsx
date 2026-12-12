@@ -53,7 +53,6 @@ function Sankey({ps,A,tot,width,kd,onKind,label}:{ps:{id:string;name:string}[];A
 function SankeyList({ps,A,tot,kd,drill,open,rows,rowId}:{ps:{id:string;name:string}[];A:Record<string,Amounts>;tot:number;kd:Kinds;drill?:Record<string,BreakdownItem[]>;open?:boolean;rows?:{open:Record<string,boolean>;set:(k:string,open:boolean)=>void};rowId?:(k:string)=>string}){
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0);
  return <>{ps.length>1&&<div className="sk-key">{ps.map((p,i)=><span key={p.id}><i style={{background:PERSON_TYPE('var(--ink-3)',i===0)}}/>{p.name}</span>)}</div>}
-  {drill&&!open&&<p className="ui-caption">Tap a total to see what is in it.</p>}
   {T.map(t=>{const row=<><span><i className="sw2" style={{background:t.c}}/>{t.name}{drill&&<BreakdownChevron/>}</span>
    <small>{ps.filter(p=>A[p.id][t.k]>0).map(p=>`${p.name} ${usdK(A[p.id][t.k])}`).join(' · ')}</small><b>{usdK(t.v)}</b>
    <span className="bar" style={{display:'flex'}}>{ps.map((p,i)=><i key={p.id} style={{width:`${(A[p.id][t.k]/tot*100).toFixed(1)}%`,background:PERSON_TYPE(t.c,i===0)}}/>)}</span></>;

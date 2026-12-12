@@ -64,17 +64,17 @@ export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExce
 }
 
 /** The one ROI card (issue 680): takeaway headline, a small title with an optional action on its right (the benchmark picker), an
- * optional picker slot (an account select), the exhibit, then a quiet footer with Share. `guide` is the guided first view's one short
- * line (under the headline) and its controls (in the footer, in place of Share). `more` is fine print that belongs to this card only. */
+ * optional picker slot (an account select), the exhibit, then a quiet footer with Share. `guide` is the guided first view's controls
+ * (in the footer, in place of Share); while guided the card is only the headline, the figures and the chart: no label, no title row
+ * unless it holds an action, no extra line (issue 699). `more` is fine print that belongs to this card only. */
 export function RoiCard({id,className='',label,tier,takeaway,title,action,picker,children,share,more,guide,live}:{id?:string;className?:string;label?:string;tier?:'family';
  takeaway?:{text:ReactNode;tone?:string}|null;title:ReactNode;action?:ReactNode;picker?:ReactNode;children:ReactNode;share?:ShareSpec|null;more?:ReactNode;
- guide?:{hint:ReactNode;controls:ReactNode}|null;
+ guide?:{controls:ReactNode}|null;
  /** Announce the headline as it changes (the guided first view). */
  live?:boolean}){
- return <Card id={id} className={`ui-roi-card ${className}`} data-tier={tier} data-label={label} data-guided={guide?'':undefined}>
+ return <Card id={id} className={`ui-roi-card ${className}`} data-tier={tier} data-label={guide?undefined:label} data-guided={guide?'':undefined}>
   {takeaway&&<div className="ui-roi-takeaway" aria-live={live?'polite':undefined}><Takeaway tone={takeaway.tone}>{takeaway.text}</Takeaway></div>}
-  {guide&&<p className="ui-roi-hint">{guide.hint}</p>}
-  <div className="ui-headline-controls ui-roi-head"><h2>{title}</h2>{action}</div>
+  {guide?action&&<div className="ui-headline-controls ui-roi-head">{action}</div>:<div className="ui-headline-controls ui-roi-head"><h2>{title}</h2>{action}</div>}
   {picker}
   {children}
   {(guide||share)&&<div className="ui-roi-foot">{guide?guide.controls:share&&<ShareAction spec={share}/>}</div>}

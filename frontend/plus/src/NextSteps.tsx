@@ -73,7 +73,7 @@ function RiskReturn({n,mix,chosen,accounts,benchmark}:{n:NextPayload;mix?:Mix;ch
  return <Card id="evidence"><CardHeader title="Risk versus return" caption={months.length?`Past replay · ${formatDate(g.months[months[0]])} – ${formatDate(g.months[months.at(-1)!])}`:'Past replay'}/>
  {months.length<12?<StatusMessage kind="missing">Needs at least 12 months that every point shares.</StatusMessage>:<>
   <RiskScatterChart inspect key={mix.key+chosen.join()+benchmark} points={points} label={`Yearly return versus volatility: your portfolio, ${title(mix)}${moved?', the household with the change':''}${bench?` and ${benchmark}`:''}`} xTitle="Volatility / year" yTitle="Return / year"/>
-  <p className="small">Tap a point for its numbers.{!chosen.length?' Check an account to add the household with the change.':''}{!bench?` ${benchmark} has no prices for these months.`:''}</p></>}
+  {(!chosen.length||!bench)&&<p className="small">{!chosen.length?'Check an account to add the household with the change.':''}{!bench?` ${benchmark} has no prices for these months.`:''}</p>}</>}
  </Card>;
 }
 

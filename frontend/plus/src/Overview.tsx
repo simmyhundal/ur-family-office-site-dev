@@ -1,4 +1,4 @@
-import {useMemo,useState} from 'react';
+import {useEffect,useMemo,useState} from 'react';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
 import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
@@ -48,8 +48,11 @@ export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPerio
  const fam0=hasFamily(data)?data.family:undefined,others=fam0&&fam0.people.length>1?fam0.people.slice(1):[];
  const steps:TheaterStep[]=others.length?['own','family','bench']:['own','bench'];
  const [tPeriod,setTPeriod]=useState(sharedPeriod),[tSel,setTSel]=useState<Selection|undefined>(sharedSel);
- // It starts on the reader's period with only their own money; relatives come in at step 2.
- const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod(sharedPeriod);setTSel(sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map((p,i)=>[p.id,i===0]))}:sharedSel);}});
+ // Each Next changes the chart for the reader (issue 699): the full history with only their own money, then relatives added, then
+ // the benchmark. Back undoes the step. Nothing asks the reader to change anything.
+ const peopleFor=(all:boolean)=>sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map((p,i)=>[p.id,all||i===0]))}:sharedSel;
+ const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod('inception');setTSel(peopleFor(false));}});
+ useEffect(()=>{if(th.step)setTSel(peopleFor(th.step!=='own'));},[th.step]);// eslint-disable-line react-hooks/exhaustive-deps
  const period=th.active?tPeriod:sharedPeriod,sel=th.active?tSel??sharedSel:sharedSel;
  const onPeriod=th.active?setTPeriod:setSharedPeriod,setSel=th.active?(sharedSel&&setSharedSel?(f:(s:Selection)=>Selection)=>setTSel(s=>f(s??sharedSel)):undefined):setSharedSel;
  const finish=()=>{if(tPeriod!==sharedPeriod)setSharedPeriod(tPeriod);if(tSel&&setSharedSel)setSharedSel(()=>tSel);th.end();};
@@ -79,7 +82,6 @@ export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPerio
  const takeaway=noBench?{text:ownWords(name,own.irr,spanWords)}:lede.tone!=='neutral'||view.comparison?.irr!=null&&view.irr!=null?{text:lede.text,tone:lede.tone}:null;
  // Sharpe for the same window, from Python (the risk chart's whole-portfolio point): investment accounts only, so it says so when the line adds family pieces.
  const sharpe=old||(fam&&sel&&!sel.on[fam.people[0].id])?null:selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio?.sharpe??null;
- const hint=th.step==='own'?'Try each time horizon: the balance, IRR and Sharpe move with it.':th.step==='family'?`Add ${others.map(p=>p.name).join(' and ')}, or leave them out.`:`Now the yardstick: ${benchmark}, with the same deposits and withdrawals.`;
  const ownLabel=who?.title??'Your portfolio',benchValues=old?nothing?.values:view.series[1]?.values;
  return <CardStack className="overview">
  <PageHeader title="Overview"/>
@@ -87,15 +89,15 @@ export function Overview({data,benchmark,period:sharedPeriod,onBenchmark,onPerio
  {fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
  <RoiCard className="overview-hero" tier={who?'family':undefined} label={`${ownLabel}${noBench?'':` vs. ${against}`}`} takeaway={takeaway} live={th.active}
   title={who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}
-  action={noBench?undefined:<BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/>}
-  guide={th.active?{hint,controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}
+  action={noBench||th.active?undefined:<BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/>}
+  guide={th.active?{controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}
   share={{invented:!!(data as {demo?:string}).demo||!!fam?.invented,title:`${ownLabel}${noBench?'':` vs. ${against}`}`,dates:view.months,own:view.series[0]?.values??[],ownLabel,ownIrr:own.irr,basis:own.basis==='/year'?'a year':'for the period',
    ...(noBench||!benchValues?{}:{bench:benchValues,benchLabel:against,benchIrr:bench.irr??null})}}>
- <HeroFigures label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:true,noBench,benchmark:against,own:{...own,sharpe,sharpeBasis:fv?(fam&&fam.people.length>1?(fam.people[0].sub?`${fam.people[0].sub}’s accounts`:'your accounts'):'investment accounts'):undefined},bench,
-  between:<div className="ui-theater-cue" data-cue={th.step==='own'||undefined}>{old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>}</div>,
+ <HeroFigures key={th.step??'page'} label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:!th.active,noBench,benchmark:against,own:{...own,sharpe,sharpeBasis:fv?(fam&&fam.people.length>1?(fam.people[0].sub?`${fam.people[0].sub}’s accounts`:'your accounts'):'investment accounts'):undefined},bench,
+  between:th.active?undefined:old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>,
   chart:{label:`${noBench?'Portfolio value':'Portfolio and benchmark value'} over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel,own:view.series[0]?.values??[],estimated:view.estimated,
-   benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:yearColumns(years)}}}/>
+   benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:th.active?undefined:yearColumns(years)}}}/>
  </RoiCard>
  </div>
  {fam&&sel&&setSel&&<MoneyMapCard className="overview-map" data={fam} sel={sel} drill={kindBreakdowns(fam,sel,data.overview?.windows)}/>}

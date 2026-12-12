@@ -1,6 +1,6 @@
 // The guided first view (issue 675). The first time a visitor opens the Overview in a browser session, the return card is the
 // only thing lit: the rest of the page and the header fade back (and are inert, so the keyboard stays on the card). Three short
-// steps: your own return over the time horizons (no benchmark), then relatives on or off, then the benchmark. "Skip" and Esc end it
+// steps, each Next changing the chart for the reader: your own return (no benchmark), then relatives added, then the benchmark. "Skip" and Esc end it
 // at any step; "Done" keeps the reader's choices. Remembered per tab session (sessionStorage `ufo-theater`), like the opening
 // intro (src/ufo/performance/react_pilot.py), and it waits until that intro has gone. Reduced motion: the same steps, no animation.
 import {useCallback,useEffect,useRef,useState} from 'react';
@@ -51,12 +51,18 @@ export function useTheater({enabled,ready,steps,spotId,onStart}:{enabled:boolean
   const spot=document.getElementById(spotId);if(!spot)return;
   undo.current=isolate(spot);
   const card=spot.querySelector<HTMLElement>('.ui-roi-card');
-  const reduce=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // The spot is display:contents (no box of its own): scroll its first child, the people toggles or the card.
-  (spot.firstElementChild??card)?.scrollIntoView?.({behavior:reduce?'auto':'smooth',block:'start'});
+  // The spot becomes a fixed layer between the header and (on phones) the bottom tab bar, so the whole step fits one screen
+  // with Next and Skip in view (issue 699); the page itself does not scroll meanwhile (CSS: html.ufo-theater).
+  const root=document.documentElement,fit=()=>{
+   const head=document.querySelector('header.top,#top')?.getBoundingClientRect(),tabs=document.getElementById('tabs')?.getBoundingClientRect();
+   const h=window.innerHeight||0;
+   root.style.setProperty('--ufo-theater-top',`${Math.max(0,Math.round(head?.bottom??0))}px`);
+   root.style.setProperty('--ufo-theater-bottom',`${tabs&&tabs.height&&tabs.top>h/2?Math.max(0,Math.round(h-tabs.top)):0}px`);};
+  fit();window.addEventListener('resize',fit);
   if(card){card.tabIndex=-1;card.focus({preventScroll:true});}
   // On the way out, keep the keyboard on the card rather than dropping it to the page.
-  return()=>{undo.current?.();undo.current=null;if(card?.isConnected)card.focus({preventScroll:true});};
+  return()=>{window.removeEventListener('resize',fit);root.style.removeProperty('--ufo-theater-top');root.style.removeProperty('--ufo-theater-bottom');
+   undo.current?.();undo.current=null;if(card?.isConnected)card.focus({preventScroll:true});};
  },[active,spotId]);
  const end=useCallback(()=>setIndex(null),[]);
  // Esc ends it from anywhere; leaving the Overview ends it too.
