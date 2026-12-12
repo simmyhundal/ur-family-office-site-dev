@@ -110,11 +110,8 @@
  & .plus-ui .ui-whatif .ui-table th:first-child{min-width:72px}
 }}
 @media (min-width:1100px){:root:root{
- & .plus-ui .overview{grid-template-columns:minmax(0,2fr) minmax(300px,1fr);align-items:start}
- & .plus-ui .overview>.overview-spot>.overview-hero{grid-column:1;grid-row:span 2}
- & .plus-ui .overview>.overview-sources
- & .plus-ui .overview>details{grid-column:2}
- & .plus-ui .overview>.overview-since{grid-column:2}
+ & .plus-ui .overview{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+ & .plus-ui .overview>.overview-spot>.overview-hero{grid-column:1/-1}
  & .plus-ui .overview>.overview-spot>.ppl,& .plus-ui .overview>.overview-map,& .plus-ui .overview>.overview-family-teaser,& .plus-ui .overview>.ui-status{grid-column:1/-1}
  & .plus-ui .details{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
  & .plus-ui .details>.details-table,& .plus-ui .details>.details-solo,& .plus-ui .details>details{grid-column:1/-1}
