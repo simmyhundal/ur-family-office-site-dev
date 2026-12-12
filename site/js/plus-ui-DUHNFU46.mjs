@@ -167,7 +167,9 @@ Error generating stack: `+a.message+`
 .plus-ui .ui-slider-row{display:grid;grid-template-columns:minmax(0,1fr) 132px;gap:12px;align-items:center}
 .plus-ui .ui-slider{width:100%;min-width:0;height:28px;margin:0;accent-color:var(--ui-tone);cursor:pointer}.plus-ui .ui-slider:focus-visible{outline:2px solid var(--ui-tone);outline-offset:3px}
 .plus-ui .ui-slider-field .ui-number-wrap:focus-within{outline-color:var(--ui-tone)}
-/* What if Assumptions: one section per choice, edged and tinted in its chart line's colour; the shared section is neutral. */
+/* What if (issue 735): the link under the base assumptions that opens Advanced assumptions. */
+.plus-ui .ui-whatif-more{margin:12px 0 0}.plus-ui .ui-link-button{border:0;background:none;padding:0 4px 0 0;min-height:44px;font:inherit;font-weight:650;color:var(--accent);text-decoration:underline;text-underline-offset:3px;text-align:left;cursor:pointer}.plus-ui .ui-link-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* What if assumptions: one section per choice, edged and tinted in its chart line's colour; the shared section is neutral. */
 .plus-ui fieldset.ui-whatif-group{margin:16px 0 0;padding:12px 14px 14px;border-left:4px solid var(--ui-tone);border-radius:var(--t-radius-sm,10px);background:color-mix(in srgb,var(--ui-tone) 6%,var(--surface));align-content:start;gap:12px}
 .plus-ui fieldset.ui-whatif-group legend{float:left;width:100%;display:flex;align-items:center;gap:10px;margin:0;font-size:16px;font-weight:700;color:var(--ink)}
 .plus-ui .ui-whatif-group legend small{display:block;font-size:11.5px;font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--ui-tone)}

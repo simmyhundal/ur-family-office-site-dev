@@ -23,7 +23,7 @@ export const SHELTERED_NOTE='Selling inside a retirement account owes no capital
 type Key='keep'|'dest'|'spy';
 type JSX=ReactNode;
 const ROLE:Record<Key,Role>={keep:'portfolio',dest:'proposal',spy:'benchmark'};
-/** Each Assumptions section's small kicker over the choice's name (issue 556). */
+/** Each assumptions section's small kicker over the choice's name (issue 556). */
 const KICKER:Record<Key,string>={keep:'Asset to sell',dest:'Asset to buy',spy:'Compared with'};
 const SPY_KEY='fixed:SPY-100';
 const short=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(a/1e6).toFixed(2)+'M':'$'+Math.round(a/1e3)+'K';};
@@ -66,7 +66,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const [taxIn,setTax]=useState<{federal:number;ordinary:number;niit:boolean;state:number}|null>(null);
  // Inputs on top, Outputs below (issue 495): results stay hidden behind a faded stand-in until "Show results", as the old
  // Looking back did (ChoiceGate's pieces). The page may hold `shown` so its Fine print follows it.
- const [own,setOwn]=useState(false),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
+ const [advOpen,setAdvOpen]=useState(false),[own,setOwn]=useState(false),shown=held_??own,show=()=>{setOwn(true);onShow?.();};
  const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null),[keepCost,setKeepCost]=useState<number|null>(null),[resCost,setResCost]=useState<number|null>(null),[divIn,setDiv]=useState<number|null>(null),[sellIn,setSell]=useState<number|null>(null),[closeIn,setClose]=useState<number|null>(null),[exOn,setEx]=useState(false),[lossUse,setLoss]=useState<LossUse>(LOSS_USE),[segOn,setSegOn]=useState(false),[segIn,setSegIn]=useState<number|null>(null),[cashIn,setCashIn]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
@@ -170,49 +170,72 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  const cell=(k:Key,t:Test,has=true)=>{const v=tests[k][t];if(v==null||!has)return <td key={k}>—</td>;
   const figure=<Term title={`${label[k]}: ${ROWS[t].toLowerCase()}`} body={used(k,t)}>{money(v)}</Term>;
   return <td key={k}>{t==='mid'?<b>{figure}</b>:<>{figure}<span className="ui-caption ui-whatif-delta"> {v>=tests[k].mid?'+':'−'}{short(v-tests[k].mid)}</span></>}</td>;};
- const assumptions=<Disclosure title="Assumptions" variant="section">
-  <div className="ui-whatif-levers">
-  {keys.map(k=><fieldset key={k} className="ui-fieldset ui-whatif-group" data-tone={ROLE[k]}><legend><i className="ui-swatch" aria-hidden="true"/><span><small>{KICKER[k]}</small>{label[k]}{holds(k)}</span></legend>
-   {pctField('Growth a year, middle case',growth[k].mid,v=>setMids({...mids,[k]:v}),[-10,15,.1],ROLE[k] as Tone,
-    <Info title={label[k]}>{source[k]!.from?`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`:`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)} a year.`}</Info>,`${label[k]}: growth a year, middle case`)}
-   {option[k]==='market'&&!sheltered&&(k==='spy'||dest===SPY_KEY)&&pctField('Dividends a year',dividend,setDiv,[0,4,.1],ROLE[k] as Tone,<Info title="Dividends a year">The part of the S&P 500’s return paid as dividends. Taxed every year at the long-term rate, then reinvested.</Info>,'S&P 500: dividends a year')}
+ // Base assumptions (issue 735) show open with no heading: growth for each choice, the sale's tax (federal long-term rate, NIIT, state rate)
+ // and, for a residential destination, the price, the cash down and the rent. Everything else (loan, rate, term, costs, rent on the kept
+ // asset, dividends, the rent tax and the rest of the shared levers) sits in the collapsed "Advanced assumptions" section below them.
+ const growthField=(k:Key)=>pctField('Growth a year, middle case',growth[k].mid,v=>setMids({...mids,[k]:v}),[-10,15,.1],ROLE[k] as Tone,
+   <Info title={label[k]}>{source[k]!.from?`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`:`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)} a year.`}</Info>,`${label[k]}: growth a year, middle case`);
+ const legend=(k:Key,note=true)=><legend><i className="ui-swatch" aria-hidden="true"/><span><small>{KICKER[k]}</small>{label[k]}{note&&holds(k)}</span></legend>;
+ const resTitle=<h4 className="ui-whatif-sub">{live?'Home you’ll live in':'Residential purchase'}</h4>;
+ const dividendOn=(k:Key)=>option[k]==='market'&&!sheltered&&(k==='spy'||dest===SPY_KEY);
+ const baseGroup=(k:Key)=><fieldset key={k} className="ui-fieldset ui-whatif-group" data-tone={ROLE[k]}>{legend(k)}
+   {growthField(k)}
+   {k==='dest'&&option.dest==='res'&&<>
+    {resTitle}
+    {live&&<CheckRow tone="proposal" checked={married} onChange={setMarried} title={<>Married, filing jointly<Info title="Gain left out of tax">{`When you sell a home you have lived in, the first ${money(HOME_EXCLUSION_SINGLE)} of gain is not taxed for a single filer, and ${money(HOME_EXCLUSION_MARRIED)} for a married couple filing jointly. Switch this on for the larger figure.`}</Info></>}/>}
+    <SliderField label="Purchase price" tone="proposal" prefix="$" step={10000} min={0} max={top} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
+    <div className="ui-facts"><div><small>Cash down</small><b>{money(cash-closingPaid)}</b></div>{closing>0&&<div><small>Closing costs<Info title="Closing costs paid">The closing-cost share of the price, paid out of the sale proceeds.</Info></small><b>{money(closingPaid)}</b></div>}</div>
+    {price!=null&&price*(1+closing)<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
+    <SliderField label={live?'Rent you stop paying a month':'Rent a month'} name="Residential: rent a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(live?Math.max(rentMonth,3000):top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title={live?'Rent you stop paying':'Residential rent'}>{live?'What you pay in rent now, a month. It is money you no longer spend, so it counts as a saving, not income: no tax on it. It rises by the yearly rent increase.':'Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.'}</Info>}/>
+   </>}
+  </fieldset>;
+ const advGroup=(k:Key)=>{const home=k==='dest'&&option.dest==='res';
+  if(k!=='keep'&&!home&&!dividendOn(k))return null;
+  return <fieldset key={k} className="ui-fieldset ui-whatif-group" data-tone={ROLE[k]}>{legend(k,false)}
+   {dividendOn(k)&&pctField('Dividends a year',dividend,setDiv,[0,4,.1],ROLE[k] as Tone,<Info title="Dividends a year">The part of the S&P 500’s return paid as dividends. Taxed every year at the long-term rate, then reinvested.</Info>,'S&P 500: dividends a year')}
    {k==='keep'&&<>
     <SliderField label="Rent a month" name={`${asset.name}: rent a month`} tone="portfolio" prefix="$" step={100} min={0} max={rentTop(base.income/12)} value={(income??base.income)/12} onChange={v=>setIncome(v*12)} info={<Info title="Rent">Dollars a month before running costs, loan payments and tax, as it is today. Your figures.</Info>}/>
     {inp.asset.runCost!=null&&<>{pctField('Running costs a year',inp.asset.runCost,setKeepCost,[0,5,.1],'portfolio',RUN_COST_INFO,`${asset.name}: running costs a year`)}
      {capRate(inp.asset.income,inp.asset.value,inp.asset.runCost,'portfolio')}</>}
    </>}
-   {k==='dest'&&option.dest==='res'&&<>
-    <h4 className="ui-whatif-sub">{live?'Home you’ll live in':'Residential purchase'}</h4>
-    {live&&<CheckRow tone="proposal" checked={married} onChange={setMarried} title={<>Married, filing jointly<Info title="Gain left out of tax">{`When you sell a home you have lived in, the first ${money(HOME_EXCLUSION_SINGLE)} of gain is not taxed for a single filer, and ${money(HOME_EXCLUSION_MARRIED)} for a married couple filing jointly. Switch this on for the larger figure.`}</Info></>}/>}
+   {home&&<>
+    {resTitle}
     {canExchange&&<CheckRow tone="proposal" checked={exOn} onChange={setEx} title={<>1031 exchange<Info title="1031 exchange">Swap one investment property for another and pay no tax on the sale now. The tax is deferred until you sell the new property. Strict deadlines and rules apply; ask a tax adviser.</Info></>}/>}
-    <SliderField label="Purchase price" tone="proposal" prefix="$" step={10000} min={0} max={top} value={resPrice} onChange={v=>{setPrice(v);setLoan(null);}} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
-    <div className="ui-facts"><div><small>Cash down</small><b>{money(cash-closingPaid)}</b></div>{closing>0&&<div><small>Closing costs<Info title="Closing costs paid">The closing-cost share of the price, paid out of the sale proceeds.</Info></small><b>{money(closingPaid)}</b></div>}
-     {exchange&&<div><small>Tax deferred<Info title="Tax deferred">The tax today’s sale would owe without the exchange. It is not paid now; it falls due, with depreciation recaptured from both properties, when the new property is sold.</Info></small><b>{money(deferred)}</b></div>}</div>
-    {price!=null&&price*(1+closing)<cash&&<p className="ui-caption">The price is never below the cash down, so there is no loan.</p>}
+    {exchange&&<div className="ui-facts"><div><small>Tax deferred<Info title="Tax deferred">The tax today’s sale would owe without the exchange. It is not paid now; it falls due, with depreciation recaptured from both properties, when the new property is sold.</Info></small><b>{money(deferred)}</b></div></div>}
     <SliderField label="Loan" tone="proposal" prefix="$" step={10000} min={0} max={top} value={res.loan} onChange={v=>{setLoan(v);setPrice(null);}} info={<Info title="Loan on the purchase">Default: a loan as big as the cash down, at a typical 30-year rate. Change it and the price follows.</Info>}/>
     {pctField('Rate',res.rate,setRate,[2,12,.125],'proposal',undefined,'Loan rate')}
     <SliderField label="Term" name="Loan term" tone="proposal" unit="years" min={1} max={40} value={res.term} onChange={setTerm}/>
     {pctField('Closing costs',closing,setClose,[0,5,.25],'proposal',<Info title="Closing costs">Loan fees, title, escrow and inspections when you buy, as a share of the price. Paid from the sale proceeds and added to your cost basis.</Info>,'Residential: closing costs')}
-    <SliderField label={live?'Rent you stop paying a month':'Rent a month'} name="Residential: rent a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(live?Math.max(rentMonth,3000):top*d.res.yield/12/3)} value={rentMonth} onChange={setRent} info={<Info title={live?'Rent you stop paying':'Residential rent'}>{live?'What you pay in rent now, a month. It is money you no longer spend, so it counts as a saving, not income: no tax on it. It rises by the yearly rent increase.':'Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.'}</Info>}/>
     {pctField('Running costs a year',res.runCost,setResCost,[0,5,.1],'proposal',live?<Info title="Running costs a year">Property tax, insurance and upkeep, as a share of the home’s value. Not deducted from tax: it is a home, not a rental.</Info>:RUN_COST_INFO,'Residential: running costs a year')}
     {!live&&capRate(res.income,resPrice,res.runCost,'proposal')}
     {!live&&<CheckRow tone="proposal" checked={segOn} onChange={setSegOn} title={<>Cost segregation<Info title="Cost segregation">An engineering study splits the building into parts that wear out faster (appliances, flooring, landscaping), so more of the cost is deducted in the first years. More of it is taxed back when you sell. Needs a study and a tax adviser.</Info></>}/>}
     {!live&&segOn&&pctField('Short-life share',segShare,setSegIn,[0,Math.round(COST_SEG_MAX*100),1],'proposal',<Info title="Short-life share">{`The share of the building the study treats as short-life parts. ${pct(res.bonus)} of it is deducted in year one as bonus depreciation, a placeholder: the rate depends on the law and on when the property is placed in service. Any rest is spread over 7 years; the other parts depreciate over ${d.res.life} years. Short-life depreciation is taxed as ordinary income at the rate on rent when sold; the rest at the recapture rate.`}</Info>,'Residential: short-life share')}
    </>}
-  </fieldset>)}
-  {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
-   <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500, and to the S&P 500’s dividends each year.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
-   <SelectField label="Federal rate on rent" info={<Info title="Federal rate on rent">Federal income tax on rent, in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation. A loss is carried forward or credited, as Rental losses says. A placeholder bracket; pick yours.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
-   <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale, S&P 500 dividends and rent after costs, when income is above $250K filing jointly ($200K single).</Info></>}/>
-   {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option, to the S&P 500’s dividends each year and to rent, after running costs, in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>)}
-   {!live&&<p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${seg?' With Cost segregation on, depreciation on the short-life parts is taxed as ordinary income at the rate on rent instead.':''}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>}
-   {pctField('Rent increase a year',rentGrowth,setRentUp,[0,10,.1],'neutral',<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
-   {!live&&(option.dest==='res'||base.income>0)&&<SelectField label="Rental losses" info={<Info title="Rental losses">When rent after costs, interest and depreciation is negative, the loss can lower your other taxes only if your income is under about $150K or you’re a real-estate professional. Otherwise it carries forward and lowers tax when you sell. One switch for both properties; income limits are not worked out. Using a loss each year saves the tax sooner, and that cash earns Return on cash, so it ends higher than carrying it forward unless that return is 0%.</Info>} value={lossUse} onChange={v=>setLoss(v as LossUse)} options={[{value:'now',label:'Use each year'},{value:'carry',label:'Carry forward to sale'}]}/>}
-   {(option.dest==='res'||base.income>0||base.loan>0)&&pctField('Return on cash a year',cashReturn,setCashIn,[0,CASH_RETURN_MAX*100,.25],'neutral',<Info title="Return on cash a year">What rent kept and tax saved earn until the end, e.g. in a savings account or Treasury bills. Taxed each year.</Info>)}
-   {(sellsAsset||option.dest==='res')&&pctField('Selling costs',sell,setSell,[0,10,.5],'neutral',<Info title="Selling costs">Agent commission and transfer tax when a property is sold, as a share of the price. Lowers the taxable gain too.</Info>)}
-  </fieldset>}
+  </fieldset>;};
+ const assumptions=<>
+  <div className="ui-whatif-levers">
+   {keys.map(baseGroup)}
+   {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax on sale</span></legend>
+    <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500, and to the S&P 500’s dividends each year.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
+    <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale, S&P 500 dividends and rent after costs, when income is above $250K filing jointly ($200K single).</Info></>}/>
+    {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option, to the S&P 500’s dividends each year and to rent, after running costs, in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>)}
+   </fieldset>}
   </div>
- </Disclosure>;
+  {!advOpen&&<p className="ui-whatif-more"><button type="button" className="ui-link-button" aria-expanded={false} onClick={()=>setAdvOpen(true)}>Want to fine-tune the What if forecast further?</button></p>}
+  <Disclosure title="Advanced assumptions" variant="section" open={advOpen} onOpenChange={setAdvOpen}>
+   <div className="ui-whatif-levers">
+    {keys.map(advGroup)}
+    {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
+     <SelectField label="Federal rate on rent" info={<Info title="Federal rate on rent">Federal income tax on rent, in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation. A loss is carried forward or credited, as Rental losses says. A placeholder bracket; pick yours.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
+     {!live&&<p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${seg?' With Cost segregation on, depreciation on the short-life parts is taxed as ordinary income at the rate on rent instead.':''}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>}
+     {pctField('Rent increase a year',rentGrowth,setRentUp,[0,10,.1],'neutral',<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
+     {!live&&(option.dest==='res'||base.income>0)&&<SelectField label="Rental losses" info={<Info title="Rental losses">When rent after costs, interest and depreciation is negative, the loss can lower your other taxes only if your income is under about $150K or you’re a real-estate professional. Otherwise it carries forward and lowers tax when you sell. One switch for both properties; income limits are not worked out. Using a loss each year saves the tax sooner, and that cash earns Return on cash, so it ends higher than carrying it forward unless that return is 0%.</Info>} value={lossUse} onChange={v=>setLoss(v as LossUse)} options={[{value:'now',label:'Use each year'},{value:'carry',label:'Carry forward to sale'}]}/>}
+     {(option.dest==='res'||base.income>0||base.loan>0)&&pctField('Return on cash a year',cashReturn,setCashIn,[0,CASH_RETURN_MAX*100,.25],'neutral',<Info title="Return on cash a year">What rent kept and tax saved earn until the end, e.g. in a savings account or Treasury bills. Taxed each year.</Info>)}
+     {(sellsAsset||option.dest==='res')&&pctField('Selling costs',sell,setSell,[0,10,.5],'neutral',<Info title="Selling costs">Agent commission and transfer tax when a property is sold, as a share of the price. Lowers the taxable gain too.</Info>)}
+    </fieldset>}
+   </div>
+  </Disclosure>
+ </>;
  return layout(<>
  <Takeaway tone={gap>=0?'up':'down'}>{live?headlineHome(gap,horizon):headline(dest,asset,gap,horizon,mix)}</Takeaway>
  <p className="ui-caption">{line}</p>{shelterNote}

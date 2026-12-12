@@ -55,7 +55,7 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
      {head('Tax on rent',c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
      {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest; what it earns is in the next column when there is any.')}
-     {earns&&head('Return on cash','What the cash kept so far has earned, after tax: each year’s balance earns the Return on cash set under Assumptions, taxed at the rate for rent, and it compounds.')}
+     {earns&&head('Return on cash','What the cash kept so far has earned, after tax: each year’s balance earns the Return on cash set under Advanced assumptions, taxed at the rate for rent, and it compounds.')}
      {carries&&head('Loss carried','The rental loss carried forward at the end of the year: what is left after offsetting rent. If sold, it lowers Tax on sale.')}</>}
     {divs&&head('Dividend tax','Tax paid this year on the dividends (a share of the value at the start of the year, part of its growth), at the long-term rate plus NIIT plus state. The rest is reinvested and raises what the portfolio cost, so it is not taxed again at sale.')}
     {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}
