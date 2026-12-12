@@ -6,7 +6,7 @@ import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
 import type {CashRow,LossUse} from './whatif-model';
 
-export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number};
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean};
 type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number;lossUse?:LossUse};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
@@ -14,22 +14,23 @@ const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+mone
 const T=({title,body,children}:{title:string;body:string;children:string})=><Term title={title} body={body}>{children}</Term>;
 
 /** The reasons the figures change from year to year, in plain words (one short line each). */
-export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'>,c:Ctx):string[]{
+export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'deferred'|'home'>,c:Ctx):string[]{
  const rows=s.rows,h=rows.length-1,first=rows[1];
  if(!first)return [];
  if(!s.property)return [rows.some(r=>r.divTax>0)?`Value grows ${percent(s.growth)} a year, dividends included. The dividend is taxed each year and the rest reinvested, which raises what it cost, so the tax on a sale is on the rest of the gain.`
   :`Value grows ${percent(s.growth)} a year; the tax on a sale is on the gain only.`];
  const out:string[]=[];
- out.push(first.rent>0?`Rent starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year.`:'No rent is counted.');
+ out.push(s.home?`The rent you stop paying starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year; it is a saving, not income, so it is not taxed.`:first.rent>0?`Rent starts at ${money(first.rent)} a year and rises ${percent(c.rentGrowth)} each year.`:'No rent is counted.');
  if(rows[0].loan>0){
   const paid=rows.find(r=>r.year>0&&r.loan<=.005);
   out.push(first.payments>0?`Loan payments are ${money(first.payments)} a year${paid&&paid.year<h?`; the loan is paid off in ${c.year(paid.year)}, so they stop`:paid?'; the loan is paid off in the last year':`; the loan is not paid off by ${c.year(h)}`}.`:'The loan needs no payments.');
  }
  if(first.costs>0)out.push(`Running costs start at ${money(first.costs)} a year and grow with the property’s value.`);
- const lossYears=rows.filter((r,i)=>i>0&&r.carried>rows[i-1].carried).length,credit=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0);
+ const lossYears=s.home?0:rows.filter((r,i)=>i>0&&r.carried>rows[i-1].carried).length,credit=-rows.reduce((t,r)=>t+Math.min(r.rentTax,0),0);
  if(lossYears>0)out.push(`Rent less running costs, loan interest and depreciation is negative in ${lossYears} of ${h} years. That loss is carried forward: it lowers the tax on later rent, and ${rows.at(-1)!.carried>0?`the ${money(rows.at(-1)!.carried)} left at the end lowers Tax on sale`:'all of it is used by the end'}.`);
  if(credit>0)out.push(`Years when rent less running costs, loan interest and depreciation is negative lower other tax at ${percent(c.rentRate)}: ${money(credit)} in all, a plus under Tax on rent.`);
- if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: running costs, loan interest and depreciation cover it.');
+ if(s.home)out.push('No depreciation: a home you live in is not depreciated, so the sale taxes only the gain over the exclusion.');
+ else if(rows.every(r=>r.rentTax===0))out.push('No tax on rent: running costs, loan interest and depreciation cover it.');
  else{
   const last=rows.filter(r=>r.depreciation>0).at(-1);
   out.push(`Tax on rent is ${percent(c.rentRate)} of rent less running costs, loan interest and depreciation${rows[0].loan>0?', so it rises as interest falls':''}${last&&last.year<h?`; depreciation runs out after ${c.year(last.year)}`:''}.`);
@@ -49,7 +50,7 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
  return <>
   <DataTable label={`Cash flow each year: ${name}`}>
    <thead><tr><th>Year</th>
-    {property&&<>{head('Rent','Rent for the year, before running costs, loan payments and tax. It rises by the yearly rent increase.')}
+    {property&&<>{head(s.home?'Rent saved':'Rent',s.home?'The rent you stop paying, for the year. It rises by the yearly rent increase. A saving, not income: not taxed.':'Rent for the year, before running costs, loan payments and tax. It rises by the yearly rent increase.')}
      {head('Running costs','Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
      {head('Tax on rent',c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
