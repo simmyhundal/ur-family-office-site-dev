@@ -38,6 +38,23 @@ export const groupDigits = (s) => {
   const int = i.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return d.length ? `${int || "0"}.${d.join("").slice(0, 2)}` : int;
 };
+// Where the caret goes after regrouping: just after the same number of digits and "." as were before it.
+export const caretAfter = (text, kept) => {
+  if (kept <= 0) return 0;
+  let n = 0;
+  for (let i = 0; i < text.length; i++) if (/[\d.]/.test(text[i]) && ++n === kept) return i + 1;
+  return text.length;
+};
+// An <input> that shows thousands separators as you type (groupDigits) and keeps the caret where it was.
+export function groupInput(input) {
+  const pos = input.selectionStart ?? input.value.length;
+  const kept = input.value.slice(0, pos).replace(/[^\d.]/g, "").length;
+  const next = groupDigits(input.value);
+  if (next === input.value) return;
+  input.value = next;
+  const at = caretAfter(next, kept);
+  try { input.setSelectionRange(at, at); } catch { /* not a text field */ }
+}
 
 
 // (i): a real button, so it works by tap, keyboard and hover; the text is its accessible description. Shared by the retirement check and the Roth check.

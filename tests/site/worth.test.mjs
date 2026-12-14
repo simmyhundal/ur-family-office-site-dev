@@ -112,3 +112,18 @@ test("Family checkout: two Stripe buttons from site.json once set; Reserve is th
   assert.match(page, /target="_blank" rel="noopener noreferrer">\$\{esc\(o\.label\)\}/, "each price opens Stripe in a new tab");
   assert.match(page, /faqHtml\(all\.faq, fp, planAction\(fp, cfg\.checkout_urls\)\.mode === "checkout"/);
 });
+
+test("Starting value: thousands separators as you type, caret kept, parsed safely", async () => {
+  const { groupInput, caretAfter, parseMoney } = await import("../../site/js/util.mjs");
+  const box = (value, caret) => ({ value, selectionStart: caret, setSelectionRange(a) { this.caret = a; } });
+  let i = box("1000000", 7); groupInput(i); assert.equal(i.value, "1,000,000"); assert.equal(i.caret, 9, "end stays at the end");
+  i = box("10,0000", 4); groupInput(i); assert.equal(i.value, "100,000"); assert.equal(i.caret, 3, "after the third digit typed");
+  i = box("100,00", 3); groupInput(i); assert.equal(i.value, "10,000"); assert.equal(i.caret, 4, "regrouped: the caret stays after the same three digits");
+  i = box("$5x0", 4); groupInput(i); assert.equal(i.value, "50");
+  i = box("100,000", 2); groupInput(i); assert.equal(i.value, "100,000"); assert.equal(i.caret, undefined, "already grouped: untouched");
+  assert.equal(caretAfter("1,234", 0), 0); assert.equal(caretAfter("1,234", 2), 3);
+  assert.equal(parseMoney("100,000"), 100000); assert.equal(parseMoney("1,2a"), null); assert.equal(parseMoney(""), null);
+  const page = await readFile(new URL("js/worth.mjs", site), "utf8");
+  assert.match(page, /if \(e\.target\.id === "worth-start"\) groupInput\(e\.target\)/);
+  assert.match(page, /start: parseMoney\(\$\("worth-start"\)\.value\) \?\? NaN/);
+});

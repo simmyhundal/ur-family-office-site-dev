@@ -368,7 +368,7 @@ test("baseline name and Founding 10: one value each in site.json", async () => {
   assert.ok(fam.features.includes("Track what your changes added versus your old portfolio"));
   assert.ok(displayPlans(plans, "P", "Zzbase").find((p) => p.id === "family").features.some((f) => f.endsWith("versus Zzbase")));
   const html = foundingHtml(fam, cfg.founding_spots_left);
-  assert.match(html, /<p class="founding-title">Founding 10<\/p><p>The first 10 UFO Family members get a one-hour setup call and direct email support for their first year\.<\/p><p class="founding-spots">10 of 10 spots left\.<\/p>/);
+  assert.match(html, /<p class="founding-title">Founding 10<\/p><p>The next 10 UFO Family members get a one-hour setup call and live support for their first year\.<\/p><p class="founding-spots">10 of 10 spots left\.<\/p>/);
   assert.match(foundingHtml(fam, 3), /3 of 10 spots left\./);
   assert.equal(foundingHtml(fam, 0), "", "no places left: the whole block is hidden");
   for (const bad of [0, -1, 11, 2.5, "5", null]) assert.equal(mergeConfig({ founding_spots_left: bad }).founding_spots_left, 0, String(bad));

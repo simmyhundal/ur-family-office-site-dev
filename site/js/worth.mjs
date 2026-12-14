@@ -1,7 +1,7 @@
 // Pricing: the better-investing calculator (plans.json `worth`) and the FAQ (`faq`). All copy comes from data/plans.json
 // (`worth`, `faq`); this file only fills it in. The model is a simple yearly drag model, not a prediction.
 import { esc, DEFAULTS, withProduct } from "./config.mjs";
-import { money } from "./util.mjs";
+import { money, parseMoney, groupInput } from "./util.mjs";
 import { linePaths } from "./result.mjs";
 
 /** Value at the start and after each year: value × (1 + r × (1 − tax)). Rates are fractions (0.05 = 5%). */
@@ -89,7 +89,7 @@ export function mountWorth(root, copy, plan) {
   const $ = (id) => root.querySelector("#" + id);
   let years = d.years;
   const draw = () => {
-    const inp = { start: num($("worth-start").value), ret: num($("worth-ret").value), increase: num($("worth-increase").value), tax: num($("worth-tax").value), years };
+    const inp = { start: parseMoney($("worth-start").value) ?? NaN, ret: num($("worth-ret").value), increase: num($("worth-increase").value), tax: num($("worth-tax").value), years };
     const m = worthModel({ start: inp.start, ret: inp.ret / 100, increase: inp.increase / 100, tax: inp.tax / 100, years, annual: plan.price_annual_usd });
     if (!m) { $("worth-result").textContent = copy.invalid; return; }  // keep the last good chart
     const t = worthText(copy, plan, inp, m);
@@ -107,7 +107,8 @@ export function mountWorth(root, copy, plan) {
     $("worth-legend").innerHTML = `<span><i class="worth-key better"></i>${esc(t.better)}</span><span><i class="worth-key today"></i>${esc(t.today)}</span>`;
     $("worth-result").innerHTML = `${keyHtml(t.result)} <span class="tip info" tabindex="0" role="note" aria-label="${esc(t.costTip)}" data-tip="${esc(t.costTip)}">i</span>`;
   };
-  root.addEventListener("input", draw);
+  // The start box: thousands separators as you type (100,000), caret kept in place (util.mjs groupInput).
+  root.addEventListener("input", (e) => { if (e.target.id === "worth-start") groupInput(e.target); draw(); });
   for (const b of root.querySelectorAll("[data-years]")) b.addEventListener("click", () => {
     years = Number(b.dataset.years);
     for (const o of root.querySelectorAll("[data-years]")) o.setAttribute("aria-pressed", String(o === b));
