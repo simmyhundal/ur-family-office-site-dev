@@ -291,6 +291,8 @@ label { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; color
 select, input[type=number], input[type=text], input[type=email], input:not([type]) { font: inherit; font-weight: 450; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r-input); padding: 8px 14px; min-height: 48px; transition: border-color .2s, box-shadow .2s; }
 select:hover, input:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-strong)); }
 select:focus, input:focus { outline: none; border-color: var(--accent); box-shadow: var(--ring); }
+/* a clear mark on the field Tab lands on: the soft ring alone is faint on the dark theme */
+select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 input[type=file] { font: inherit; font-size: .9rem; color: var(--ink-2); }
 input[type=file]::file-selector-button { font: inherit; font-weight: 650; color: var(--ink); background: var(--surface); border: 1.5px solid var(--line-strong); border-radius: var(--r-pill); padding: 8px 16px; margin-right: 12px; cursor: pointer; transition: border-color .2s, color .2s; }
 input[type=file]::file-selector-button:hover { border-color: var(--accent); color: var(--accent); }

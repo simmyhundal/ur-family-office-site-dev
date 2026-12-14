@@ -48,7 +48,10 @@
 .rh-snaps { flex-wrap: wrap; }
 .rh-gorow { margin: 20px 0 0; }
 .rh-go { min-height: 48px; }
-.rh-go:disabled { opacity: .5; cursor: not-allowed; }
+.rh-go[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.rh-hint { margin: 8px 0 0; color: var(--ink-2); }
+.rh-missing { outline: 2px solid var(--err); outline-offset: 3px; border-radius: var(--r-input); }
+.rh-money:has(.rh-missing) { outline: none; } input.rh-missing { outline: 2px solid var(--err); }
 .rh-moreq { margin: 12px 0 0; }
 .rh-results { transition: filter .2s; }
 .rh-results.blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; }
@@ -102,3 +105,13 @@
 #f-out .rt-tip { margin-top: 8px; }
 .sv-keep, .rh-legend i.sv-keep { background: var(--bench); }
 .rh-cta .btn { display: inline-block; padding-top: 12px; padding-bottom: 12px; }
+
+/* Share as image: a button, the toggle beside it, then the preview before the download. */
+.rh-share { margin-top: 8px; }
+.rh-sharerow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.rh-toggle { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: .95rem; color: var(--ink-2); cursor: pointer; }
+.rh-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
+.rh-sharepre { margin-top: 16px; display: grid; gap: 12px; justify-items: start; }
+.rh-sharepre img { width: min(100%, 360px); aspect-ratio: 1080 / 1350; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.rh-sharepre .small { margin: 0; }
+.rh-sharepre .btn, .rh-sharerow .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-top: 0; padding-bottom: 0; }

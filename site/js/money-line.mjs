@@ -7,7 +7,7 @@ import { svg } from "./util.mjs";
 const short = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, "")}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 const niceMax = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))), k = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((q) => q * p >= v); return k * p; };
 
-export function moneyLine(host, { lines, step, start, xLabels, alt }) {
+export function moneyLine(host, { lines, step, start, xLabels, alt, tickFmt }) {
   host.replaceChildren();
   const W = Math.max(280, Math.round(host.clientWidth || 600)), H = W < 480 ? 250 : 280, m = { l: 44, r: W < 480 ? 74 : 92, t: 14, b: 26 };
   const xs = lines.flatMap((l) => l.points.map((p) => p.x)), x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -16,7 +16,7 @@ export function moneyLine(host, { lines, step, start, xLabels, alt }) {
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, width: "100%", height: H, class: "ml", "aria-hidden": "true", focusable: "false" });
   for (const f of [0, 0.5, 1]) {
     root.append(svg("line", { class: "ml-grid", x1: m.l, x2: W - m.r, y1: Y(ymax * f), y2: Y(ymax * f) }));
-    const t = svg("text", { class: "ml-tick", x: m.l - 6, y: Y(ymax * f) + 4, "text-anchor": "end" }); t.textContent = f === 0 ? "$0" : short(ymax * f); root.append(t);
+    const t = svg("text", { class: "ml-tick", x: m.l - 6, y: Y(ymax * f) + 4, "text-anchor": "end" }); t.textContent = tickFmt ? tickFmt(ymax * f) : f === 0 ? "$0" : short(ymax * f); root.append(t);
   }
   for (const [x, txt, anchor] of [[x0, xLabels[0], "start"], [x1, xLabels[1], "end"]]) { const t = svg("text", { class: "ml-tick", x: X(x), y: H - 6, "text-anchor": anchor }); t.textContent = txt; root.append(t); }
   for (const l of lines) root.append(svg("polyline", { class: `ml-line ${l.cls}`, fill: "none", points: l.points.map((p) => `${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ") }));

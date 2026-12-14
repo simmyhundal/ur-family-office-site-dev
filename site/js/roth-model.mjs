@@ -100,9 +100,16 @@ export function bracketMarks(year, status) {
   const t = tablesFor(year, status);
   return [{ rate: 0, gross: t.std }, ...t.ord.filter(([x]) => x < Infinity).slice(0, 4).map(([x, r]) => ({ rate: r, gross: t.std + x }))];
 }
-export function barLayout(r) {
+/** The width the bar spans: the next bracket edge above the stack. Pass the result for the largest amount (the "All" snap) to `barLayout` as
+ * `max` and the bar's total width stays put while the amount moves; only the converted segment grows. */
+export function barScale(r) {
   const marks = bracketMarks(r.year, r.status), s = r.stack, total = s.ordinary + s.conversion + s.gains;
-  const above = marks.find((m) => m.gross >= total * 1.04), max = above ? above.gross : Math.max(total * 1.05, marks[marks.length - 1].gross);
+  const above = marks.find((m) => m.gross >= total * 1.04);
+  return above ? above.gross : Math.max(total * 1.05, marks[marks.length - 1].gross);
+}
+export function barLayout(r, scale) {
+  const marks = bracketMarks(r.year, r.status), s = r.stack;
+  const max = Math.max(scale ?? 0, barScale(r));
   const P = (x) => Math.min(100, Math.max(0, (x / max) * 100));
   const o = s.ordinary, c = o + s.conversion, g = c + s.gains;
   const seg = (key, label, a, b) => (b > a ? { key, label, left: P(a), width: P(b) - P(a) } : null);
@@ -154,7 +161,12 @@ export const incomeTip = (status) => status === "mfj"
 /** The (i) text on the orange legend item; `gainsRate` is the rate the model used (0, 0.15 or 0.20). */
 export const savingsTip = (gainsRate) => `If you don't convert, the money you'd have paid in tax stays in your savings, invested. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: ${Math.round(gainsRate * 100)}% here, the gains rate that goes with your tax rate when you withdraw.`;
 export const PAY_TIP = "Yes: you pay the conversion's tax from cash outside the Traditional IRA, so the whole amount reaches the Roth. No: the tax is held back from the conversion, so less reaches the Roth, and if you're under 59½ that part can add a 10% penalty.";
-export const GAINS_TIP = "Dollars, not a rate: the capital gains you'll take on investments held over a year, plus qualified dividends, as on your last tax return.";
+export const GAINS_TIP = "Long-term capital gains and qualified dividends you expect each year, in dollars, as on your last tax return.";
+export const BASIS_TIP = "Money you put into a Traditional IRA without deducting it, from Form 8606. Leave at $0 if you always deducted.";
+export const K401_TIP = "Pre-tax money in old 401(k)s you could also convert, after rolling it into a Traditional IRA or inside the plan.";
+export const STATE_TIP = "Your state's income tax rate on the conversion. Use 0% if your state has none or doesn't tax conversions.";
+export const YEARS_TIP = "Years until you'd start taking this money out.";
+export const GROWTH_TIP = "The yearly return you expect on this money, before tax.";
 
 /** The money over the years for the line chart: the Roth (convert) and the traditional IRA plus any savings kept (keep), both before tax, from
  * today to the year you withdraw. At the end keep steps down to its after-tax value (`keepEnd`, the same figure as the bars and the verdict). */
@@ -174,6 +186,35 @@ export function lineSeries(c) {
 export function breakEvenLine(c) {
   if (c.breakEven == null || c.breakEven < 0) return "";
   return `Converting wins if your tax rate when you withdraw is above about ${pct1(c.breakEven)}.`;
+}
+
+/** Everything the line chart draws, for the page and for the shared image alike (one rendering, `moneyLine`). With `hide`, no dollar amounts:
+ * ends and ticks are multiples of the amount converted, and the tax is a share of it. */
+export function chartSpec(c, thisYear, endYear, { hide = false } = {}) {
+  const l = lineSeries(c), p0 = l.points[0], pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] }));
+  const mult = (v) => `${(v / Math.max(1, c.amount)).toFixed(1).replace(/\.0$/, "")}×`;
+  const txt = (v) => (hide ? mult(v) : money(v));
+  const paid = hide ? `${pct1(c.tax / Math.max(1, c.amount))} of the amount from savings` : l.paid;
+  const alt = hide ? `${breakEvenLine(c) || "Your money, converted or kept"} Over ${Math.round(c.years)} years at ${(c.growth * 100).toFixed(1).replace(/\.0$/, "")}% a year, the Roth ends at ${mult(c.convertValue)} the amount converted and the Traditional IRA plus savings kept at ${mult(c.keepValue)}, after tax.` : l.alt;
+  return { alt, xLabels: [thisYear, String(endYear)], tickFmt: hide ? (v) => (v === 0 ? "0×" : mult(v)) : null,
+    lines: [{ cls: "convert", points: pts("convert"), end: { y: l.convertEnd, text: txt(l.convertEnd) } }, { cls: "keep", points: pts("keep"), end: { y: l.keepEnd, text: txt(l.keepEnd) } }],
+    step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Taxed when you withdraw" },
+    start: { cls: "convert", label: `Taxed when you convert${c.fromOutside ? `: ${paid}` : ""}`, fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep) } };
+}
+/** The words on the shared image: headline (key phrase marked), three facts and one assumptions line. With `hide` (the default on the page) there
+ * are no dollars: the gap and the tax are shares of the amount converted. */
+export function shareText({ keep, status, income, year, hide = true }) {
+  const amt = Math.max(1, keep.amount), share = Math.round((Math.abs(keep.diff) / amt) * 100);
+  const when = ` after tax by ${year}.`;
+  const head = !hide ? verdictParts(keep, year)
+    : (share < 1 || Math.abs(keep.diff) < 1) ? { key: "Converting and keeping leave you about the same", rest: when }
+      : { key: `${keep.better === "convert" ? "Converting" : "Keeping it"} leaves you about ${share}% more`, rest: when };
+  const facts = [{ label: "Tax now", value: hide ? `${Math.round((keep.tax / amt) * 100)}%` : money(keep.tax) },
+    { label: "Break-even", value: keep.breakEven == null || keep.breakEven < 0 ? "n/a" : pct1(keep.breakEven) }, { label: "Years", value: String(Math.round(keep.years)) }];
+  const g = `${(keep.growth * 100).toFixed(1).replace(/\.0$/, "")}% growth`, w = `${pct1(keep.withdrawRate).replace(/\.0%$/, "%")} tax rate at withdrawal`, o = `tax paid from savings: ${keep.fromOutside ? "yes" : "no"}`;
+  const assumptions = hide ? `${status}. ${g}, ${w}, ${o}. Percentages are of the amount converted.`
+    : `${status}, income ${money(income)}, converting ${money(keep.amount)}, ${g}, ${w}, ${o}.`;
+  return { head, facts, assumptions };
 }
 
 // ---- Words ----

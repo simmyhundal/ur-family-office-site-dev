@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, barScale, chartSpec, shareText, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -223,7 +223,7 @@ test("line series: keep starts above convert by the tax when paid from savings, 
 });
 test("the income, gains and withdrawal tips", () => {
   assert.match(incomeTip("mfj"), /^Both spouses' income added together:/); assert.match(incomeTip("single"), /^Your income: wages/); assert.equal(incomeTip("hoh"), incomeTip("single"));
-  assert.match(GAINS_TIP, /^Dollars, not a rate:/); assert.match(WITHDRAW_TIP, /Required withdrawals from your traditional IRA start at 73 \(75 if born in 1960 or later\), Social Security/);
+  assert.match(GAINS_TIP, /^Long-term capital gains and qualified dividends you expect each year, in dollars, as on your last tax return\.$/); assert.match(WITHDRAW_TIP, /Required withdrawals from your traditional IRA start at 73 \(75 if born in 1960 or later\), Social Security/);
 });
 
 test("the savings are taxed at the gains rate that goes with the withdrawal rate: 0% up to 12%, 15% from 22% to 35%, 20% from 37%", () => {
@@ -249,4 +249,30 @@ test("with gains above $0, the Fills snaps and All give the right total (ordinar
   // All: 327,800 taxable = 2,480 + 9,120 + 24,332 + 27,936 = 63,868, plus 6,000 on the gains, less 2,840 = 67,028
   const all = convert({ ...base, amount: 300_000 });
   assert.equal(Math.round(all.extra), 67_028); assert.equal(Math.round(all.without.tax), 2_840); assert.equal(Math.round(all.with.tax), 69_868);
+});
+
+test("the tax-this-year bar keeps one scale: every amount is drawn against the 'All' width, so only the converted segment grows", () => {
+  const base = { year: "2026", status: "mfj", ordinary: 60_000, gains: 0 };
+  const all = convert({ ...base, amount: 300_000 }), scale = barScale(all);
+  const a = barLayout(convert({ ...base, amount: 20_000 }), scale), b = barLayout(convert({ ...base, amount: 120_000 }), scale);
+  assert.deepEqual(a.zones, b.zones);  // the bracket zones do not move
+  const conv = (l) => l.segments.find((s) => s.key === "converted");
+  assert.ok(conv(b).width > conv(a).width); assert.equal(a.segments.find((s) => s.key === "other").width, b.segments.find((s) => s.key === "other").width);
+  assert.ok(Math.abs(conv(b).left + conv(b).width - 100 * (60_000 + 120_000) / scale) < 1e-9);
+});
+test("the chart spec and the share text: dollars, or only shares of the amount converted when amounts are hidden", () => {
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 });
+  const d = chartSpec(c, "2026", 2028), h = chartSpec(c, "2026", 2028, { hide: true });
+  assert.equal(d.lines[0].end.text, "$121,000"); assert.equal(h.lines[0].end.text, "1.2×"); assert.equal(h.tickFmt(0), "0×");
+  assert.equal(d.start.label, "Taxed when you convert: $12,000 from savings"); assert.equal(h.start.label, "Taxed when you convert: 12.0% of the amount from savings");
+  assert.equal(d.step.label, "Taxed when you withdraw"); assert.doesNotMatch(h.alt, /\$\d/);
+  const t = shareText({ keep: c, status: "Single", income: 60_000, year: 2028, hide: true });
+  assert.deepEqual(t.head, { key: "Converting leaves you about 12% more", rest: " after tax by 2028." });
+  assert.deepEqual(t.facts, [{ label: "Tax now", value: "12%" }, { label: "Break-even", value: "12.0%" }, { label: "Years", value: "2" }]);
+  assert.doesNotMatch(JSON.stringify(t), /\$\d/); assert.match(t.assumptions, /Percentages are of the amount converted\./);
+  const r = shareText({ keep: c, status: "Single", income: 60_000, year: 2028, hide: false });
+  assert.equal(r.head.key, "Converting leaves you about $12,478 more"); assert.equal(r.facts[0].value, "$12,000");
+  assert.equal(r.assumptions, "Single, income $60,000, converting $100,000, 10% growth, 22% tax rate at withdrawal, tax paid from savings: yes.");
+  const tie = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.12 });
+  assert.equal(shareText({ keep: tie, status: "Single", income: 0, year: 2028 }).head.key, "Converting and keeping leave you about the same");
 });

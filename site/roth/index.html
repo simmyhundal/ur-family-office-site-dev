@@ -53,25 +53,25 @@
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
   </form>
 
-  <p class="rh-moreq" id="adv-q"><button type="button" class="link" id="adv-open" aria-expanded="false" aria-controls="adjust">Change years, growth or your tax rate later?</button></p>
+  <p class="rh-moreq" id="adv-q"><button type="button" class="link" id="adv-open" aria-expanded="false" aria-controls="adjust">Adjust the assumptions</button></p>
   <details class="rh-adjust card-surface" id="adjust">
-    <summary>Advanced</summary>
+    <summary>Assumptions</summary>
     <div class="rh-fields">
       <div class="field" id="f-income2"><span class="lbl"><label for="income2">Income next year</label> <span id="income2-tip"></span></span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income2" inputmode="numeric" autocomplete="off"></span></div>
-      <div class="field" id="f-gains"><span class="lbl"><label for="gains">Long-term gains and qualified dividends you'll receive each year</label> <span id="gains-tip"></span></span>
+      <div class="field" id="f-gains"><span class="lbl"><label for="gains">Gains and dividends</label> <span id="gains-tip"></span></span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="gains" inputmode="numeric" autocomplete="off"></span></div>
-      <label class="field"><span class="lbl">After-tax money in your Traditional IRAs (Form 8606)</span>
-        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="basis" inputmode="numeric" autocomplete="off"></span></label>
-      <label class="field"><span class="lbl">Old 401(k)s you could also convert</span>
-        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="k401" inputmode="numeric" autocomplete="off"></span></label>
-      <label class="field"><span class="lbl">State income tax rate</span>
-        <span class="rh-money"><input id="state" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
-      <label class="field"><span class="lbl">Years until you withdraw</span>
-        <span class="rh-money"><input id="years" inputmode="numeric" autocomplete="off"></span></label>
-      <label class="field"><span class="lbl">Yearly growth</span>
-        <span class="rh-money"><input id="growth" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
-      <div class="field" id="f-wrate"><span class="lbl"><label for="wrate">Your tax rate when you withdraw</label> <span id="wrate-tip"></span></span>
+      <div class="field" id="f-basis"><span class="lbl"><label for="basis">After-tax IRA money</label> <span id="basis-tip"></span></span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="basis" inputmode="numeric" autocomplete="off"></span></div>
+      <div class="field" id="f-k401"><span class="lbl"><label for="k401">Old 401(k)s</label> <span id="k401-tip"></span></span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="k401" inputmode="numeric" autocomplete="off"></span></div>
+      <div class="field" id="f-state"><span class="lbl"><label for="state">State tax rate</label> <span id="state-tip"></span></span>
+        <span class="rh-money"><input id="state" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></div>
+      <div class="field" id="f-years"><span class="lbl"><label for="years">Years to withdrawal</label> <span id="years-tip"></span></span>
+        <span class="rh-money"><input id="years" inputmode="numeric" autocomplete="off"></span></div>
+      <div class="field" id="f-growth"><span class="lbl"><label for="growth">Yearly growth</label> <span id="growth-tip"></span></span>
+        <span class="rh-money"><input id="growth" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></div>
+      <div class="field" id="f-wrate"><span class="lbl"><label for="wrate">Tax rate at withdrawal</label> <span id="wrate-tip"></span></span>
         <span class="rh-money"><input id="wrate" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></div>
       <div class="field" id="f-out"><span class="lbl" id="l-out">Tax paid from savings? <span id="out-tip"></span></span>
         <div class="seg" id="outside" role="group" aria-labelledby="l-out"></div></div>
@@ -84,7 +84,8 @@
       </details>
   </details>
 
-  <p class="rh-gorow"><button type="button" class="btn rh-go" id="go" disabled>Show my answer</button></p>
+  <p class="rh-gorow"><button type="button" class="btn rh-go" id="go" aria-disabled="true" aria-describedby="go-hint">Show my answer</button></p>
+  <p class="rh-hint small" id="go-hint" role="status" hidden>First pick a filing status and enter your income and balance.</p>
 
   <div class="rh-results" id="results" hidden>
     <section class="rh-block rh-blurable" id="keep-box" aria-labelledby="keep-h" tabindex="-1">
@@ -101,6 +102,16 @@
       <div id="bar-now" class="rh-bar-wrap"></div>
       <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li id="key-gains"><i class="sw-gains"></i>Long-term gains, dividends</li></ul>
       <p class="rh-line" id="line"></p>
+    </section>
+    <section class="rh-block rh-blurable rh-share" id="share-box" aria-labelledby="share-h">
+      <h2 id="share-h" class="sr-only">Share as image</h2>
+      <div class="rh-sharerow"><button type="button" class="btn ghost" id="share-btn" aria-controls="share-prev">Share as image</button>
+        <label class="rh-toggle"><input type="checkbox" id="share-hide" checked> Hide dollar amounts</label></div>
+      <div class="rh-sharepre" id="share-prev" hidden>
+        <img id="share-img" alt="Preview of the image: your answer, chart and key facts, 1080 by 1350 pixels.">
+        <p class="small muted" id="share-note"></p>
+        <a class="btn" id="share-dl" download="roth-conversion-check.png">Download image</a>
+      </div>
     </section>
   </div>
 
