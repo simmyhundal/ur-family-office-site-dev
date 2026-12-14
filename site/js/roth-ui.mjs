@@ -1,7 +1,8 @@
 // Should I convert to a Roth? Inputs together at the top, the answer below on request (blurred when an input changes), details after. The math and the words are in roth-model.mjs
 // (shared with the Plus Tax tab). Nothing is stored or sent anywhere: the answers live in this page only.
 import { $, el, parseMoney, groupDigits, infoTip } from "./util.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, valueBars, breakEvenLine, WITHDRAW_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
+import { moneyLine } from "./money-line.mjs";
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, valueBars, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
@@ -59,6 +60,15 @@ function renderInputs() {
   $("wrate").placeholder = String(Math.round(now.with.rate * 1000) / 10);
 }
 
+/** Convert (the Roth) and keep (the IRA plus any savings kept) over the years, keep stepping down to its after-tax value at the end. */
+function lineChart(c, year) {
+  const l = lineSeries(c), pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] }));
+  moneyLine($("chart-line"), { alt: l.alt, xLabels: [THIS_YEAR, String(year)],
+    lines: [{ cls: "convert", label: "Convert", points: pts("convert"), end: { y: l.convertEnd, text: money(l.convertEnd) } },
+      { cls: "keep", label: "Keep", points: pts("keep"), end: { y: l.keepEnd, text: money(l.keepEnd) } }],
+    step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Tax when you withdraw" } });
+}
+
 function valueChart(host, keyHost, c) {
   host.replaceChildren(); keyHost.replaceChildren();
   const v = valueBars(c), wrap = el("div", { class: "rh-vbars", role: "img", "aria-label": v.alt });
@@ -78,7 +88,7 @@ function renderResults() {
   $("keep-box").hidden = !both;
   if (both) {
     const p = verdictParts(keep, year); $("keep-h").replaceChildren(el("span", { class: "key-figure" }, p.key), p.rest);
-    valueChart($("chart-keep"), $("keep-key"), keep); $("breakeven").textContent = breakEvenLine(keep);
+    lineChart(keep, year); valueChart($("chart-keep"), $("keep-key"), keep); $("breakeven").textContent = breakEvenLine(keep);
   }
   { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now));
@@ -102,9 +112,8 @@ function showState() {
 function changed() { if (A.shown) { renderInputs(); A.stale = true; } showState(); }
 function show() {
   if (!ready()) return;
-  A.shown = true; A.stale = false; renderInputs(); renderResults(); showState();
-  const box = $("keep-box").hidden ? $("results") : $("keep-box");
-  $("results").hidden = false; box.scrollIntoView({ block: "start", behavior: "smooth" }); box.focus({ preventScroll: true });
+  A.shown = true; A.stale = false; $("results").hidden = false; renderInputs(); renderResults(); showState();  // shown first, so the line chart can measure its width
+  const box = $("keep-box").hidden ? $("results") : $("keep-box"); box.scrollIntoView({ block: "start", behavior: "smooth" }); box.focus({ preventScroll: true });
 }
 
 function init() {
@@ -112,7 +121,9 @@ function init() {
   const st = $("status");
   for (const [v, label] of STATUSES) st.append(el("button", { type: "button", "data-v": v, "aria-pressed": String(A.status === v) }, label));
   st.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.status = b.dataset.v; A.amount = null;
-    for (const x of st.children) x.setAttribute("aria-pressed", String(x === b)); changed(); });
+    for (const x of st.children) x.setAttribute("aria-pressed", String(x === b));
+    for (const k of ["income", "income2"]) $(`tip-${k}`).textContent = incomeTip(A.status);  // the tip follows the filing status
+    changed(); });
   for (const k of ["income", "balance", "income2", "gains", "basis", "k401"]) {
     const i = $(k); i.placeholder = EXAMPLE[k] ?? (k === "income2" ? "Same as this year" : "0");
     i.addEventListener("input", () => {
@@ -126,6 +137,8 @@ function init() {
   $("go").addEventListener("click", show);
   $("roth-form").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); show(); } });
   for (const [k, ph] of [["years", "20"], ["growth", "6"]]) { const i = $(k); i.placeholder = ph; i.addEventListener("input", () => { A[k] = i.value.replace(/[^\d.]/g, ""); i.value = A[k]; changed(); }); }
+  for (const k of ["income", "income2"]) { const [b, t] = infoTip(k, incomeTip(A.status)); $(`${k}-tip`).append(b); $(`f-${k}`).append(t); }
+  { const [b, t] = infoTip("gains", GAINS_TIP); $("gains-tip").append(b); $("f-gains").append(t); }
   const wr = $("wrate"); wr.addEventListener("input", () => { A.wrate = wr.value.replace(/[^\d.]/g, ""); wr.value = A.wrate; changed(); });
   { const [btn, tip] = infoTip("wrate", WITHDRAW_TIP); $("wrate-tip").append(btn); $("f-wrate").append(tip); }
   const out = $("outside");
@@ -143,5 +156,6 @@ function init() {
   $("tables-note").textContent = `Tables: ${Object.values(TABLES).map((t) => `${t.label}, ${t.source}`).join("; ")}.`;
   $("disclaimer").textContent = DISCLAIMER;
   showState();
+  let lastW = 0; addEventListener("resize", () => { const w = $("chart-line").clientWidth; if (A.shown && !A.stale && w && w !== lastW) { lastW = w; renderResults(); } });
 }
 init();

@@ -47,8 +47,8 @@
   <form id="roth-form" class="rh-form card-surface" novalidate autocomplete="off">
     <div class="field"><span class="lbl" id="l-status">Filing status</span>
       <div class="seg" id="status" role="group" aria-labelledby="l-status"></div></div>
-      <label class="field"><span class="lbl">Income this year, not counting the conversion</span>
-        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></label>
+      <div class="field" id="f-income"><span class="lbl"><label for="income">Income this year, not counting the conversion</label> <span id="income-tip"></span></span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></div>
       <label class="field"><span class="lbl">Balance in traditional IRAs</span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
     <p class="small muted">Nothing leaves your browser.</p>
@@ -63,10 +63,10 @@
   <details class="rh-adjust card-surface" id="adjust" hidden>
     <summary>Advanced</summary>
     <div class="rh-fields">
-      <label class="field"><span class="lbl">Income next year</span>
-        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income2" inputmode="numeric" autocomplete="off"></span></label>
-      <label class="field"><span class="lbl">Long-term gains and qualified dividends, each year</span>
-        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="gains" inputmode="numeric" autocomplete="off"></span></label>
+      <div class="field" id="f-income2"><span class="lbl"><label for="income2">Income next year</label> <span id="income2-tip"></span></span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income2" inputmode="numeric" autocomplete="off"></span></div>
+      <div class="field" id="f-gains"><span class="lbl"><label for="gains">Long-term gains and qualified dividends you'll receive each year</label> <span id="gains-tip"></span></span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="gains" inputmode="numeric" autocomplete="off"></span></div>
       <label class="field"><span class="lbl">After-tax money in your IRAs (Form 8606)</span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="basis" inputmode="numeric" autocomplete="off"></span></label>
       <label class="field"><span class="lbl">Old 401(k)s you could also convert</span>
@@ -89,6 +89,7 @@
   <div class="rh-results" id="results" hidden>
     <section class="rh-block" id="keep-box" aria-labelledby="keep-h" tabindex="-1">
       <h2 id="keep-h"></h2>
+      <div class="rh-line-chart"><h3 id="lc-h">Your money, converted or kept</h3><div id="chart-line"></div><p class="small muted" id="lc-cap">At the growth you set, not a forecast.</p></div>
       <div id="chart-keep" class="rh-vchart"></div>
       <ul class="rh-key small muted" id="keep-key" aria-hidden="true"></ul>
       <p class="rh-line" id="breakeven"></p>

@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -215,4 +215,21 @@ test("the owner's wording: tip, considerations and the replaced fine-print items
   assert.ok(CONSIDER[0].startsWith("Medicare premiums: if you're 63 or older"));
   assert.ok(METHOD.some((m) => m.startsWith("Backdoor Roth:") && m.includes("401(k)s don't count in that proportion, and this tool does the same.")));
   assert.ok(METHOD.includes("Tax tables cover 2026 and 2027 only.")); assert.ok(CHECKLIST.some((m) => m.startsWith("Five-year rule:")));
+});
+
+test("line series: keep starts above convert by the tax when paid from savings, below when paid from the IRA, and ends at the verdict's figures", () => {
+  // $100,000, $12,000 tax, 2 years at 10%: savings case keep starts 112,000, convert 100,000; both grow x1.21; keep steps down to 108,522
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 }), l = lineSeries(c);
+  assert.deepEqual(l.points.map((p) => p.t), [0, 1, 2]);
+  assert.equal(Math.round(l.points[0].keep), 112_000); assert.equal(Math.round(l.points[0].convert), 100_000);
+  assert.equal(Math.round(l.points[2].convert), 121_000); assert.equal(Math.round(l.keepBeforeTax), 135_520);
+  assert.equal(l.convertEnd, c.convertValue); assert.equal(l.keepEnd, c.keepValue); assert.equal(Math.round(l.keepEnd), 108_522);
+  assert.match(l.alt, /^Your money, converted or kept, over 2 years at 10% a year\. Convert: the Roth grows from \$100,000 to \$121,000\. Keep: starts at \$112,000 and grows to \$135,520, then drops to \$108,522 after tax when you withdraw\.$/);
+  const i = lineSeries(convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false }));
+  assert.equal(Math.round(i.points[0].convert), 88_000); assert.equal(Math.round(i.points[0].keep), 100_000); assert.equal(Math.round(i.keepBeforeTax), 121_000); assert.equal(Math.round(i.keepEnd), 94_380);
+  assert.equal(lineSeries(convertOrKeep({ amount: 100_000, tax: 12_000, years: 0, growth: 0.1, withdrawRate: 0.2 })).points.length, 1);
+});
+test("the income, gains and withdrawal tips", () => {
+  assert.match(incomeTip("mfj"), /^Both spouses' income added together:/); assert.match(incomeTip("single"), /^Your income: wages/); assert.equal(incomeTip("hoh"), incomeTip("single"));
+  assert.match(GAINS_TIP, /^Dollars, not a rate:/); assert.match(WITHDRAW_TIP, /Required withdrawals from your traditional IRA start at 73 \(75 if born in 1960 or later\), Social Security/);
 });

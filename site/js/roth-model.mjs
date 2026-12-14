@@ -126,7 +126,7 @@ export function convertOrKeep({ amount, taxed = amount, tax, years = 20, growth 
   const keepIra = fv - withdrawRate * fvTaxable, keepValue = keepIra + side;
   const diff = convertValue - keepValue;
   const breakEven = fvTaxable > 0 && amount > 0 ? (fv + side - convertValue) / fvTaxable : null;
-  return { years, growth, withdrawRate, fromOutside, convertValue, keepValue, keepIra, keepSavings: side, diff, better: diff >= 0 ? "convert" : "keep", breakEven };
+  return { amount, tax, years, growth, withdrawRate, fromOutside, convertValue, keepValue, keepIra, keepSavings: side, diff, better: diff >= 0 ? "convert" : "keep", breakEven };
 }
 /** The verdict, split so the page can mark the key phrase: { key, rest }. `year` (the year you withdraw) is optional. */
 export function verdictParts(c, year) {
@@ -146,7 +146,27 @@ export function valueBars(c) {
   const alt = `After-tax money at withdrawal. Convert: ${money(rows[0].total)} in a Roth, tax-free. Keep: ${money(rows[1].total)}, of which ${rows[1].segments.map((g) => `${money(g.value)} ${g.key === "ira" ? "in the IRA, after withdrawal tax" : "in savings you kept, after tax on its growth"}`).join(" and ")}.`;
   return { rows, alt };
 }
-export const WITHDRAW_TIP = "Your rate later is often higher than you'd expect. Required withdrawals start at 73 (75 if born in 1960 or later), Social Security becomes partly taxable, and a surviving spouse files as single, with narrower brackets. It's lower if your retirement income will be well below today's.";
+export const WITHDRAW_TIP = "Your rate later is often higher than you'd expect. Required withdrawals from your traditional IRA start at 73 (75 if born in 1960 or later), Social Security becomes partly taxable, and a surviving spouse files as single, with narrower brackets. It's lower if your retirement income will be well below today's.";
+/** The (i) text for an income field; it depends on the filing status. */
+export const incomeTip = (status) => status === "mfj"
+  ? "Both spouses' income added together: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it."
+  : "Your income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it.";
+export const GAINS_TIP = "Dollars, not a rate: the capital gains you'll take on investments held over a year, plus qualified dividends, as on your last tax return.";
+
+/** The money over the years for the line chart: the Roth (convert) and the traditional IRA plus any savings kept (keep), both before tax, from
+ * today to the year you withdraw. At the end keep steps down to its after-tax value (`keepEnd`, the same figure as the bars and the verdict). */
+export function lineSeries(c) {
+  const n = Math.max(0, c.years), ts = [];
+  for (let t = 0; t < n; t++) ts.push(t);
+  ts.push(n);
+  const grow = (t) => Math.pow(1 + c.growth, t);
+  const convertStart = c.fromOutside ? c.amount : c.amount - c.tax;
+  const points = ts.map((t) => ({ t, convert: convertStart * grow(t), keep: c.amount * grow(t) + (c.fromOutside ? c.tax * grow(t) : 0) }));
+  const last = points[points.length - 1];
+  const alt = `Your money, converted or kept, over ${Math.round(n)} years at ${(c.growth * 100).toFixed(1).replace(/\.0$/, "")}% a year. Convert: the Roth grows from ${money(points[0].convert)} to ${money(c.convertValue)}. `
+    + `Keep: starts at ${money(points[0].keep)} and grows to ${money(last.keep)}, then drops to ${money(c.keepValue)} after tax when you withdraw.`;
+  return { points, convertEnd: c.convertValue, keepBeforeTax: last.keep, keepEnd: c.keepValue, alt };
+}
 export function breakEvenLine(c) {
   if (c.breakEven == null || c.breakEven < 0) return "";
   return `Converting wins if your tax rate when you withdraw is above about ${pct1(c.breakEven)}.`;

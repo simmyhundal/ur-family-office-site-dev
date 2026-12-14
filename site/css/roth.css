@@ -73,3 +73,20 @@
 .rh-adjust[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
 .roth .wrap > details { margin-top: 20px; }
 #f-wrate .lbl label { display: inline; }
+
+/* Line chart: the page's tokens, purple for convert (--mix), orange for keep (--bench). */
+.rh-line-chart { margin: 0 0 22px; }
+.rh-line-chart h3 { font-size: 1rem; margin: 0 0 6px; }
+.rh-line-chart p { margin: 4px 0 0; }
+#chart-line { width: 100%; }
+.ml { display: block; overflow: visible; }
+.ml-grid { stroke: var(--line); stroke-width: 1; }
+.ml-tick { fill: var(--ink-2); font-size: 12px; }
+.ml-line { stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.ml-line.convert, .ml-dot.convert { stroke: var(--mix); } .ml-dot.convert { fill: var(--mix); }
+.ml-line.keep, .ml-step.keep, .ml-dot.keep { stroke: var(--bench); } .ml-dot.keep { fill: var(--bench); }
+.ml-step { stroke-width: 2.5; stroke-dasharray: 4 3; }
+.ml-end { font-size: 12px; fill: var(--ink-2); } .ml-end .ml-val { font-weight: 700; font-size: 13px; }
+.ml-end.convert .ml-val { fill: var(--mix); } .ml-end.keep .ml-val { fill: var(--bench); }
+.ml-steplab { fill: var(--ink); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.roth .field .lbl label { display: inline; }
