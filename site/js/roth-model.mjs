@@ -119,13 +119,13 @@ const pct1 = (x) => `${(x * 100).toFixed(1)}%`;
 /** The answer in one sentence. */
 export function headline(r) {
   if (!(r.amount > 0)) return "Pick an amount to convert to see the tax it adds.";
-  if (r.extra < 1) return `Converting ${money(r.amount)} in ${r.year} would cost no federal tax.`;
-  return `Converting ${money(r.amount)} in ${r.year} would cost about ${money(r.extra)} in federal tax, ${pct1(r.extra / r.amount)} of what you convert.`;
+  if (r.extra < 1) return `Converting ${money(r.amount)} in ${r.year} adds no federal tax.`;
+  return `Converting ${money(r.amount)} in ${r.year} adds about ${money(r.extra)} in federal tax, ${pct1(r.extra / r.amount)} of the amount.`;
 }
 /** The one line under the bar: what the last converted dollar pays, and gains pushed out of the 0% rate. */
 export function line(a, b) {
   if (!(a.amount > 0)) return "";
-  const rates = b ? `Your last converted dollar is taxed at ${pctWhole(a.with.rate)} in ${a.year} and ${pctWhole(b.with.rate)} in ${b.year}.` : `Your last converted dollar is taxed at ${pctWhole(a.with.rate)}.`;
+  const rates = b ? `The last dollar you convert is taxed at ${pctWhole(a.with.rate)} in ${a.year} and ${pctWhole(b.with.rate)} in ${b.year}.` : `The last dollar you convert is taxed at ${pctWhole(a.with.rate)}.`;
   const lost = [a, ...(b ? [b] : [])].filter((r) => r.lostZero >= 1).map((r) => `${money(r.lostZero)} of ${r.year} gains`);
   return lost.length ? `${rates} It also moves ${lost.join(" and ")} out of the 0% rate.` : rates;
 }

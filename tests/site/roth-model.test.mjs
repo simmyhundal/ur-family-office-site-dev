@@ -31,19 +31,19 @@ test("hand-computed: $20,000 income + $60,000 converted, MFJ 2026", () => {
   const r = convert({ ...base, ordinary: 20_000, gains: 10_000, amount: 60_000 });
   assert.equal(Math.round(r.without.tax), 0); assert.equal(Math.round(r.extra), 5_240);
   assert.ok(Math.abs(r.effective - 5_240 / 60_000) < 1e-9); assert.equal(r.with.rate, 0.12); assert.equal(r.lostZero, 0);
-  assert.equal(headline(r), "Converting $60,000 in 2026 would cost about $5,240 in federal tax, 8.7% of what you convert.");
+  assert.equal(headline(r), "Converting $60,000 in 2026 adds about $5,240 in federal tax, 8.7% of the amount.");
 });
 test("inside the standard deduction a conversion costs nothing", () => {
   const r = convert({ ...base, ordinary: 0, amount: 32_200 });
-  assert.equal(r.extra, 0); assert.equal(headline(r), "Converting $32,200 in 2026 would cost no federal tax.");
+  assert.equal(r.extra, 0); assert.equal(headline(r), "Converting $32,200 in 2026 adds no federal tax.");
   assert.equal(headline(convert({ ...base, ordinary: 0, amount: 0 })), "Pick an amount to convert to see the tax it adds.");
 });
 test("a conversion that stays inside the standard deduction says its last dollar is taxed at 0%, not 10%", () => {
   // single, $5,000 of other income + $10,000 converted = $15,000, under the $16,100 deduction; Tax-Calculator, the hand script and DaveManuel.com all show $0 tax; FedRateCalc reports a 0% marginal rate inside the deduction
   const r = convert({ year: "2026", status: "single", ordinary: 5_000, gains: 30_000, amount: 10_000 });
   assert.equal(r.extra, 0); assert.equal(r.with.rate, 0);
-  assert.equal(headline(r), "Converting $10,000 in 2026 would cost no federal tax.");
-  assert.equal(line(r), "Your last converted dollar is taxed at 0%.");
+  assert.equal(headline(r), "Converting $10,000 in 2026 adds no federal tax.");
+  assert.equal(line(r), "The last dollar you convert is taxed at 0%.");
   assert.equal(convert({ ...base, ordinary: 0, amount: 32_200 }).with.rate, 0); assert.equal(convert({ ...base, ordinary: 0, amount: 32_300 }).with.rate, 0.10);
 });
 test("a conversion can push gains out of the 0% rate, and the line says so", () => {
