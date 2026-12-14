@@ -1,12 +1,13 @@
 // A small two-line money chart in the site's own style (SVG, no library): x is years, y is dollars from $0. Used by the Roth page.
-// lines: [{ cls, label, points: [{x, y}], end: { y, text } }]; `step` draws a dashed drop at the last x, from `fromY` to `toY`, on the line named in `from`.
+// lines: [{ cls, points: [{x, y}], end: { y, text } }]; `step` draws a dashed drop at the last x, from `fromY` to `toY`, on the line named in `from`.
+// `start` marks where the tax is paid at the first x: a dashed drop from `fromY` to `toY`, or (fromY null) a ring on the start point; its label goes under the lines.
 // Colours come from the page's tokens (--mix purple, --bench orange); the step and every label are text too, so nothing rests on colour.
 import { svg } from "./util.mjs";
 
 const short = (v) => (v >= 1e6 ? `$${(v / 1e6).toFixed(v >= 1e7 ? 0 : 1).replace(/\.0$/, "")}M` : v >= 1e3 ? `$${Math.round(v / 1e3)}k` : `$${Math.round(v)}`);
 const niceMax = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))), k = [1, 1.2, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find((q) => q * p >= v); return k * p; };
 
-export function moneyLine(host, { lines, step, xLabels, alt }) {
+export function moneyLine(host, { lines, step, start, xLabels, alt }) {
   host.replaceChildren();
   const W = Math.max(280, Math.round(host.clientWidth || 600)), H = W < 480 ? 250 : 280, m = { l: 44, r: W < 480 ? 74 : 92, t: 14, b: 26 };
   const xs = lines.flatMap((l) => l.points.map((p) => p.x)), x0 = Math.min(...xs), x1 = Math.max(...xs);
@@ -22,15 +23,21 @@ export function moneyLine(host, { lines, step, xLabels, alt }) {
   // the step: keep drops to its after-tax value in the last year
   const sx = X(x1), sy0 = Y(step.fromY), sy1 = Y(step.toY);
   root.append(svg("line", { class: `ml-step ${step.from}`, x1: sx, x2: sx, y1: sy0, y2: sy1 }));
-  // end labels, nudged apart when the two end values sit close
+  // the start mark: a drop when the tax comes out of the conversion, a ring when it comes out of savings; the label sits below the lines
+  const sx0 = X(x0), tl = start.label.split(": ");
+  if (start.fromY != null) root.append(svg("line", { class: `ml-step ${start.cls}`, x1: sx0, x2: sx0, y1: Y(start.fromY), y2: Y(start.toY) }));
+  else root.append(svg("circle", { class: `ml-ring ${start.cls}`, cx: sx0, cy: Y(start.toY), r: 6 }));
+  const sl = svg("text", { class: `ml-steplab ${start.cls}`, x: sx0 + 8, y: Y(start.lowY) + 20 });
+  tl.forEach((part, n) => { const t = svg("tspan", { x: sx0 + 8, dy: n ? "1.25em" : "0" }); t.textContent = n ? part : (tl.length > 1 ? part + ":" : part); sl.append(t); });
+  root.append(sl);
+  // end values, in each line's colour, nudged apart when the two sit close
   const ends = lines.map((l) => ({ l, y: Y(l.end.y) })).sort((a, b) => a.y - b.y);
-  if (ends[1].y - ends[0].y < 34) { const mid = (ends[0].y + ends[1].y) / 2; ends[0].y = mid - 17; ends[1].y = mid + 17; }
+  if (ends[1].y - ends[0].y < 18) { const mid = (ends[0].y + ends[1].y) / 2; ends[0].y = mid - 9; ends[1].y = mid + 9; }
   for (const e of ends) {
     root.append(svg("circle", { class: `ml-dot ${e.l.cls}`, cx: sx, cy: Y(e.l.end.y), r: 4 }));
-    const t = svg("text", { class: `ml-end ${e.l.cls}`, x: sx + 8, y: e.y }), a = svg("tspan", { class: "ml-lab", x: sx + 8, dy: "-0.1em" }), b = svg("tspan", { class: "ml-val", x: sx + 8, dy: "1.25em" });
-    a.textContent = e.l.label; b.textContent = e.l.end.text; t.append(a, b); root.append(t);
+    const t = svg("text", { class: `ml-end ${e.l.cls}`, x: sx + 8, y: e.y + 4 }); t.textContent = e.l.end.text; root.append(t);
   }
-  const st = svg("text", { class: "ml-steplab", x: sx - 8, y: Math.min(sy0, sy1) - 8, "text-anchor": "end" }); st.textContent = step.label; root.append(st);
+  const st = svg("text", { class: `ml-steplab ${step.from}`, x: sx - 8, y: Math.min(sy0, sy1) - 8, "text-anchor": "end" }); st.textContent = step.label; root.append(st);
   host.append(root);
   host.setAttribute("role", "img"); host.setAttribute("aria-label", alt);
 }

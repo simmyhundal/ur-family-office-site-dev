@@ -2,7 +2,7 @@
 // (shared with the Plus Tax tab). Nothing is stored or sent anywhere: the answers live in this page only.
 import { $, el, parseMoney, groupDigits, infoTip } from "./util.mjs";
 import { moneyLine } from "./money-line.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, valueBars, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, SAVINGS_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
@@ -60,23 +60,24 @@ function renderInputs() {
   $("wrate").placeholder = String(Math.round(now.with.rate * 1000) / 10);
 }
 
-/** Convert (the Roth) and keep (the IRA plus any savings kept) over the years, keep stepping down to its after-tax value at the end. */
+/** Convert (the Roth) and keep (the Traditional IRA plus any savings kept) over the years. Each is marked where its tax is paid: keep steps
+ * down at the end; convert steps down at the start, or, when the tax comes from savings, is marked there with the amount. */
 function lineChart(c, year) {
-  const l = lineSeries(c), pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] }));
+  const l = lineSeries(c), pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] })), p0 = l.points[0];
   moneyLine($("chart-line"), { alt: l.alt, xLabels: [THIS_YEAR, String(year)],
-    lines: [{ cls: "convert", label: "Convert", points: pts("convert"), end: { y: l.convertEnd, text: money(l.convertEnd) } },
-      { cls: "keep", label: "Keep", points: pts("keep"), end: { y: l.keepEnd, text: money(l.keepEnd) } }],
-    step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Tax when you withdraw" } });
+    lines: [{ cls: "convert", points: pts("convert"), end: { y: l.convertEnd, text: money(l.convertEnd) } },
+      { cls: "keep", points: pts("keep"), end: { y: l.keepEnd, text: money(l.keepEnd) } }],
+    step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Taxed when you withdraw" },
+    start: { cls: "convert", label: `Taxed when you convert${c.fromOutside ? `: ${l.paid}` : ""}`, fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep) } });
 }
 
-/** Under the line chart: what makes up each end value, with the (i) on the savings piece. */
+/** Under the line chart, one item per line: what it ends at, with the (i) on the savings in the orange one. */
 function legend(c) {
   const host = $("legend"); host.replaceChildren();
-  for (const g of valueBars(c).rows.flatMap((r) => r.segments)) {
-    const li = el("li", {}, el("i", { class: `sv-${g.key}` }), `${g.label} ${money(g.value)}`);
-    if (g.key === "savings") { const [b, t] = infoTip("savings-leg", SAVINGS_TIP); li.append(" ", b, t); }
-    host.append(li);
-  }
+  host.append(el("li", {}, el("i", { class: "sv-roth" }), `Roth, tax-free ${money(c.convertValue)}`));
+  const li = el("li", {}, el("i", { class: "sv-keep" }), `${c.fromOutside ? "Traditional IRA plus savings kept" : "Traditional IRA"}, after tax ${money(c.keepValue)}`);
+  if (c.fromOutside) { const [b, t] = infoTip("savings-leg", savingsTip(c.gainsRate)); li.append(" ", b, t); }
+  host.append(li);
 }
 
 /** The results, worked out from the inputs as they stand when the button is pressed. */
@@ -86,7 +87,8 @@ function renderResults() {
   $("keep-box").hidden = !both;
   if (both) {
     const p = verdictParts(keep, year); $("keep-h").replaceChildren(el("span", { class: "key-figure" }, p.key), p.rest);
-    lineChart(keep, year); legend(keep); $("breakeven").textContent = breakEvenLine(keep);
+    $("lc-h").textContent = breakEvenLine(keep) || "Your money, converted or kept";
+    lineChart(keep, year); legend(keep);
   }
   { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now));
@@ -142,7 +144,7 @@ function init() {
   { const [b, t] = infoTip("gains", GAINS_TIP); $("gains-tip").append(b); $("f-gains").append(t); }
   const wr = $("wrate"); wr.addEventListener("input", () => { A.wrate = wr.value.replace(/[^\d.]/g, ""); wr.value = A.wrate; changed(); });
   { const [btn, tip] = infoTip("wrate", WITHDRAW_TIP); $("wrate-tip").append(btn); $("f-wrate").append(tip); }
-  { const [b, t] = infoTip("savings-in", SAVINGS_TIP); $("out-tip").append(b); $("f-out").append(t); }
+  { const [b, t] = infoTip("savings-in", PAY_TIP); $("out-tip").append(b); $("f-out").append(t); }
   const out = $("outside");
   for (const [v, label] of [[true, "Yes"], [false, "No, from the conversion"]]) out.append(el("button", { type: "button", "data-v": String(v), "aria-pressed": String(A.outside === v) }, label));
   out.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.outside = b.dataset.v === "true"; for (const x of out.children) x.setAttribute("aria-pressed", String(x === b)); changed(); });

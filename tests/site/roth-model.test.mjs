@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, SAVINGS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -160,7 +160,8 @@ test("convert or keep, worked by hand: $100,000, $12,000 tax paid from outside, 
   const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 });
   assert.equal(Math.round(c.keepValue), 108_522); assert.equal(Math.round(c.convertValue), 121_000); assert.equal(Math.round(c.diff), 12_478); assert.equal(c.better, "convert");
   assert.equal(verdict(c), "Converting leaves you about $12,478 more after tax at withdrawal.");
-  assert.ok(Math.abs(c.breakEven - 14_142 / 121_000) < 1e-9); assert.equal(breakEvenLine(c), "Converting wins if your tax rate when you withdraw is above about 11.7%.");
+  // the gains rate that goes with a 22% withdrawal rate is 15%; the rate where the two meet (12%) has a 0% gains rate, so the savings keep all 14,520: 14,520 / 121,000 = 12%
+  assert.equal(c.gainsRate, 0.15); assert.ok(Math.abs(c.breakEven - 0.12) < 1e-9); assert.equal(breakEvenLine(c), "Converting wins if your tax rate when you withdraw is above about 12.0%.");
   // at the break-even rate the two end level
   const e = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: c.breakEven });
   assert.ok(Math.abs(e.diff) < 1e-6);
@@ -183,7 +184,7 @@ test("convert or keep: nothing to compare gives no break-even, and a tie reads '
   assert.match(verdict(convertOrKeep({ amount: 100_000, tax: 0, years: 0, growth: 0, withdrawRate: 0 })), /about the same/);
 });
 test("fine print holds the owner's old-401(k) and backdoor items", () => {
-  assert.ok(METHOD.some((m) => m.startsWith("Old 401(k)s: you can usually convert one by rolling it into an IRA first")));
+  assert.ok(METHOD.some((m) => m.startsWith("Old 401(k)s: you can usually convert one by rolling it into a Traditional IRA first")));
   assert.ok(METHOD.some((m) => m.startsWith("Backdoor Roth: putting money you didn't deduct")));
 });
 
@@ -192,15 +193,6 @@ test("verdict parts name the money phrase and the year you withdraw", () => {
   assert.deepEqual(verdictParts(c, 2046), { key: "Converting leaves you about $12,478 more", rest: " after tax by 2046." });
   const k = convertOrKeep({ amount: 100_000, tax: 22_000, years: 10, growth: 0.06, withdrawRate: 0.10 });
   assert.match(verdictParts(k, 2036).key, /^Keeping it leaves you about \$[\d,]+ more$/);
-});
-test("value bars: convert is one Roth segment; keep is the IRA after withdrawal tax plus the savings, and the longer bar is 100%", () => {
-  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 }), v = valueBars(c);
-  assert.equal(v.rows[0].segments.length, 1); assert.equal(Math.round(v.rows[0].total), 121_000); assert.equal(Math.round(v.rows[0].segments[0].width), 100);
-  assert.deepEqual(v.rows[1].segments.map((g) => g.key), ["ira", "savings"]); assert.equal(Math.round(v.rows[1].segments[0].value), 94_380); assert.equal(Math.round(v.rows[1].segments[1].value), 14_142);
-  assert.ok(Math.abs(v.rows[1].segments[1].left - v.rows[1].segments[0].width) < 1e-9);
-  assert.match(v.alt, /^After-tax money at withdrawal\. Convert: \$121,000 in a Roth, tax-free\. Keep: \$108,522, of which \$94,380 in the IRA, after withdrawal tax and \$14,142 in savings you kept/);
-  const inside = valueBars(convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false }));
-  assert.deepEqual(inside.rows[1].segments.map((g) => g.key), ["ira"]); assert.equal(Math.round(inside.rows[0].total), 106_480);
 });
 test("an old 401(k) can be converted but stays out of the pro-rata share", () => {
   // $100,000 of IRAs holding $20,000 after-tax money, plus a $100,000 old 401(k). Converting all $200,000: the 401(k) is taxed in full,
@@ -224,7 +216,7 @@ test("line series: keep starts above convert by the tax when paid from savings, 
   assert.equal(Math.round(l.points[0].keep), 112_000); assert.equal(Math.round(l.points[0].convert), 100_000);
   assert.equal(Math.round(l.points[2].convert), 121_000); assert.equal(Math.round(l.keepBeforeTax), 135_520);
   assert.equal(l.convertEnd, c.convertValue); assert.equal(l.keepEnd, c.keepValue); assert.equal(Math.round(l.keepEnd), 108_522);
-  assert.match(l.alt, /^Your money, converted or kept, over 2 years at 10% a year\. Convert: the Roth grows from \$100,000 to \$121,000\. Keep: starts at \$112,000 and grows to \$135,520, then drops to \$108,522 after tax when you withdraw\.$/);
+  assert.match(l.alt, /^Converting wins if your tax rate when you withdraw is above about 12\.0%\. Over 2 years at 10% a year\. Convert: taxed when you convert, \$12,000 from savings; the Roth grows from \$100,000 to \$121,000\. Keep: the Traditional IRA plus savings kept starts at \$112,000 and grows to \$135,520, then drops to \$108,522 after tax when you withdraw\.$/);
   const i = lineSeries(convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false }));
   assert.equal(Math.round(i.points[0].convert), 88_000); assert.equal(Math.round(i.points[0].keep), 100_000); assert.equal(Math.round(i.keepBeforeTax), 121_000); assert.equal(Math.round(i.keepEnd), 94_380);
   assert.equal(lineSeries(convertOrKeep({ amount: 100_000, tax: 12_000, years: 0, growth: 0.1, withdrawRate: 0.2 })).points.length, 1);
@@ -234,6 +226,27 @@ test("the income, gains and withdrawal tips", () => {
   assert.match(GAINS_TIP, /^Dollars, not a rate:/); assert.match(WITHDRAW_TIP, /Required withdrawals from your traditional IRA start at 73 \(75 if born in 1960 or later\), Social Security/);
 });
 
-test("the savings-growth tip says it is a tax rate, not a return", () => {
-  assert.match(SAVINGS_TIP, /^If you don't convert, the money you'd have paid in tax stays in your savings, invested\./); assert.match(SAVINGS_TIP, /We use 15%.*It's a tax rate, not a return\.$/);
+test("the savings are taxed at the gains rate that goes with the withdrawal rate: 0% up to 12%, 15% from 22% to 35%, 20% from 37%", () => {
+  for (const [rate, g] of [[0, 0], [0.10, 0], [0.12, 0], [0.22, 0.15], [0.24, 0.15], [0.35, 0.15], [0.37, 0.20], [0.40, 0.20]]) assert.equal(gainsRateFor(rate), g, `${rate}`);
+  // $100,000, $12,000 tax from savings, 2 years at 10%: at 10% (gains 0%) the savings keep all 14,520, so keep = 121,000 x 0.90 + 14,520 = 123,420 and keeping wins by 2,420
+  const low = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.10 });
+  assert.equal(low.gainsRate, 0); assert.equal(Math.round(low.keepValue), 123_420); assert.equal(Math.round(low.diff), -2_420); assert.equal(low.better, "keep");
+  // at 37% (gains 20%): 121,000 x 0.63 = 76,230, plus 14,520 - 20% x 2,520 = 14,016, so 90,246
+  const high = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.37 });
+  assert.equal(high.gainsRate, 0.20); assert.equal(Math.round(high.keepValue), 90_246);
+  assert.match(savingsTip(0.15), /^If you don't convert, the money you'd have paid in tax stays in your savings, invested\. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: 15% here, the gains rate that goes with your tax rate when you withdraw\.$/);
+  assert.match(savingsTip(0), /gain: 0% here,/); assert.match(savingsTip(0.2), /gain: 20% here,/);
+  assert.match(PAY_TIP, /^Yes: you pay the conversion's tax from cash outside the Traditional IRA, so the whole amount reaches the Roth\. No: the tax is held back/);
+});
+test("with gains above $0, the Fills snaps and All give the right total (ordinary income fills the brackets first, gains stack on top)", () => {
+  // MFJ 2026, $60,000 other income, $40,000 of gains, $300,000 of IRAs. Alone: taxable 27,800 ordinary (2,840 tax), the gains sit under the 0% limit.
+  const base = { year: "2026", status: "mfj", ordinary: 60_000, gains: 40_000 };
+  const snaps = snapPoints({ year: "2026", status: "mfj", ordinary: 60_000 }, 300_000), fill12 = snaps.find((s) => s.key === "b1");
+  assert.equal(fill12.amount, 73_000);  // 32,200 + 100,800 - 60,000: the snaps follow the ordinary bracket, gains do not move them
+  // Fills 12%: ordinary taxable 100,800 = 2,480 + 9,120 = 11,600, and the 40,000 of gains are now above the 98,900 limit: 15% = 6,000. Extra = 17,600 - 2,840 = 14,760
+  const r = convert({ ...base, amount: 73_000 });
+  assert.equal(Math.round(r.extra), 14_760); assert.equal(r.with.rate, 0.12); assert.equal(Math.round(r.lostZero), 40_000);
+  // All: 327,800 taxable = 2,480 + 9,120 + 24,332 + 27,936 = 63,868, plus 6,000 on the gains, less 2,840 = 67,028
+  const all = convert({ ...base, amount: 300_000 });
+  assert.equal(Math.round(all.extra), 67_028); assert.equal(Math.round(all.without.tax), 2_840); assert.equal(Math.round(all.with.tax), 69_868);
 });

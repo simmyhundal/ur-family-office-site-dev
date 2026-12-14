@@ -86,9 +86,11 @@
 .ml-line.convert, .ml-dot.convert { stroke: var(--mix); } .ml-dot.convert { fill: var(--mix); }
 .ml-line.keep, .ml-step.keep, .ml-dot.keep { stroke: var(--bench); } .ml-dot.keep { fill: var(--bench); }
 .ml-step { stroke-width: 2.5; stroke-dasharray: 4 3; }
-.ml-end { font-size: 12px; fill: var(--ink-2); } .ml-end .ml-val { font-weight: 700; font-size: 13px; }
-.ml-end.convert .ml-val { fill: var(--mix); } .ml-end.keep .ml-val { fill: var(--bench); }
-.ml-steplab { fill: var(--ink); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.ml-end { font-size: 13px; font-weight: 700; }
+.ml-end.convert, .ml-steplab.convert { fill: var(--mix); } .ml-end.keep, .ml-steplab.keep { fill: var(--bench); }
+.ml-ring { fill: var(--bg); stroke-width: 2.5; } .ml-ring.convert { stroke: var(--mix); }
+.ml-step.convert { stroke: var(--mix); }
+.ml-steplab { font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 .roth .field .lbl label { display: inline; }
 
 /* Legend under the line chart, one line per piece. The slider sits in the results and is never blurred. */
@@ -98,3 +100,5 @@
 .rh-block.blur, .rh-adjust.blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; }
 .rh-amount.rh-block { margin-top: 28px; }
 #f-out .rt-tip { margin-top: 8px; }
+.sv-keep, .rh-legend i.sv-keep { background: var(--bench); }
+.rh-cta .btn { display: inline-block; padding-top: 12px; padding-bottom: 12px; }
