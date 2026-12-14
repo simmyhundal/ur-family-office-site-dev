@@ -47,3 +47,12 @@
 .rh-fine ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
 .rh-cta { margin: 28px 0 56px; }
 @media (max-width: 559px) { .rh-answer h2 { font-size: 1.35rem; } }
+
+/* Phones: the answer (headline and bar) comes first, the three questions right under it, so the demo opens on a result. */
+@media (max-width: 559px) {
+  .roth .wrap.narrow { display: flex; flex-direction: column; }
+  .rh-answer { order: -1; margin-top: 8px; }
+  .rh-form { margin-top: 18px; }
+  .roth .page-head .sub { display: none; }
+  .roth .page-top { padding-bottom: 0; }
+}
