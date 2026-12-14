@@ -179,7 +179,7 @@ export const METHOD = [
   "After-tax money in IRAs (Form 8606) makes part of an IRA conversion tax-free by the pro-rata rule: after-tax money divided by all your traditional, SEP and SIMPLE IRA balances. A 401(k) conversion is taxed in full.",
   "Old 401(k)s count in the balance. You can usually roll an old 401(k) into an IRA first, or convert inside the plan to a Roth 401(k); the tax works the same way.",
   "Backdoor Roth: putting money you didn't deduct into a traditional IRA, then converting it. Enter that money under After-tax money. If you also hold pre-tax IRA money, the IRS taxes each conversion in proportion (the pro-rata rule), and this tool does the same.",
-  "Convert or keep: both paths grow at the yearly growth you give, to the year you withdraw. Keeping is taxed at one flat rate on withdrawal; converting is tax-free. Tax paid from outside stays invested and its growth is taxed at 15%.",
+  "Convert or keep: both choices grow at the same yearly rate until you withdraw. Kept money is taxed at your withdrawal rate; converted money comes out tax-free. If you pay the tax from savings, the keep side holds onto that cash instead, invested, with its growth taxed at 15%.",
   "Next year: the same amount, converted at next year's income and tables. It compares the tax on the conversion only, not anything else that differs between the years.",
 ];
 export const DISCLAIMER = "Information, not tax advice. Nothing is converted, stored or sent anywhere.";
