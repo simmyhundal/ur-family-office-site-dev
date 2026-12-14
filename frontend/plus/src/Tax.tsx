@@ -2,7 +2,7 @@
 // Read-only: nothing is sold or proposed. A figure the exports cannot give is shown as not available, never guessed.
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ChoiceGate} from './ui/ChoiceGate';
-import {useDefinitions} from './ui/definitions';
+import {useDefinitions,Info,Term} from './ui/definitions';
 import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
@@ -80,6 +80,8 @@ function Room({r,inv}:{r:Rate;inv:Income}){
  </Card>;
 }
 
+/** What to keep out of every account for 30 days after a sale: the fund itself, then funds on the same index. Shown in a tooltip (Wash sale), not under the holding. */
+const avoid=(l:LossLot)=>l.avoid&&l.avoid.length>0?`Avoid buying for 30 days: ${l.avoid.join(', ')}${l.avoid.length>1?' (same index)':''}`:'';
 function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:string}){
  const c=useMemo(()=>compute(r,inv),[r,inv]),TOTAL=c.total,[on,setOn]=useState<Set<string>>(new Set());
  if(lots==null)return <NotAvailable label="If you sold at a loss">Your exports do not list tax lots with purchase dates, so lot-by-lot losses are not available.</NotAvailable>;
@@ -94,11 +96,10 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
    <div className="wi-hd" aria-hidden="true"><span/><span>Holding</span><span>Loss</span><span>Tax saved</span></div>
    {lots.map((l,i)=><label className="ui-check-row" data-tone="portfolio" key={l.lotId}>
     <input type="checkbox" checked={on.has(l.lotId)} onChange={e=>setOn(s=>{const t=new Set(s);if(e.target.checked)t.add(l.lotId);else t.delete(l.lotId);return t;})}/>
-    <span><span className="wi-nm">{l.symbol}</span><small>{l.detail}<span className="lossm">{` · loss ${dollars(l.loss)}`}</span></small>
-     {l.avoid&&l.avoid.length>0&&<small className="wi-avoid">{`Avoid buying for 30 days: ${l.avoid.join(', ')}${l.avoid.length>1?' (same index)':''}`}</small>}</span>
+    <span><span className="wi-nm">{l.symbol}{!l.wash&&avoid(l)&&<Info title="Wash sale">{avoid(l)}</Info>}</span><small>{l.detail}<span className="lossm">{` · loss ${dollars(l.loss)}`}</span></small></span>
     <span className="num loss">{`−${dollars(l.loss)}`}</span>
     {l.wash||Math.round(cuts[i])<1?<span className="num zero">$0 this year</span>:<span className="num save">{`saves ${dollars(cuts[i])}`}</span>}
-    {l.wash&&<span className="ui-status wi-warn" data-kind="estimated"><b data-def="wash" tabIndex={0}>Wash sale.</b>{` ${l.wash}`}</span>}</label>)}
+    {l.wash&&<span className="ui-status wi-warn" data-kind="estimated">{avoid(l)?<Term title="Wash sale" body={avoid(l)}><b>Wash sale.</b></Term>:<b data-def="wash" tabIndex={0}>Wash sale.</b>}{` ${l.wash}`}</span>}</label>)}
   </div>
   <div className="wi-sum" aria-live="polite" aria-atomic="true"><span className="ui-label">{`Estimated ${year?`${year} `:''}tax`}</span>
    <div className="wi-ba">{cut>=0.5?<><s><span className="ui-sr">was </span>{dollars(TOTAL)}</s><span aria-hidden="true">→</span><b><span className="ui-sr">now </span>{dollars(after)}</b></>:<b>{dollars(TOTAL)}</b>}</div>
@@ -210,14 +211,17 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
 const shares=(q:number)=>String(+q.toFixed(4));
 /** Issue 757: this year's realized gains and each holding's lots with purchase date, cost and term. Estimated unless Fidelity's own closed-lot file is present. */
 function Lots({data}:{data:TaxData}){
- const rz=data.investment?.realized,rows=data.gains.accounts.flatMap(a=>a.holdings.filter(h=>h.lots&&h.lots.length).map(h=>({a:a.label,h}))),
-  flags=[...(rz?.flags??[]),...data.gains.accounts.flatMap(a=>a.lotsFlags??[]).filter(f=>!rz?.flags.some(x=>x.endsWith(f)))];
+ const inv=data.investment,rz=inv?.realized,rows=data.gains.accounts.flatMap(a=>a.holdings.filter(h=>h.lots&&h.lots.length).map(h=>({a:a.label,h}))),
+  // One source of truth (owner, 2026-12-13): when the estimate above runs on the year-to-date figures from the tax-year file and the activity history finds no sale this year to rebuild, this card shows those same figures, not a $0 from a history that has nothing to say. A rebuild that did count sales keeps its own figures and its first-in-first-out note.
+  fromFile=!!inv&&!!rz&&rz.count===0&&inv.shortTerm!=null&&inv.longTerm!=null&&inv.sources?.shortTerm!=='history'&&inv.sources?.longTerm!=='history',
+  flags=[...(rz?.flags??[]),...data.gains.accounts.flatMap(a=>a.lotsFlags??[]).filter(f=>!rz?.flags.some(x=>x.endsWith(f)))].filter(f=>!(fromFile&&/first in first out/.test(f)));
  if(!rz&&!rows.length)return <NotAvailable label="Realized gains and lots">Your exports do not list tax lots. Add Fidelity’s Realized Gain/Loss download or an activity history to see them.</NotAvailable>;
- const sold=rz&&rz.covered?`Realized so far in ${rz.year}: ${rz.shortTerm<0?'−':''}${dollars(Math.abs(rz.shortTerm))} short-term, ${rz.longTerm<0?'−':''}${dollars(Math.abs(rz.longTerm))} long-term`:`Realized gains for ${rz?rz.year:'this year'} are not available`;
+ const st=fromFile?inv!.shortTerm!:rz?.shortTerm??0,lt=fromFile?inv!.longTerm!:rz?.longTerm??0,year=rz?.year??'';
+ const sold=fromFile||(rz&&rz.covered)?`Realized so far in ${year}: ${st<0?'−':''}${dollars(Math.abs(st))} short-term, ${lt<0?'−':''}${dollars(Math.abs(lt))} long-term`:`Realized gains for ${year||'this year'} are not available`;
  const lot=(l:OpenLot,i:number)=><tr key={i}><td>{l.acquired?formatDate(l.acquired,'day'):'Not in your history'}</td><td>{shares(l.quantity)}</td><td>{l.cost==null?'—':dollars(l.cost)}</td>
   <td data-direction={l.gain==null?undefined:l.gain<0?'down':'up'}>{l.gain==null?'—':`${l.gain<0?'':'+'}${dollars(l.gain)}`}</td><td>{TERM[l.term]}</td></tr>;
  return <Card data-label="Realized gains and lots"><Takeaway>{sold}</Takeaway>
-  {rz&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (no cost in your history)`:''}.`}</p>}
+  {fromFile?<p className="ui-caption">The same year-to-date figures as Tax this year, above.</p>:rz&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (no cost in your history)`:''}.`}</p>}
   {flags.map(f=><StatusMessage key={f} kind="estimated">{f}</StatusMessage>)}
   {rows.length>0&&<Disclosure variant="card" title={`Lots in ${rows.length} holding${rows.length===1?'':'s'}`}>
    {rows.map(({a,h})=><div key={`${a}${h.symbol}`}><p className="ui-caption"><b>{h.symbol}</b>{` · ${a} · ${TERM[h.term]}`}{h.lotsNote?` · ${h.lotsNote}`:''}</p>

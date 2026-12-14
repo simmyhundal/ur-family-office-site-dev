@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectedStats,selectedRisk,latestValue,type Entity,type DetailsData} from '../src/details-model';
+import {selectedStats,selectedRisk,latestValue,mixLine,BENCHMARK_MIX,type Entity,type DetailsData} from '../src/details-model';
 const stats={value:200,irr:.1,excess:.02,bench_irr:.08,bench_end:190,twr:.09,sharpe:.7,dd:-.1};
 const entity:Entity={label:'Example account',kind:'account',months:['2025-01-01','2026-01-01'],values:[100,200],bench:[100,190],windows:{inception:stats,'1y':stats},bm:{ALT:{inception:{bench_irr:.12,excess:-.02,bench_end:220,bench:[100,220]},'1y':{bench_irr:.12,excess:-.02,bench_end:220,bench:[100,220]}}}};
 test('existing account figures stay fixed while selected benchmark changes',()=>{
@@ -97,18 +97,35 @@ test('Details risk chart: short axis title, source and estimated said once in Fi
  assert.match(fine,/Source: <\/span>monthly values rebuilt from your account histories; IDX month-end prices\./);
  assert.match(fine,/Estimated: .*interpolated balances can understate risk/);
  assert.equal((h.match(/monthly values rebuilt/g)??[]).length,1);
- const table=h.slice(h.indexOf('details-table'),h.indexOf('details-excess'));
+ const table=h.slice(h.indexOf('details-table'),h.indexOf('details-risk'));
  assert.doesNotMatch(table,/Covers /);assert.doesNotMatch(table,/Each account from its own first record/);
  assert.match(render('inception').slice(h.indexOf('details-table')),/Each account from its own first record/);
 });
 
-// Issue 672: the takeaway above the excess bars names the account furthest behind its benchmark, not the best one.
-test('Excess IRR takeaway names the worst account against its benchmark (issue 672)',()=>{
+// The separate Excess IRR bar chart is gone (owner, 2026-12-13): the Excess column draws its own bars, signed, on one shared scale.
+test('the Excess column carries each account\'s bar on one scale, and the separate Excess IRR chart is gone',()=>{
  const win=(excess:number)=>({...stats,excess,irr:.08+excess});
- const mk=(label:string,excess:number):Entity=>({...entity,label,windows:{inception:win(excess),'1y':win(excess)}});
- const h=(es:Entity[])=>renderToStaticMarkup(React.createElement(Details,{data:{...base,entities:es} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
- const excess=(html:string)=>html.slice(html.indexOf('details-excess'),html.indexOf('details-risk')).match(/<p class="ui-takeaway"[^>]*>([^<]*)<\/p>/)![1];
- assert.match(excess(h([mk('Best IRA',.03),mk('Worst IRA',-.017),mk('Middle IRA',.004)])),/^Worst IRA is behind IDX by 1\.7% over the past year/);
- assert.doesNotMatch(excess(h([mk('Best IRA',.03),mk('Worst IRA',-.017)])),/Best IRA/);
- assert.match(excess(h([mk('Only IRA',.03),mk('Other IRA',.05)])),/^Only IRA is ahead of IDX/,'all ahead: the one least ahead');
+ const mk=(label:string,excess:number|null):Entity=>({...entity,label,windows:{inception:{...stats,...win(excess??0),excess:excess as number},'1y':{...stats,...win(excess??0),excess:excess as number}}});
+ const h=renderToStaticMarkup(React.createElement(Details,{data:{...base,entities:[mk('Best IRA',.04),mk('Worst IRA',-.02),mk('No-gap IRA',null)]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+ assert.doesNotMatch(h,/details-excess/);assert.doesNotMatch(h,/<h2[^>]*>Excess IRR/);
+ const cells=[...h.matchAll(/<span class="ui-excess-cell">(.*?)<\/span>(?:<span class="ui-bar-track[^>]*>(.*?)<\/span>)?<\/span>/g)];
+ assert.equal(cells.length,3);
+ const bar=(i:number)=>cells[i][0];
+ assert.match(bar(0),/\+4\.0%/);assert.match(bar(0),/class="up" style="width:49%;left:50%"/);   // the largest value fills half the track, to the right
+ assert.match(bar(1),/-2\.0%/);assert.match(bar(1),/class="down" style="width:24\.5%;left:25\.5%"/); // half the size, to the left, same scale
+ assert.doesNotMatch(bar(2),/ui-bar-track/);                                                       // no figure, no bar
+ assert.match(bar(0),/aria-hidden="true"/);                                                        // the number stays the text
+});
+
+test('ROI per account shows the account\'s asset mix and the benchmark\'s, one short line each; none when the account has no holdings',()=>{
+ assert.equal(mixLine({us_stock:.8314,bonds:.1686}),'83% US stocks · 17% bonds');
+ assert.equal(mixLine({us_stock:.5,intl_stock:.3,cash:.2,other:.001}),'50% US stocks · 30% international stocks · 20% cash');
+ assert.equal(mixLine({balanced:1}),'100% balanced fund');assert.equal(mixLine(undefined),'');assert.equal(mixLine({}),'');
+ assert.equal(BENCHMARK_MIX.SPY,'100% US stocks');
+ const mk=(by?:Record<string,number>):Entity=>({...entity,label:'Test IRA',holdings:by?{by_class:by}:undefined});
+ const h=(e:Entity,b='SPY')=>renderToStaticMarkup(React.createElement(Details,{data:{...base,benchmark:b,benchmarks:[[b,b]],entities:[e]} as never,benchmark:b,period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+ const html=h(mk({us_stock:.8,bonds:.15,cash:.05}));
+ assert.match(html,/<p class="ui-caption ui-mix"><span><b>Test IRA<\/b> 80% US stocks · 15% bonds · 5% cash<\/span><span><b>SPY<\/b> 100% US stocks<\/span><\/p>/);
+ assert.ok(!h(mk()).includes('ui-mix'));
+ assert.ok(!h(mk({us_stock:1}),'IDX').includes('<b>IDX</b>'),'a benchmark with no known mix shows no line');
 });

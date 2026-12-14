@@ -15,6 +15,8 @@ export type Entity = {
   /** A stock-plan account (RSUs, issue 552): the holding in the family block (`family.stock`) it stands for. */stock?: { p: string; ticker: string };
   statement_value?: number; as_of?: string; stale?: string | boolean; unreconciled?: string | boolean;
   windows?: Record<string, Stats | null>; bm?: Record<string, Record<string, AltStats | null>>;
+  /** What the account holds, by asset class, as shares of its value (src/ufo/performance/holdings.py `summarize`); absent for an account with no holdings list. */
+  holdings?: { by_class?: Record<string, number> };
   estimated?: boolean[]; months?: string[] | null; values?: number[] | null; bench?: number[]; start?: string; note?: string;
 };
 export type RiskPoint = { label: string; kind: string; gk?: string; vol: number; ret: number; sharpe: number | null; exact?: boolean; estimated?: boolean; accounts?: number };
@@ -50,3 +52,13 @@ export function selectedRisk(data: DetailsData, period: PeriodKey, benchmark: st
 export function latestValue(entity:Entity):number|null{
  return entity.statement_value??entity.windows?.inception?.value??null;
 }
+
+/** The plain words for an asset class, in the order a reader looks for them. */
+const MIX_WORDS: [string, string][] = [['us_stock', 'US stocks'], ['intl_stock', 'international stocks'], ['global_stock', 'world stocks'], ['balanced', 'balanced fund'], ['bonds', 'bonds'], ['cash', 'cash'], ['annuity', 'fixed annuity'], ['other', 'other'], ['unclassified', 'unclassified']];
+/** One short line: what an account is made of, "83% US stocks · 17% bonds" (whole percents, largest first, under 0.5% left out). Empty when the account has no holdings by class. */
+export function mixLine(byClass: Record<string, number> | undefined | null): string {
+  if (!byClass) return '';
+  return MIX_WORDS.map(([k, w]) => ({ w, v: Math.round((byClass[k] ?? 0) * 100) })).filter(x => x.v >= 1).sort((a, b) => b.v - a.v).map(x => `${x.v}% ${x.w}`).join(' · ');
+}
+/** What each benchmark fund is made of, for the line beside the benchmark. Only funds whose mix is a fact of the fund; others show nothing. */
+export const BENCHMARK_MIX: Record<string, string> = { SPY: '100% US stocks', VTI: '100% US stocks', QQQ: '100% US stocks', VT: '100% world stocks', AOR: '60% stocks · 40% bonds' };

@@ -2,7 +2,8 @@
 // account replay on the right. Information, not advice. Nothing here places orders or moves money; draft trades are read-only.
 import {useState} from 'react';
 import {AdoptionTracking} from './AdoptionTracking';
-import {WhatIf,WHATIF_FINE_PRINT} from './WhatIf';
+import {WhatIf,WHATIF_FINE_PRINT,demoWhatIfMixes} from './WhatIf';
+import {isPublicDemo} from './ui/demo';
 import type {WhatIfData,WhatIfAsset} from './whatif-model';
 import {ChoiceGate,GhostOutput} from './ui/ChoiceGate';
 import {Card,CardHeader,CardStack,PageHeader,SplitLayout,SelectField,CheckRow,Disclosure,StatusMessage,DataTable,AllocationBreakdown,Metric,MetricPair,ComparisonSummary,DataCoverage} from './ui/components';
@@ -128,7 +129,7 @@ export function NextSteps({data,benchmark,initial,blank}:{data:NextData;initial?
  // The Fine print's Cash flow (issue 494) is drawn by the What if card into this slot.
  const [flowSlot,setFlowSlot]=useState<HTMLElement|null>(null);
  const onAsset=(a:WhatIfAsset)=>{if(a.kind==='account'){const acct=a.id.replace(/^account-/,'');if(accounts.some(x=>x.id===acct))setChosen([acct]);}};
- const card=whatif?<WhatIf data={whatif} mixes={list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot} bench={data}/>:null;
+ const card=whatif?<WhatIf data={whatif} mixes={isPublicDemo(data)?demoWhatIfMixes(list):list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot} bench={data}/>:null;
  // Looking ahead's Fine print is part of its outputs: hidden until "Show results" (issue 495).
  const fine=!whatif||mode==='back'||shown;
  if(!n&&!whatif)return null;

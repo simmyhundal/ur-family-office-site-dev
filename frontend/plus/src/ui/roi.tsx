@@ -8,6 +8,7 @@ import {Card,Metric,MetricPair,ComparisonSummary,StatusMessage,SelectField,Takea
 import {ShareAction,type ShareSpec} from './share';
 import {TimeSeriesChart,type ChartColumn,type ChartMark} from './charts';
 import {money,percent,ratio} from './format';
+import {isPublicDemo} from './demo';
 import {IrrInfo,BenchmarkInfo,Info} from './definitions';
 
 export type RoiChart={dates:string[];own:(number|null)[];bench?:(number|null)[];ownLabel:string;benchLabel:string;ownKey?:string;benchKey?:string;label:string;estimated?:boolean[];quality?:'estimated';resetKey?:string;zeroBaseline?:boolean;
@@ -45,8 +46,11 @@ export type RoiProps={
 };
 export const SHARPE_DEF='Return above cash per unit of ups and downs, from monthly values. Higher is better; needs 12 months.';
 /** The benchmark picker with an (i) beside it saying what the chosen fund holds (Overview and Details share it). */
+/** Funds the public demo leaves out of the benchmark list (owner, 2026-12-13); the demo is marked by `demo` or `households` in the page data (ui/demo.ts). A hidden fund stays listed while it is the selected one. */
+export const DEMO_HIDDEN_BENCHMARKS=['BND'];
+export const benchmarkChoices=(data:{benchmarks:[string,string][]},value:string)=>isPublicDemo(data)?data.benchmarks.filter(([s])=>s===value||!DEMO_HIDDEN_BENCHMARKS.includes(s)):data.benchmarks;
 export function BenchmarkSelect({data,value,onChange,hideLabel}:{data:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>};value:string;onChange(symbol:string):void;hideLabel?:boolean}){
- return <span className="ui-benchmark-pick"><SelectField label="Benchmark" tone="benchmark" hideLabel={hideLabel} value={value} options={tupleOptions(data.benchmarks)} onChange={onChange}/><BenchmarkInfo symbol={value} data={data}/></span>;
+ return <span className="ui-benchmark-pick"><SelectField label="Benchmark" tone="benchmark" hideLabel={hideLabel} value={value} options={tupleOptions(benchmarkChoices(data,value))} onChange={onChange}/><BenchmarkInfo symbol={value} data={data}/></span>;
 }
 export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,afterFigures,chart,benchFocus=false,noBench=false}:RoiProps){
  const [hover,setHover]=useState(false),[pinned,setPinned]=useState(false),engaged=hover||pinned;

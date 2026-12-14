@@ -27,6 +27,9 @@ const ROLE:Record<Key,Role>={keep:'portfolio',dest:'proposal',spy:'benchmark'};
 /** Each assumptions section's small kicker over the choice's name (issue 556). */
 const KICKER:Record<Key,string>={keep:'Asset to sell',dest:'Asset to buy',spy:'Compared with'};
 const SPY_KEY='fixed:SPY-100';
+/** The public demo's "Asset to buy" leaves out every mix that holds bonds, and the bond funds themselves (owner, 2026-12-13): the single-fund stock options, QQQ, IXN and AOR stay. */
+export const BOND_FUNDS=['BND','BNDW'];
+export const demoWhatIfMixes=<T extends Pick<Mix,'weights'>>(mixes:T[])=>mixes.filter(m=>!Object.keys(m.weights).some(f=>BOND_FUNDS.includes(f)));
 const short=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(a/1e6).toFixed(2)+'M':'$'+Math.round(a/1e3)+'K';};
 const pct=(r:number)=>(r*100).toFixed(1)+'%';
 export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
@@ -81,7 +84,7 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,sheltered=!!asset.sheltered;
  // Taking money out of a retirement account to buy a property is not modelled, so the S&P 500 stands in for residential there (issue 681).
  // A home you will live in (the first-home story) is the residential purchase with `primary` on; an asset that carries `buy` opens on it.
- const want=pick||(asset.buy?HOME:RES),sellable=!(sheltered&&(want===RES||want===HOME)),live=want===HOME&&sellable,dest=!sellable?(mixes.some(m=>m.key===SPY_KEY)?SPY_KEY:mixes[0]?.key??SPY_KEY):live?RES:want,mix=mixes.find(m=>m.key===dest);
+ const want=(pick&&(pick===RES||pick===HOME||mixes.some(m=>m.key===pick))?pick:'')||(asset.buy?HOME:RES),sellable=!(sheltered&&(want===RES||want===HOME)),live=want===HOME&&sellable,dest=!sellable?(mixes.some(m=>m.key===SPY_KEY)?SPY_KEY:mixes[0]?.key??SPY_KEY):live?RES:want,mix=mixes.find(m=>m.key===dest);
  const buyDef=live?asset.buy:undefined;
  const shelterNote=sheltered?<p className="ui-caption">{SHELTERED_NOTE}</p>:null;
  const pasts=asset.past??[],past=mode==='back'?(pasts.find(p=>String(p.back)===back)??pasts[0]):undefined;
@@ -201,8 +204,8 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  const cell=(k:Key,t:Test,has=true)=>{const v=tests[k][t];if(v==null||!has)return <td key={k}>—</td>;
   const figure=<Term title={`${label[k]}: ${ROWS[t].toLowerCase()}`} body={used(k,t)}>{money(v)}</Term>;
   return <td key={k}>{t==='mid'?<b>{figure}</b>:<>{figure}<span className="ui-caption ui-whatif-delta"> {v>=tests[k].mid?'+':'−'}{short(v-tests[k].mid)}</span></>}</td>;};
- // Base assumptions (issue 735) show open with no heading: growth for each choice, the sale's tax (federal long-term rate, NIIT, state rate)
- // and, for a residential destination, the price, the cash down and the rent. Everything else (loan, rate, term, costs, rent on the kept
+ // Base assumptions (issue 735) show open with no heading: growth for each choice and, for a residential destination, the price, the cash down
+ // and the rent. Everything else (the sale's tax: federal long-term rate, NIIT, state rate, moved here 2026-12-13; loan, rate, term, costs, rent on the kept
  // asset, dividends, the rent tax and the rest of the shared levers) sits in the collapsed "Advanced assumptions" section below them.
  const growthEffect=(k:Key)=>live&&(k==='dest'||k==='spy')?effect(-.1,.15,growth[k].mid,`${k==='dest'?'the home’s':'the S&P 500’s'} growth from −10% to 15%`,x=>({inp:inp0,...(k==='dest'?{home:x}:{spy:x})})):null;
  const growthField=(k:Key)=><SliderField effect={growthEffect(k)} info={<Info title={label[k]}>{source[k]!.from?`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)}, 10th–90th percentile of rolling 10-year returns, ${source[k]!.from.slice(0,4)}–${source[k]!.to?.slice(0,4)}.`:`${source[k]!.label??''}: ${pct(source[k]!.lo)}–${pct(source[k]!.hi)} a year.`}</Info>} label="Growth a year, middle case" name={`${label[k]}: growth a year, middle case`} tone={ROLE[k] as Tone} value={growth[k].mid*100} unit="%" min={-10} max={15} step={.1} onChange={x=>setMids({...mids,[k]:x/100})}/>;
@@ -249,16 +252,16 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  const assumptions=<>
   <div className="ui-whatif-levers">
    {keys.map(baseGroup)}
-   {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax on sale</span></legend>
-    <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500, and to the S&P 500’s dividends each year.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
-    <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale, S&P 500 dividends and rent after costs, when income is above $250K filing jointly ($200K single).</Info></>}/>
-    {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option, to the S&P 500’s dividends each year and to rent, after running costs, in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>,undefined,effect(0,.15,tax.state,'state rates from 0% to 15%',x=>({inp:{...inp0,tax:{...tax,state:x}}})))}
-   </fieldset>}
   </div>
   {!advOpen&&<p className="ui-whatif-more"><button type="button" className="ui-link-button" aria-expanded={false} onClick={()=>setAdvOpen(true)}>Want to fine-tune the What if forecast further?</button></p>}
   <Disclosure title="Advanced assumptions" variant="section" open={advOpen} onOpenChange={setAdvOpen}>
    <div className="ui-whatif-levers">
     {keys.map(advGroup)}
+    {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax on sale</span></legend>
+     <SelectField label="Federal long-term rate" info={<Info title="Federal long-term rate">Federal tax on long-term gains, applied when selling either property or the S&P 500, and to the S&P 500’s dividends each year.</Info>} value={String(tax.federal)} onChange={v=>setTax({...taxNow,federal:+v})} options={[{value:'0.15',label:'15%'},{value:'0.2',label:'20%'}]}/>
+     <CheckRow tone="neutral" checked={tax.niit>0} onChange={on=>setTax({...taxNow,niit:on})} title={<>NIIT 3.8%<Info title="Net investment income tax">An extra 3.8% federal tax on investment income, including gains on sale, S&P 500 dividends and rent after costs, when income is above $250K filing jointly ($200K single).</Info></>}/>
+     {pctField('State rate',tax.state,v=>setTax({...taxNow,state:v}),[0,15,.1],'neutral',<Info title="State rate">{`Applies to the gain on sale in every option, to the S&P 500’s dividends each year and to rent, after running costs, in both property choices. ${pct(d.tax.state)} is a flat placeholder.`}</Info>,undefined,effect(0,.15,tax.state,'state rates from 0% to 15%',x=>({inp:{...inp0,tax:{...tax,state:x}}})))}
+    </fieldset>}
     {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
      <SelectField label={live?'Federal tax bracket':'Federal rate on rent'} info={live?<Info title="Federal tax bracket">{`The federal rate on your last dollar of income. If the loan interest and property tax (property tax up to ${money(SALT_CAP)}, interest on the first ${money(MORTGAGE_DEBT_CAP)} of the loan) come to more than your standard deduction, the excess is taken off your income, so it saves this rate on it. Also the rate that cash you keep is taxed at. A placeholder bracket; pick yours.`}</Info>:<Info title="Federal rate on rent">Federal income tax on rent, in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation. A loss is carried forward or credited, as Rental losses says. A placeholder bracket; pick yours.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[...(live?[{value:'0.12',label:'12%'},{value:'0.22',label:'22%'}]:[]),{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
      {!live&&<p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${seg?' With Cost segregation on, depreciation on the short-life parts is taxed as ordinary income at the rate on rent instead.':''}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>}
