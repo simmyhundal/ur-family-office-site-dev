@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>About · Ur Family Office</title>
-<meta name="description" content="Who built UFO, why, and where your numbers stay.">
+<meta name="description" content="Who built UFO, why, and where your numbers stay." data-tpl-content="Who built {product}, why, and where your numbers stay.">
 <meta name="theme-color" content="#f7f7fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b1c" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="../img/favicon.svg">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ur Family Office">
 <meta property="og:title" content="About · Ur Family Office">
-<meta property="og:description" content="Who built UFO, why, and where your numbers stay.">
+<meta property="og:description" content="Who built UFO, why, and where your numbers stay." data-tpl-content="Who built {product}, why, and where your numbers stay.">
 <meta property="og:url" content="https://simmyhundal.github.io/ur-family-office-site/about/">
 <meta property="og:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="Ur Family Office: a higher view of your money">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="About · Ur Family Office">
-<meta name="twitter:description" content="Who built UFO, why, and where your numbers stay.">
+<meta name="twitter:description" content="Who built UFO, why, and where your numbers stay." data-tpl-content="Who built {product}, why, and where your numbers stay.">
 <meta name="twitter:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <!-- /link preview -->
 <link rel="stylesheet" href="../style.css">
@@ -47,12 +47,12 @@
       <span class="eyebrow">Why I built this</span>
       <h2 id="founder-h"><span id="founder-name">Simmy Hundal</span></h2>
       <p class="role">Founder</p>
-      <p>I wanted to know whether my investments were really doing well, or just rising with everything else. Spreadsheets and guesswork couldn’t tell me, so I built UFO.</p>
+      <p>I wanted to know whether my investments were really doing well, or just rising with everything else. Spreadsheets and guesswork couldn’t tell me, so I built <span data-product-name>UFO</span>.</p>
       <p>Now it’s yours too: feel informed about your money, not intimidated by it.</p>
     </div>
   </section>
-  <p class="legal-name reveal" id="legal-name">UFO is a service of Mycorrhiza Partners LLC DBA Ur Family Office.</p>
-  <p class="reveal"><span data-plan-name="free">Free</span> runs in your browser; <span data-plan-name="family">Family</span> runs on your Mac. Neither uploads your numbers or moves money. Samples are invented, with real prices. See <a href="../privacy/">Privacy</a> and <a href="../terms/">Terms</a>, or <a href="../try/?sample=1">try the sample portfolio</a>.</p>
+  <p class="legal-name reveal" id="legal-name"><span data-product-name>UFO</span> is a service of Mycorrhiza Partners LLC DBA Ur Family Office.</p>
+  <p class="reveal"><span data-plan-name="free">Free</span> runs in your browser; <span data-plan-name="family">UFO Family</span> runs on your Mac. Neither uploads your numbers or moves money. Samples are invented, with real prices. See <a href="../privacy/">Privacy</a> and <a href="../terms/">Terms</a>, or <a href="../try/?sample=1">try the sample portfolio</a>.</p>
 </div>
 </main>
 <footer class="site-foot"><div class="wrap foot-grid">
@@ -71,7 +71,7 @@ const $ = (id) => document.getElementById(id), f = cfg.founder;
 if (f.name) { $("founder-name").textContent = f.name; $("founder-photo").alt = f.name; }
 if (f.photo) $("founder-photo").src = "../" + f.photo;
 if (f.linkedin) { const a = document.createElement("a"); a.className = "li"; a.href = f.linkedin; a.rel = "noopener noreferrer"; a.textContent = "Connect on LinkedIn"; $("founder-name").closest("div").append(a); }
-$("legal-name").textContent = `UFO is a service of ${cfg.legal_name}.`;
+$("legal-name").textContent = `${cfg.product_name} is a service of ${cfg.legal_name}.`;
 </script>
 <script type="module" src="../js/chrome.mjs"></script>
 </body>

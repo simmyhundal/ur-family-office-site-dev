@@ -2,11 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { growth, paidFutureValue, worthModel, worthText, faqHtml, fill, pctLabel, signedMoney } from "../../site/js/worth.mjs";
+import { growth, paidFutureValue, worthModel, worthText, faqHtml, fill, pctLabel, signedMoney, keyHtml } from "../../site/js/worth.mjs";
+import { displayPlans } from "../../site/js/config.mjs";
 
 const site = new URL("../../site/", import.meta.url);
 const data = JSON.parse(await readFile(new URL("data/plans.json", site), "utf8"));
-const family = data.plans.find((p) => p.id === "family");
+const siteJson = JSON.parse(await readFile(new URL("data/site.json", site), "utf8"));
+// As the pricing page shows it: the displayed name is product name + "Family" (site.json product_name, plans.json display).
+const family = displayPlans(data.plans, siteJson.product_name).find((p) => p.id === "family");
 const code = (await readFile(new URL("js/worth.mjs", site), "utf8")) + (await readFile(new URL("pricing/index.html", site), "utf8"));
 const near = (a, b, tol = 1e-6) => assert.ok(Math.abs(a - b) < tol, `${a} vs ${b}`);
 const unq = (s) => s.replace(/&#39;/g, "'");
@@ -28,6 +31,7 @@ test("worthModel: two lines, gain, plan total; unusable inputs give null", () =>
   const m = worthModel({ start: 100000, ret: 0.05, increase: 0.01, tax: 0.2, years: 20, annual: 670 });
   near(m.today.at(-1), 100000 * 1.04 ** 20); near(m.better.at(-1), 100000 * 1.048 ** 20);
   near(m.gain, m.better.at(-1) - m.today.at(-1)); assert.equal(m.total, 13400);
+  near(m.net, m.gain - m.fv, 1e-6);  // after fees: the gain minus what the fees would have grown to
   for (const bad of [{ start: 0 }, { tax: 1.2 }, { ret: NaN }, { ret: -0.01 }, { years: 0 }])
     assert.equal(worthModel({ start: 1, ret: 0.05, increase: 0.01, tax: 0.2, years: 5, annual: 670, ...bad }), null, JSON.stringify(bad));
 });
@@ -42,14 +46,28 @@ test("worth copy comes from plans.json: title, labels, line names, result line, 
   const w = data.worth;
   assert.equal(w.title, "How much is better investing worth?");
   assert.equal(w.disclaimer, "A hypothetical illustration, not a prediction or advice.");
-  assert.deepEqual(w.defaults, { start: 100000, ret: 5, increase: 1, tax: 20, years: 20, year_options: [10, 20, 30] });
-  assert.equal(data.plans.find((p) => p.id === w.plan), family);
+  assert.deepEqual(w.defaults, { start: 100000, ret: 5, increase: 1, tax: 20, years: 20, year_options: [10, 20, 30, 40] });
+  assert.equal(w.plan, family.id);
+  for (const l of Object.values(w.labels)) assert.doesNotMatch(l, /\(\$\)|\(%|%\)/, "units sit inside the boxes, not in the labels");
+  assert.deepEqual(w.units, { start: ["$", ""], ret: ["", "%"], increase: ["", "%"], tax: ["", "%"] });
   const m = worthModel({ start: 100000, ret: 0.05, increase: 0.015, tax: 0.2, years: 20, annual: family.price_annual_usd });
   const t = worthText(w, family, { increase: 1.5, years: 20 }, m);
   assert.equal(t.better, "+1.5% a year", "the label follows the Increase input");
   assert.equal(t.today, w.line_today);
-  assert.match(t.result, /^Better investing: \+\$[\d,]+ after 20 years\. Family over 20 years: \$13,400\.$/);
-  assert.equal(t.costTip, "$670 × 20 years = $13,400. Invested at your return today after tax instead, that money would grow to $20,749.");
+  assert.match(t.result, /^\[\[\$[\d,]+ more after fees\]\] over 20 years, if you earn 1\.5% a year more\.$/, "leads with the net after fees");
+  assert.match(t.costTip, /^Better investing adds \$[\d,]+\. UFO Family costs \$670 × 20 years = \$13,400; invested at your return today after tax, that would grow to \$20,749\. After fees = \$[\d,]+ minus \$20,749\.$/);
+  assert.match(keyHtml(t.result), /^<span class="key-figure">\$[\d,]+ more after fees<\/span> over 20 years/, "the net is the site's key figure");
+  // 40 years, defaults: the net after fees, worked by hand (gain 100,000 × (1.048^40 − 1.04^40) minus the fees' future value).
+  const m40 = worthModel({ start: 100000, ret: 0.05, increase: 0.01, tax: 0.2, years: 40, annual: 670 });
+  near(m40.net, 100000 * (1.048 ** 40 - 1.04 ** 40) - (670 * 1.04 * (1.04 ** 40 - 1)) / 0.04, 1e-6);
+  assert.match(worthText(w, family, { increase: 1, years: 40 }, m40).result, /^\[\[\$105,990 more after fees\]\] over 40 years/);
+  // When fees outweigh the gain, it says so; never "−$X more".
+  const small = worthModel({ start: 20000, ret: 0.05, increase: 0.01, tax: 0.2, years: 10, annual: 670 });
+  assert.ok(small.net < 0);
+  const ts = worthText(w, family, { increase: 1, years: 10 }, small).result;
+  assert.match(ts, /^Over 10 years at 1% a year more, \[\[fees outweigh the gain by \$[\d,]+\]\]\.$/);
+  assert.doesNotMatch(ts, /−|-\$/);
+  assert.equal(keyHtml("a <b> [[x & y]]"), 'a &lt;b&gt; <span class="key-figure">x &amp; y</span>', "escaped before the key figure is added");
   for (const s of [t.better, t.today, w.title, w.line_better, w.line_today]) assert.doesNotMatch(s, /UFO/, "a calculator, not a performance claim");
   for (const s of [w.title, w.disclaimer, "Better investing", w.model_tip, ...Object.values(w.labels)]) assert.ok(!code.includes(s), `hard-coded: ${s}`);
 });
@@ -63,15 +81,18 @@ test("Good to know renders from plans.json; the first answer follows the checkou
   const { faq } = data;
   assert.equal(faq.title, "Good to know");
   assert.equal(faq.items.length, 6);
-  const html = unq(faqHtml(faq, family, false, "../"));
-  for (const it of faq.items) assert.ok(html.includes(`<h3>${it.q}</h3>`), it.q);
-  assert.match(html, /No\. Reserve Family and we'll email you when it's ready\. You pay then, on Stripe's secure page\./);
+  const html = unq(faqHtml(faq, family, false, "../", siteJson.product_name));
+  for (const it of faq.items) assert.ok(html.includes(`<h3>${it.q.replace("{product}", siteJson.product_name)}</h3>`), it.q);
+  assert.match(html, /Where does my data go\?<\/h3><p>Nowhere\. UFO runs on your computer/, "{product} filled from site.json");
+  assert.match(html, /<h3>Can UFO move my money\?<\/h3>/);
+  assert.match(unq(faqHtml(faq, family, false, "../", "Zzprod")), /<h3>Can Zzprod move my money\?<\/h3>/);
+  assert.match(html, /No\. Reserve UFO Family and we'll email you when it's ready\. You pay then, on Stripe's secure page\./);
   assert.match(html, /\$67 a month, or \$670 a year, which saves you \$134\./);
   assert.match(html, /<a href="\.\.\/signup\/">Email us<\/a> within 30 days for a full refund, no questions asked\./);
   const paid = unq(faqHtml(faq, family, true, "../"));
   assert.match(paid, /Yes, on Stripe's secure page\. If we can't deliver what you paid for, we refund you in full\./);
-  assert.doesNotMatch(paid, /Reserve Family/);
-  for (const it of faq.items) assert.ok(!code.includes(it.q), `hard-coded in the page: ${it.q}`);
+  assert.doesNotMatch(paid, /Reserve UFO Family/);
+  for (const it of faq.items) assert.ok(!code.includes(it.q.replace("{product}", "UFO")), `hard-coded in the page: ${it.q}`);
 });
 
 test("Family checkout: two Stripe buttons from site.json once set; Reserve is the fallback; the FAQ says you pay today", async () => {

@@ -342,3 +342,17 @@ test("header button opens the plan named by cta_plan; a bad value falls back to 
   assert.match(headerHtml(mergeConfig({ cta_plan: "free" }), "", "home"), /href="pricing\/#free"/);
   assert.match(headerHtml(mergeConfig({ cta_plan: "x\" onclick" }), "", "home"), /href="pricing\/#family"/);
 });
+
+test("product name: one value in site.json renames the header button, the footer line and the top tier", async () => {
+  const { displayPlans, planDisplayName } = await import("../../site/js/config.mjs");
+  const cfg = mergeConfig({ product_name: "Zzprod", cta_label: "Get {product}", footer_line: "{product} shows it." });
+  assert.equal(cfg.cta_label, "Get Zzprod"); assert.equal(cfg.footer_line, "Zzprod shows it.");
+  assert.match(headerHtml(cfg, "../", "about"), />Get Zzprod<\/a>/);
+  assert.match(footerHtml(cfg, "../", "about"), /<p>Zzprod shows it\.<\/p>/);
+  assert.equal(mergeConfig({}).cta_label, `Get ${DEFAULTS.product_name}`, "the default is filled too");
+  const plans = JSON.parse(readFileSync(new URL("../../site/data/plans.json", import.meta.url), "utf8")).plans;
+  const shown = Object.fromEntries(displayPlans(plans, "Zzprod").map((p) => [p.id, p.name]));
+  assert.equal(shown.family, `Zzprod ${NAMES.family}`, "the top tier is product name + its plan name");
+  assert.equal(shown.free, NAMES.free);
+  assert.equal(planDisplayName({ name: "$&x", display: "{product} {name}" }, "P$1"), "P$1 $&x", "no replacement patterns");
+});

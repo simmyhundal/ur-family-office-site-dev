@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pricing · Ur Family Office</title>
-<meta name="description" content="Free in your browser. Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
+<meta name="description" content="Free in your browser. UFO Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
 <meta name="theme-color" content="#f7f7fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b1c" media="(prefers-color-scheme: dark)">
 <link rel="icon" type="image/svg+xml" href="../img/favicon.svg">
@@ -14,7 +14,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ur Family Office">
 <meta property="og:title" content="Pricing · Ur Family Office">
-<meta property="og:description" content="Free in your browser. Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
+<meta property="og:description" content="Free in your browser. UFO Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
 <meta property="og:url" content="https://simmyhundal.github.io/ur-family-office-site/pricing/">
 <meta property="og:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <meta property="og:image:width" content="1200">
@@ -22,7 +22,7 @@
 <meta property="og:image:alt" content="Ur Family Office: a higher view of your money">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Pricing · Ur Family Office">
-<meta name="twitter:description" content="Free in your browser. Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
+<meta name="twitter:description" content="Free in your browser. UFO Family: every account side by side on your Mac, nothing uploaded." data-tpl-content="{free} in your browser. {family}: every account side by side on your Mac, nothing uploaded.">
 <meta name="twitter:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <!-- /link preview -->
 <link rel="stylesheet" href="../style.css">
@@ -39,8 +39,10 @@
 <div class="page-top mesh">
   <div class="wrap">
     <div class="page-head center"><span class="eyebrow">Pricing</span><h1 id="tagline" data-site="tagline">Compare past performance. Own the future.</h1></div>
-    <div class="plans" id="plans" aria-live="polite"><p class="muted">Loading plans…</p></div>
+    <div class="plans-slot">
+    <div class="plans" id="plans" aria-live="polite" aria-busy="true"><p class="sr-only">Loading plans…</p></div>
     <table class="plan-table" id="plan-table" hidden></table>
+    </div>
     <p class="tax-note muted small center" id="tax-note" hidden>Prices include tax.</p>
   </div>
 </div>
@@ -66,13 +68,14 @@
 <script type="module">import { revealOnScroll } from "../js/util.mjs"; revealOnScroll();</script>
 <script type="module" src="../js/chrome.mjs"></script>
 <script type="module">
-import { cfg } from "../js/chrome.mjs";
-import { loadJson, esc } from "../js/config.mjs";
+import { cfg, plansData } from "../js/chrome.mjs";
+import { esc, displayPlans } from "../js/config.mjs";
 import { planAction, priceLabel, mountPromo, clearanceHtml } from "../js/plans.mjs";
 import { mountWorth, faqHtml } from "../js/worth.mjs";
 const box = document.getElementById("plans"), table = document.getElementById("plan-table");
 try {
-  const all = await loadJson(new URL("../data/plans.json", import.meta.url).href);
+  const raw = await plansData;  // fetched once by chrome.mjs, alongside site.json
+  const all = { ...raw, plans: displayPlans(raw.plans, cfg.product_name) };  // displayed names: "UFO Family" (site.json product_name)
   const plans = all.plans.filter((p) => p.status !== "hidden");  // hidden plans (Plus, for now) are not sold here
   const compare = (all.compare || []).map((c) => ({ ...c, plans: c.plans.filter((id) => plans.some((p) => p.id === id)) }));
   document.getElementById("tagline").textContent = cfg.tagline;
@@ -94,7 +97,7 @@ try {
     const [st, on] = STATUS[p.status] || [p.status, ""];
     const featured = !!p.featured;  // Family (owner, 2026-12-03, issue 508): the highlighted plan
     const { a, html } = button(p, featured);
-    return `<article id="${esc(p.id)}" class="plan reveal in${featured ? " featured" : ""} plan-${esc(p.id)}" aria-label="${esc(p.name)}: ${esc(priceLabel(p))}">${featured ? '<span class="plan-badge">Start here</span>' : ""}
+    return `<article id="${esc(p.id)}" class="plan${featured ? " featured" : ""} plan-${esc(p.id)}" aria-label="${esc(p.name)}: ${esc(priceLabel(p))}">${featured ? '<span class="plan-badge">Start here</span>' : ""}
       <div class="plan-tags"><span class="plan-status${on}">${esc(st)}</span>${clearanceHtml(p)}</div><h2>${esc(p.name)}</h2>
       ${bigPrice(p)}<p class="blurb">${esc(p.blurb)}${/^[a-z-]+\/(#[a-z-]+)?$/.test(p.teaser || "") ? ` <a class="teaser" href="../${p.teaser}">See the ${esc(p.name)} demo →</a>` : ""}</p>
       <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
@@ -110,6 +113,7 @@ try {
     ${compare.map((c) => row(esc(c.label), (p) => c.plans.includes(p.id) ? '<span class="tick" role="img" aria-label="Yes">✓</span>' : '<span class="no" role="img" aria-label="No">–</span>')).join("")}</tbody>
     <tfoot><tr><td></td>${plans.map((p) => `<td class="${col(p)}">${button(p, !!p.featured).html}${planAction(p, cfg.checkout_urls, "../").note ? `<small class="plan-note">${esc(planAction(p, cfg.checkout_urls, "../").note)}</small>` : ""}</td>`).join("")}</tr></tfoot>`;
   table.hidden = false;
+  box.removeAttribute("aria-busy");
   for (const el of box.querySelectorAll(".promo[data-checkout]")) mountPromo(el, el.dataset.checkout);
   document.getElementById("tax-note").hidden = !plans.some((p) => p.tax_included);
   // The better-investing calculator and the FAQ: copy from plans.json (worth, faq), filled in by worth.mjs.
@@ -118,7 +122,7 @@ try {
   if (all.faq && byId[all.faq.plan]) {
     const fp = byId[all.faq.plan];
     document.getElementById("faq-h").textContent = all.faq.title;
-    document.getElementById("faq").innerHTML = faqHtml(all.faq, fp, planAction(fp, cfg.checkout_urls).mode === "checkout", "../");
+    document.getElementById("faq").innerHTML = faqHtml(all.faq, fp, planAction(fp, cfg.checkout_urls).mode === "checkout", "../", cfg.product_name);
     document.getElementById("faq-section").hidden = false;
   }
   if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();

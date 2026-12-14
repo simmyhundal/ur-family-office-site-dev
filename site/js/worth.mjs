@@ -1,6 +1,6 @@
 // Pricing: the better-investing calculator (plans.json `worth`) and the FAQ (`faq`). All copy comes from data/plans.json
 // (`worth`, `faq`); this file only fills it in. The model is a simple yearly drag model, not a prediction.
-import { esc } from "./config.mjs";
+import { esc, DEFAULTS, withProduct } from "./config.mjs";
 import { money } from "./util.mjs";
 import { linePaths } from "./result.mjs";
 
@@ -24,7 +24,9 @@ export function worthModel({ start, ret, increase, tax, years, annual }) {
   const ok = [start, ret, increase, tax, years, annual].every((v) => typeof v === "number" && Number.isFinite(v));
   if (!ok || start <= 0 || ret < 0 || ret + increase < 0 || tax < 0 || tax > 1 || years < 1) return null;
   const today = growth(start, ret, tax, years), better = growth(start, ret + increase, tax, years);
-  return { today, better, gain: better.at(-1) - today.at(-1), total: annual * years, fv: paidFutureValue(annual, ret, tax, years) };
+  const gain = better.at(-1) - today.at(-1), fv = paidFutureValue(annual, ret, tax, years);
+  // After fees: the gain minus what the fees would have grown to at today's return (both are end-of-period dollars).
+  return { today, better, gain, total: annual * years, fv, net: gain - fv };
 }
 
 /** "{name}" placeholders filled from `vars`; unknown ones are left as they are. */
@@ -34,25 +36,31 @@ export const pctLabel = (x) => `${Math.round(x * 100) / 100}%`;
 /** +$1,234 or −$1,234 (a true minus sign). */
 export const signedMoney = (x) => (x < 0 ? "−" : "+") + money(Math.abs(x));
 
-/** The texts a given input shows: line labels, the result line and its (i) text. `inp` is in percent points. */
+/** The texts a given input shows: line labels, the takeaway and its (i) text. `inp` is in percent points.
+ * The takeaway leads with the net after fees; [[...]] marks the key figure (see keyHtml). When fees outweigh the gain,
+ * `result_short` says so instead of printing a negative "more". */
 export function worthText(copy, plan, inp, m) {
-  const total = money(m.total), years = inp.years;
+  const total = money(m.total), years = inp.years, increase = pctLabel(inp.increase);
+  const tpl = m.net > 0 ? copy.result : copy.result_short;
   return {
-    better: fill(copy.line_better, { increase: pctLabel(inp.increase) }),
+    better: fill(copy.line_better, { increase }),
     today: copy.line_today,
-    result: fill(copy.result, { gain: signedMoney(m.gain), years, plan: plan.name, total }),
-    costTip: fill(copy.cost_tip, { price: money(plan.price_annual_usd), years, total, fv: money(m.fv) }),
+    result: fill(tpl, { net: money(Math.abs(m.net)), years, increase, plan: plan.name }),
+    costTip: fill(copy.cost_tip, { gain: money(m.gain), plan: plan.name, price: money(plan.price_annual_usd), years, total, fv: money(m.fv) }),
   };
 }
 
+/** Escaped text with each [[...]] wrapped as the site's key figure (the purple underline in style.css). */
+export const keyHtml = (text) => esc(text).replace(/\[\[(.+?)\]\]/g, '<span class="key-figure">$1</span>');
+
 /** The "Good to know" list as HTML. The first answer switches once the plan has a checkout link. */
-export function faqHtml(faq, plan, hasCheckout, root = "") {
-  const vars = { plan: plan.name, monthly: money(plan.price_monthly_usd), annual: money(plan.price_annual_usd),
+export function faqHtml(faq, plan, hasCheckout, root = "", product = DEFAULTS.product_name) {
+  const vars = { plan: plan.name, product, monthly: money(plan.price_monthly_usd), annual: money(plan.price_annual_usd),
     saving: money(plan.price_monthly_usd * 12 - plan.price_annual_usd) };
   return faq.items.map((it) => {
     let a = esc(fill(hasCheckout && it.a_checkout ? it.a_checkout : it.a, vars));
     if (it.link && /^[a-z-]+\/$/.test(it.link.href)) a = a.replace(esc(it.link.text), `<a href="${esc(root + it.link.href)}">${esc(it.link.text)}</a>`);
-    return `<div class="reveal in"><h3>${esc(it.q)}</h3><p>${a}</p></div>`;
+    return `<div class="reveal in"><h3>${esc(withProduct(it.q, product))}</h3><p>${a}</p></div>`;
   }).join("");
 }
 
@@ -61,10 +69,17 @@ const num = (v) => (v === "" || v == null ? NaN : Number(String(v).replace(/[$,%
 /** Builds the section inside `root` (an empty element) and keeps the chart in step with the inputs. */
 export function mountWorth(root, copy, plan) {
   const d = copy.defaults, L = copy.labels;
-  const field = (k, v, step) => `<label><span>${esc(L[k])}</span><input id="worth-${k}" type="number" inputmode="decimal" min="0" step="${step}" value="${v}"></label>`;
+  // $ before and % after the number sit inside the box (shared .affix, style.css), so the labels carry no units.
+  // Text inputs with a decimal keypad, not type=number: the browser's spin arrows would sit under the % sign.
+  const U = copy.units || {};
+  const field = (k, v) => {
+    const [pre, suf] = U[k] || ["", ""];
+    const cls = `affix${pre ? " has-pre" : ""}${suf ? " has-suf" : ""}`;
+    return `<label><span>${esc(L[k])}</span><span class="${cls}">${pre ? `<span class="affix-pre" aria-hidden="true">${esc(pre)}</span>` : ""}<input id="worth-${k}" type="text" inputmode="decimal" autocomplete="off" value="${esc(Number(v).toLocaleString("en-US"))}">${suf ? `<span class="affix-suf" aria-hidden="true">${esc(suf)}</span>` : ""}</span></label>`;
+  };
   root.innerHTML = `<div class="section-head center"><h2 id="worth-h">${esc(copy.title)} <span class="tip info" tabindex="0" role="note" aria-label="${esc(copy.model_tip)}" data-tip="${esc(copy.model_tip)}">i</span></h2></div>
     <div class="worth card-surface">
-      <div class="worth-inputs">${field("start", d.start, 1000)}${field("ret", d.ret, 0.5)}${field("increase", d.increase, 0.5)}${field("tax", d.tax, 1)}
+      <div class="worth-inputs">${field("start", d.start)}${field("ret", d.ret)}${field("increase", d.increase)}${field("tax", d.tax)}
         <div class="field"><span class="lbl" id="worth-years-l">${esc(L.years)}</span><div class="seg" role="group" aria-labelledby="worth-years-l">${d.year_options.map((y) => `<button type="button" data-years="${y}" aria-pressed="${y === d.years}">${y}</button>`).join("")}</div></div>
       </div>
       <figure class="chart-fig worth-fig"><div class="legend" id="worth-legend"></div><div class="chart" id="worth-chart"></div></figure>
@@ -90,8 +105,7 @@ export function mountWorth(root, copy, plan) {
       <g transform="translate(0 ${PT})"><path class="worth-today" d="${today}"/><path class="worth-better" d="${better}"/></g>
       ${ends}${lab(0, H - 6, copy.axis_start, "start")}${lab(PW, H - 6, fill(copy.axis_end, { years }), "end")}</svg>`;
     $("worth-legend").innerHTML = `<span><i class="worth-key better"></i>${esc(t.better)}</span><span><i class="worth-key today"></i>${esc(t.today)}</span>`;
-    const [before, after] = t.result.split(money(m.total));
-    $("worth-result").innerHTML = `${esc(before)}<b>${esc(money(m.total))}</b> <span class="tip info" tabindex="0" role="note" aria-label="${esc(t.costTip)}" data-tip="${esc(t.costTip)}">i</span>${esc(after ?? "")}`;
+    $("worth-result").innerHTML = `${keyHtml(t.result)} <span class="tip info" tabindex="0" role="note" aria-label="${esc(t.costTip)}" data-tip="${esc(t.costTip)}">i</span>`;
   };
   root.addEventListener("input", draw);
   for (const b of root.querySelectorAll("[data-years]")) b.addEventListener("click", () => {

@@ -886,6 +886,28 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .worth-result { position: relative; } .worth-result .tip.info { position: static; } .worth-result .tip.info::after { left: 0; }  /* opens under the whole line */
 /* the title's (i): its text opens centred under the whole heading, so it never runs off a phone screen */
 #worth .section-head { position: relative; } #worth-h .tip.info { position: static; } #worth-h .tip.info::after { left: 50%; transform: translateX(-50%); }
+/* Units inside a number box ($ before, % after), so labels carry no "($)" or "(%)". Shared: the pricing calculator
+   (worth.mjs) uses it; the Roth page's .rh-money/.rh-pre/.rh-suf (css/roth.css) is the first use and moves here next. */
+.affix { position: relative; display: block; }
+.affix input { width: 100%; font-variant-numeric: tabular-nums; }
+.affix.has-pre input { padding-left: 28px; }
+.affix.has-suf input { padding-right: 32px; }
+.affix-pre, .affix-suf { position: absolute; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+.affix-pre { left: 14px; } .affix-suf { right: 14px; }
+
+/* Pricing: the plans are drawn from plans.json after load. The slot keeps their space so nothing below jumps,
+   and the cards (or the phone table) fade in gently, a little apart. No motion under reduced motion (global rule). */
+/* Heights a little under the drawn plans (2026-12-14): phone table about 563px, one column about 1138px, two columns 771px. */
+.plans-slot { min-height: 1120px; }
+@media (max-width: 599px) { .plans-slot { min-height: 550px; } }
+@media (min-width: 860px) { .plans-slot { min-height: 760px; } }
+@keyframes plan-in { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .plans .plan, .plan-table:not([hidden]) { animation: plan-in .36s var(--ease) backwards; }
+  .plans .plan:nth-child(2) { animation-delay: .06s; }
+  .plans .plan:nth-child(3) { animation-delay: .12s; }
+}
+
 /* Family sold monthly and yearly: two Stripe buttons, stacked */
 .plan-buys { display: grid; gap: 8px; } .plan-buys .btn { width: 100%; box-sizing: border-box; }
 .plan-table .plan-buys .btn { min-height: 40px; padding: 0 8px; font-size: .78rem; }

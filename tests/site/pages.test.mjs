@@ -17,8 +17,8 @@ async function pages(dir = "") {
   return out;
 }
 const PAGES = await pages();
-// A page as a visitor reads it: the plan-name markers (scripts/sync_plan_names.py) are dropped, the names stay.
-export const plain = (html) => html.replace(/ data-plan-case="upper"/g, "").replace(/<span data-plan-name="[a-z]+">([^<]*)<\/span>/g, "$1").replace(/ data-tpl-[a-z-]+="[^"]*"/g, "").replace(/ data-plan-name="[a-z]+"/g, "");
+// A page as a visitor reads it: the plan- and product-name markers (scripts/sync_plan_names.py) are dropped, the names stay.
+export const plain = (html) => html.replace(/<span data-product-name>([^<]*)<\/span>/g, "$1").replace(/ data-product-name/g, "").replace(/ data-plan-case="upper"/g, "").replace(/<span data-plan-name="[a-z]+">([^<]*)<\/span>/g, "$1").replace(/ data-tpl-[a-z-]+="[^"]*"/g, "").replace(/ data-plan-name="[a-z]+"/g, "");
 const read = async (rel) => plain(await readFile(new URL(rel + "index.html", site), "utf8"));
 const meta = (html, attr, key) => (html.match(new RegExp(`<meta ${attr}="${key}" content="([^"]*)">`)) || [])[1];
 const unesc = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -83,7 +83,7 @@ test("the owner is not described as an MBA student (About, site.json)", async ()
 test("Home shows the real Plus demo on a MacBook (not a phone) and links it as 'See demo'", async () => {
   const home = await read("");
   // Interview 2026-12-02: "Try Plus" read as buying. The button says demo, and the line under it says invented, no sign-up.
-  assert.match(home, /<a class="btn big" href="plus-demo\/" aria-label="See the Family demo with an invented household">See demo </);
+  assert.match(home, /<a class="btn big" href="plus-demo\/" aria-label="See the UFO Family demo with an invented household">See demo </);
   assert.doesNotMatch(home, /demo-note/);  // owner removed "An invented household. No sign-up." (2026-12-04)
   assert.ok(!home.includes(">Try Plus "), "no 'Try Plus' button (it read as buying)");
   const fig = home.match(/<figure class="mac-wrap[\s\S]*?<\/figure>/)[0];
@@ -193,7 +193,7 @@ test("Home says each thing once (issue 239)", async () => {
     'class="teach-line', 'class="final-cta', "See pricing", "is not a purchase", "Opens the sample household"]) assert.ok(!home.includes(gone), gone);
   assert.match(home, /<h2 id="priv-h">Your numbers never leave your computer<\/h2>\s*<p><a href="privacy\/">How privacy works/);
   assert.ok(!home.includes("never moves money"), "owner, 2026-12-06: the third card drops the read-only line");
-  assert.match(home, /<a class="btn big" href="plus-demo\/">See Family /, "the second card opens the demo's Overview, where the family is (issue 462)");
+  assert.match(home, /<a class="btn big" href="plus-demo\/">See UFO Family /, "the second card opens the demo's Overview, where the family is (issue 462)");
   const js = await readFile(new URL("js/home.mjs", site), "utf8");
   for (const id of js.matchAll(/\$\("([\w-]+)"\)/g)) assert.ok(home.includes(`id="${id[1]}"`), `home.mjs uses #${id[1]}, missing on Home`);
 });
@@ -293,7 +293,7 @@ test("Home Plus wording and caption; refund policy on Terms and Pricing", async 
   const terms = await read("terms/");
   assert.match(terms, /<h2>Refunds<\/h2>/);
   assert.match(terms, /Last updated December 6, 2026/);
-  for (const html of [terms.replace(/<[^>]+>/g, "")]) assert.match(html, /within 30 days of purchase for a full refund, no questions asked\. Refunds go back to your original payment method\. After 30 days you can cancel anytime; Family keeps working until the end of the month or year you paid for\. To ask, use the sign-up form\. Pre-orders: if we can’t deliver what you paid for, we refund you in full\./);
+  for (const html of [terms.replace(/<[^>]+>/g, "")]) assert.match(html, /within 30 days of purchase for a full refund, no questions asked\. Refunds go back to your original payment method\. After 30 days you can cancel anytime; UFO Family keeps working until the end of the month or year you paid for\. To ask, use the sign-up form\. Pre-orders: if we can’t deliver what you paid for, we refund you in full\./);
 });
 
 test("no visible 'pre-order' wording remains on the public pages", async () => {

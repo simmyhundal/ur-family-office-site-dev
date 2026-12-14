@@ -1,4 +1,5 @@
 // Share links and the share card. A link carries weights (percent), benchmark, window and style: never dollars or deposits.
+import { DEFAULTS } from "./config.mjs";
 const SYM = /^[A-Z0-9][A-Z0-9.\-]{0,9}$/;
 const YEARS = [1, 3, 5, 10, 99];
 const STYLES = ["hold", "annual", "monthly"];
@@ -35,7 +36,7 @@ export const shareUrl = (base, share) => `${base}?${encodeShare(share)}`;
 const win = (y) => (y >= 99 ? "all available history" : `last ${y} year${y === 1 ? "" : "s"}`);
 
 /** The words on the share card: percentages and ratios only. Pure, so a test can scan it for dollar figures. */
-export function cardContent({ weights, benchmark, years, mixAnnual, benchAnnual, mixSharpe, benchSharpe }) {
+export function cardContent({ weights, benchmark, years, mixAnnual, benchAnnual, mixSharpe, benchSharpe, product = DEFAULTS.product_name }) {
   const total = Object.values(weights).reduce((a, b) => a + b, 0);
   const top = Object.entries(weights).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([s, w]) => `${s} ${Math.round((w / total) * 100)}%`);
   const pc = (x) => (x == null ? "n/a" : `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`);
@@ -45,6 +46,6 @@ export function cardContent({ weights, benchmark, years, mixAnnual, benchAnnual,
     mixLine: `${pc(mixAnnual)} a year`, benchLine: `${benchmark}: ${pc(benchAnnual)} a year`,
     sharpeLine: `Sharpe ${sh(mixSharpe)} vs ${sh(benchSharpe)}`,
     mixText: top.join("  ·  "), window: win(years),
-    foot: "Information, not advice. Before taxes and costs. Made with UFO.",
+    foot: `Information, not advice. Before taxes and costs. Made with ${product}.`,
   };
 }
