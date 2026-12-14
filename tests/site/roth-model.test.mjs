@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -98,8 +98,8 @@ test("the bar: segments and zones are percentages of one axis, in order, with a 
   assert.deepEqual(bracketMarks("2026", "mfj")[1], { rate: 0.10, gross: 32_200 + 24_800 });
 });
 test("the checklist and disclaimer are all there", () => {
-  const text = CHECKLIST.join(" ") + METHOD.join(" ");
-  for (const w of ["December 31", "cannot be undone", "5-year clock", "outside the IRA", "IRMAA", "ACA", "Form 8606", "CPA"]) assert.ok(text.includes(w), w);
+  const text = CHECKLIST.join(" ") + METHOD.join(" ") + CONSIDER.join(" ");
+  for (const w of ["December 31", "cannot be undone", "five-year clock", "from savings", "IRMAA", "ACA", "Form 8606", "CPA"]) assert.ok(text.includes(w), w);
   assert.match(DISCLAIMER, /not tax advice/);
 });
 test("the page exists with a shared shell, the retirement check's styles file pattern and no tracking", () => {
@@ -183,6 +183,36 @@ test("convert or keep: nothing to compare gives no break-even, and a tie reads '
   assert.match(verdict(convertOrKeep({ amount: 100_000, tax: 0, years: 0, growth: 0, withdrawRate: 0 })), /about the same/);
 });
 test("fine print holds the owner's old-401(k) and backdoor items", () => {
-  assert.ok(METHOD.some((m) => m.startsWith("Old 401(k)s count in the balance.")));
+  assert.ok(METHOD.some((m) => m.startsWith("Old 401(k)s: you can usually convert one by rolling it into an IRA first")));
   assert.ok(METHOD.some((m) => m.startsWith("Backdoor Roth: putting money you didn't deduct")));
+});
+
+test("verdict parts name the money phrase and the year you withdraw", () => {
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 });
+  assert.deepEqual(verdictParts(c, 2046), { key: "Converting leaves you about $12,478 more", rest: " after tax by 2046." });
+  const k = convertOrKeep({ amount: 100_000, tax: 22_000, years: 10, growth: 0.06, withdrawRate: 0.10 });
+  assert.match(verdictParts(k, 2036).key, /^Keeping it leaves you about \$[\d,]+ more$/);
+});
+test("value bars: convert is one Roth segment; keep is the IRA after withdrawal tax plus the savings, and the longer bar is 100%", () => {
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 }), v = valueBars(c);
+  assert.equal(v.rows[0].segments.length, 1); assert.equal(Math.round(v.rows[0].total), 121_000); assert.equal(Math.round(v.rows[0].segments[0].width), 100);
+  assert.deepEqual(v.rows[1].segments.map((g) => g.key), ["ira", "savings"]); assert.equal(Math.round(v.rows[1].segments[0].value), 94_380); assert.equal(Math.round(v.rows[1].segments[1].value), 14_142);
+  assert.ok(Math.abs(v.rows[1].segments[1].left - v.rows[1].segments[0].width) < 1e-9);
+  assert.match(v.alt, /^After-tax money at withdrawal\. Convert: \$121,000 in a Roth, tax-free\. Keep: \$108,522, of which \$94,380 in the IRA, after withdrawal tax and \$14,142 in savings you kept/);
+  const inside = valueBars(convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false }));
+  assert.deepEqual(inside.rows[1].segments.map((g) => g.key), ["ira"]); assert.equal(Math.round(inside.rows[0].total), 106_480);
+});
+test("an old 401(k) can be converted but stays out of the pro-rata share", () => {
+  // $100,000 of IRAs holding $20,000 after-tax money, plus a $100,000 old 401(k). Converting all $200,000: the 401(k) is taxed in full,
+  // the IRA part by the IRA pool alone (80% taxable), so 100,000 + 80,000 = 180,000. The 401(k) does not dilute the share.
+  const all = [{ balance: 100_000, kind: "ira" }, { balance: 100_000, kind: "401k" }];
+  assert.equal(taxableShare(all, 20_000), 0.8); assert.equal(Math.round(taxedPart(200_000, all, all, 20_000)), 180_000);
+  // converting only the 401(k) is fully taxed whatever the basis; converting only the IRA is 80% taxed
+  assert.equal(taxedPart(100_000, [all[1]], all, 20_000), 100_000); assert.equal(Math.round(taxedPart(100_000, [all[0]], all, 20_000)), 80_000);
+});
+test("the owner's wording: tip, considerations and the replaced fine-print items", () => {
+  assert.match(WITHDRAW_TIP, /^Your rate later is often higher than you'd expect\./); assert.equal(CONSIDER.length, 5);
+  assert.ok(CONSIDER[0].startsWith("Medicare premiums: if you're 63 or older"));
+  assert.ok(METHOD.some((m) => m.startsWith("Backdoor Roth:") && m.includes("401(k)s don't count in that proportion, and this tool does the same.")));
+  assert.ok(METHOD.includes("Tax tables cover 2026 and 2027 only.")); assert.ok(CHECKLIST.some((m) => m.startsWith("Five-year rule:")));
 });

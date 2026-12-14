@@ -1,6 +1,6 @@
 // Will your retirement money last? Step-by-step questions, then the money-flow tank and plain-words guidance.
 // Nothing is stored or sent anywhere: the answers live in this page only. The numbers come from retire-model.mjs.
-import { $, el, svg, money, parseMoney, groupDigits } from "./util.mjs";
+import { $, el, svg, infoTip, money, parseMoney, groupDigits } from "./util.mjs";
 import { project, cheatSheet, heirsBreakdown, HEIR_TAX, STYLES, STATES, RATE_MAX } from "./retire-model.mjs";
 
 // Clearly invented example answers (replace with yours).
@@ -124,15 +124,6 @@ function addProperty() {
   Object.assign(answers, { [`p${i}type`]: "home", [`p${i}value`]: "", [`p${i}rent`]: "", [`p${i}share`]: "100", [`p${i}mort`]: "no", [`p${i}bal`]: "", [`p${i}pay`]: "", [`p${i}rate`]: "" });
   render();
   $(`f-p${i}value`)?.focus();
-}
-
-// (i): a real button, so it works by tap, keyboard and hover; the text is its accessible description.
-function infoTip(id, text) {
-  const btn = el("button", { type: "button", class: "rt-info", "aria-describedby": `tip-${id}`, "aria-expanded": "false", "aria-label": "What is this?" }, "i");
-  const tip = el("span", { class: "rt-tip", id: `tip-${id}`, role: "tooltip" }, text);
-  btn.addEventListener("click", () => { const open = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(open)); tip.classList.toggle("open", open); });
-  btn.addEventListener("keydown", (e) => { if (e.key === "Escape") { btn.setAttribute("aria-expanded", "false"); tip.classList.remove("open"); } });
-  return [btn, tip];
 }
 
 function fieldHtml(f) {

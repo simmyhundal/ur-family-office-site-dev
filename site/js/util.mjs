@@ -39,3 +39,12 @@ export const groupDigits = (s) => {
   return d.length ? `${int || "0"}.${d.join("").slice(0, 2)}` : int;
 };
 
+
+// (i): a real button, so it works by tap, keyboard and hover; the text is its accessible description. Shared by the retirement check and the Roth check.
+export function infoTip(id, text) {
+  const btn = el("button", { type: "button", class: "rt-info", "aria-describedby": `tip-${id}`, "aria-expanded": "false", "aria-label": "What is this?" }, "i");
+  const tip = el("span", { class: "rt-tip", id: `tip-${id}`, role: "tooltip" }, text);
+  btn.addEventListener("click", () => { const open = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(open)); tip.classList.toggle("open", open); });
+  btn.addEventListener("keydown", (e) => { if (e.key === "Escape") { btn.setAttribute("aria-expanded", "false"); tip.classList.remove("open"); } });
+  return [btn, tip];
+}

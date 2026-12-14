@@ -80,11 +80,6 @@
 .rt-fields select { width: 100%; max-width: 320px; font-size: 1rem; }
 .rt-post { position: absolute; left: 92px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
 .rt-age:has(.rt-post) input { padding-right: 30px; }
-.retire button.rt-info { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; min-width: 0; padding: 0; margin-left: 4px; vertical-align: 1px;
-  border-radius: 50%; border: 1.5px solid currentColor; background: none !important; box-shadow: none !important; color: var(--ink-2); font: italic 700 .8rem/1 Georgia, serif; transform: none; }
-.retire button.rt-info:hover, .retire button.rt-info[aria-expanded="true"] { color: var(--accent); }
-.rt-tip { display: none; background: var(--ink); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: .88rem; line-height: 1.45; max-width: 420px; }
-.rt-tip.open, .field:has(.rt-info:hover) .rt-tip, .field:has(.rt-info:focus-visible) .rt-tip { display: block; }
 .rt-order { margin: -10px 0 18px; color: var(--ink-2); max-width: 62ch; }
 .rt-age-now { text-align: center; margin: 6px 0 10px; font-variant-numeric: tabular-nums; }
 .rt-age-now b { display: inline-block; font-size: clamp(1.6rem, 5vw, 2.1rem); font-weight: 800; color: var(--accent-ink); background: var(--accent); padding: 4px 16px; border-radius: var(--r-pill); }

@@ -892,3 +892,10 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 
 /* Key figure: the one number a reader should take away (a tool's answer, a headline figure). One class site-wide: change its look here only. */
 .key-figure { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .14em; text-underline-offset: .18em; text-decoration-skip-ink: none; }
+
+/* (i) info tip, shared by the retirement and Roth checks (site/js/util.mjs infoTip). */
+button.rt-info { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; min-width: 0; padding: 0; margin-left: 4px; vertical-align: 1px;
+  border-radius: 50%; border: 1.5px solid currentColor; background: none !important; box-shadow: none !important; color: var(--ink-2); font: italic 700 .8rem/1 Georgia, serif; transform: none; }
+button.rt-info:hover, button.rt-info[aria-expanded="true"] { color: var(--accent); }
+.rt-tip { display: none; background: var(--ink); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: .88rem; line-height: 1.45; max-width: 420px; }
+.rt-tip.open, .field:has(.rt-info:hover) .rt-tip, .field:has(.rt-info:focus-visible) .rt-tip { display: block; }

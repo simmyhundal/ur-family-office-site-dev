@@ -47,29 +47,21 @@
   <form id="roth-form" class="rh-form card-surface" novalidate autocomplete="off">
     <div class="field"><span class="lbl" id="l-status">Filing status</span>
       <div class="seg" id="status" role="group" aria-labelledby="l-status"></div></div>
-    <label class="field"><span class="lbl">Income this year, not counting the conversion</span>
-      <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></label>
-    <label class="field"><span class="lbl">Balance in traditional IRAs and old 401(k)s</span>
-      <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
+      <label class="field"><span class="lbl">Income this year, not counting the conversion</span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></label>
+      <label class="field"><span class="lbl">Balance in traditional IRAs</span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
     <p class="small muted">Nothing leaves your browser.</p>
-    <button type="button" class="btn rh-go" id="go" disabled>Show my answer</button>
-  </form>
-
-  <section class="rh-answer" id="answer-box" hidden aria-live="polite" aria-labelledby="answer" tabindex="-1">
-    <h2 id="answer"></h2>
-    <div id="bar-now" class="rh-bar-wrap"></div>
-    <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li><i class="sw-gains"></i>Long-term gains, dividends</li></ul>
-    <p class="rh-line" id="line"></p>
-    <div class="rh-amount">
+    <div class="rh-amount" id="amount-box" hidden>
       <label class="lbl" for="amount">Amount to convert: <b id="amount-val"></b></label>
       <input type="range" id="amount" min="0" max="1" step="100" value="0">
       <div class="seg rh-snaps" id="snaps" role="group" aria-label="Convert up to"></div>
     </div>
-    <div class="rh-keep" aria-live="polite"><p class="rh-verdict" id="verdict"></p><p class="rh-line" id="breakeven"></p></div>
-  </section>
+  </form>
 
+  <p class="rh-moreq" id="adv-q" hidden><button type="button" class="link" id="adv-open" aria-expanded="false" aria-controls="adjust">Change years, growth or your tax rate later?</button></p>
   <details class="rh-adjust card-surface" id="adjust" hidden>
-    <summary>More details</summary>
+    <summary>Advanced</summary>
     <div class="rh-fields">
       <label class="field"><span class="lbl">Income next year</span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income2" inputmode="numeric" autocomplete="off"></span></label>
@@ -77,28 +69,51 @@
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="gains" inputmode="numeric" autocomplete="off"></span></label>
       <label class="field"><span class="lbl">After-tax money in your IRAs (Form 8606)</span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="basis" inputmode="numeric" autocomplete="off"></span></label>
+      <label class="field"><span class="lbl">Old 401(k)s you could also convert</span>
+        <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="k401" inputmode="numeric" autocomplete="off"></span></label>
       <label class="field"><span class="lbl">State income tax rate</span>
         <span class="rh-money"><input id="state" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
-    </div>
-    <h3>Convert or keep?</h3>
-    <div class="rh-fields">
       <label class="field"><span class="lbl">Years until you withdraw</span>
         <span class="rh-money"><input id="years" inputmode="numeric" autocomplete="off"></span></label>
       <label class="field"><span class="lbl">Yearly growth</span>
         <span class="rh-money"><input id="growth" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
-      <label class="field"><span class="lbl">Your tax rate when you withdraw</span>
-        <span class="rh-money"><input id="wrate" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
+      <div class="field" id="f-wrate"><span class="lbl"><label for="wrate">Your tax rate when you withdraw</label> <span id="wrate-tip"></span></span>
+        <span class="rh-money"><input id="wrate" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></div>
       <div class="field"><span class="lbl" id="l-out">Tax paid from cash outside the IRA</span>
         <div class="seg" id="outside" role="group" aria-labelledby="l-out"></div></div>
     </div>
-    <h3 id="compare-h">This year or next?</h3>
-    <p class="rh-compare" id="compare"></p>
-    <div id="bar-next" class="rh-bar-wrap"></div>
-    <div class="rh-tablewrap"><table class="rh-table" id="table"></table></div>
   </details>
 
-  <details class="rh-fine small muted">
-    <summary>Before you convert, and how this works</summary>
+  <p class="rh-gorow"><button type="button" class="btn rh-go" id="go" disabled>Show my answer</button></p>
+
+  <div class="rh-results" id="results" hidden>
+    <section class="rh-block" id="keep-box" aria-labelledby="keep-h" tabindex="-1">
+      <h2 id="keep-h"></h2>
+      <div id="chart-keep" class="rh-vchart"></div>
+      <ul class="rh-key small muted" id="keep-key" aria-hidden="true"></ul>
+      <p class="rh-line" id="breakeven"></p>
+    </section>
+    <section class="rh-block" aria-labelledby="answer">
+      <h2 id="answer"></h2>
+      <div id="bar-now" class="rh-bar-wrap"></div>
+      <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li><i class="sw-gains"></i>Long-term gains, dividends</li></ul>
+      <p class="rh-line" id="line"></p>
+    </section>
+    <details class="rh-adjust card-surface" id="next-box">
+      <summary>This year or next?</summary>
+      <p class="rh-compare" id="compare"></p>
+      <div id="bar-next" class="rh-bar-wrap"></div>
+      <div class="rh-tablewrap"><table class="rh-table" id="table"></table></div>
+    </details>
+  </div>
+
+  <details class="rh-adjust card-surface rh-fine small muted">
+    <summary>More considerations</summary>
+    <ul id="consider"></ul>
+  </details>
+
+  <details class="rh-adjust card-surface rh-fine small muted">
+    <summary>Fine print</summary>
     <h3>How this is worked out</h3><ul id="method"></ul>
     <h3>Before you convert</h3><ul id="checklist"></ul>
     <p id="tables-note"></p>

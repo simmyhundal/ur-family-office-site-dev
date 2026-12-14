@@ -123,16 +123,30 @@ export function convertOrKeep({ amount, taxed = amount, tax, years = 20, growth 
   const fv = amount * f, fvTaxable = Math.max(0, fv - (amount - taxed));  // growth is taxable; only the after-tax money itself is not
   const side = fromOutside ? tax * f - gainsRate * tax * (f - 1) : 0;         // the tax money, invested outside, after tax on its growth
   const convertValue = fromOutside ? fv : (amount - tax) * f;
-  const keepValue = fv - withdrawRate * fvTaxable + side;
+  const keepIra = fv - withdrawRate * fvTaxable, keepValue = keepIra + side;
   const diff = convertValue - keepValue;
   const breakEven = fvTaxable > 0 && amount > 0 ? (fv + side - convertValue) / fvTaxable : null;
-  return { years, growth, withdrawRate, fromOutside, convertValue, keepValue, diff, better: diff >= 0 ? "convert" : "keep", breakEven };
+  return { years, growth, withdrawRate, fromOutside, convertValue, keepValue, keepIra, keepSavings: side, diff, better: diff >= 0 ? "convert" : "keep", breakEven };
 }
-/** The verdict line, and the break-even line. */
-export function verdict(c) {
-  if (Math.abs(c.diff) < 1) return "Converting and keeping leave you about the same after tax at withdrawal.";
-  return `${c.better === "convert" ? "Converting" : "Keeping it"} leaves you about ${money(Math.abs(c.diff))} more after tax at withdrawal.`;
+/** The verdict, split so the page can mark the key phrase: { key, rest }. `year` (the year you withdraw) is optional. */
+export function verdictParts(c, year) {
+  const when = ` after tax ${year ? `by ${year}` : "at withdrawal"}.`;
+  if (Math.abs(c.diff) < 1) return { key: "Converting and keeping leave you about the same", rest: when };
+  return { key: `${c.better === "convert" ? "Converting" : "Keeping it"} leaves you about ${money(Math.abs(c.diff))} more`, rest: when };
 }
+export function verdict(c, year) { const p = verdictParts(c, year); return p.key + p.rest; }
+/** The chart under the verdict: two horizontal bars of after-tax money at withdrawal, as percentages of the longer one. Keep has a second
+ * segment, the savings you kept, when the tax was paid from outside the IRA. */
+export function valueBars(c) {
+  const max = Math.max(c.convertValue, c.keepValue, 1), W = (v) => Math.max(0, (v / max) * 100);
+  const row = (key, label, parts) => { let left = 0; const segments = parts.filter((p) => p.value > 0.5).map((p) => { const g = { ...p, left, width: W(p.value) }; left += g.width; return g; });
+    return { key, label, total: parts.reduce((t, p) => t + p.value, 0), segments }; };
+  const rows = [row("convert", "Convert", [{ key: "roth", label: "Roth, tax-free", value: c.convertValue }]),
+    row("keep", "Keep", [{ key: "ira", label: "IRA, after withdrawal tax", value: c.keepIra }, { key: "savings", label: "Savings you kept, after tax on its growth", value: c.keepSavings }])];
+  const alt = `After-tax money at withdrawal. Convert: ${money(rows[0].total)} in a Roth, tax-free. Keep: ${money(rows[1].total)}, of which ${rows[1].segments.map((g) => `${money(g.value)} ${g.key === "ira" ? "in the IRA, after withdrawal tax" : "in savings you kept, after tax on its growth"}`).join(" and ")}.`;
+  return { rows, alt };
+}
+export const WITHDRAW_TIP = "Your rate later is often higher than you'd expect. Required withdrawals start at 73 (75 if born in 1960 or later), Social Security becomes partly taxable, and a surviving spouse files as single, with narrower brackets. It's lower if your retirement income will be well below today's.";
 export function breakEvenLine(c) {
   if (c.breakEven == null || c.breakEven < 0) return "";
   return `Converting wins if your tax rate when you withdraw is above about ${pct1(c.breakEven)}.`;
@@ -167,19 +181,30 @@ export function compare(a, b) {
 export const CHECKLIST = [
   "The conversion has to be done by December 31 to count for this year.",
   "It cannot be undone.",
-  "Each conversion starts its own 5-year clock before the converted money can come out penalty-free if you are under 59½.",
-  "Pay the tax from cash outside the IRA. Paying it out of the conversion shrinks what reaches the Roth and can bring a 10% penalty under 59½.",
-  "A larger income can raise Medicare premiums (IRMAA, two years later) and cut ACA health-insurance subsidies.",
+  "One year at a time: many people convert a slice each year, up to the top of a bracket (often 12% or 22%), over several years. Run this once for each year's slice.",
+  "Under 59½: tax paid out of the IRA counts as a withdrawal and usually adds a 10% penalty. Pay the tax from savings if you can.",
+  "Five-year rule: each conversion starts its own five-year clock. Take converted money out before then, while under 59½, and you owe the 10% penalty.",
+  "Heirs: a Roth passes to heirs tax-free. A traditional IRA is taxed as they withdraw it, usually within 10 years.",
+  "Required withdrawals: a traditional IRA must pay out each year from 73 (75 if born in 1960 or later). A Roth doesn't, while you're alive.",
   "File Form 8606 with the return, especially if you have after-tax money in an IRA.",
   "Check the numbers with a CPA before you convert.",
+];
+/** The "More considerations" list: things this tool does not count. */
+export const CONSIDER = [
+  "Medicare premiums: if you're 63 or older, a conversion can raise your Medicare premiums two years later (IRMAA).",
+  "Health insurance subsidies: if you buy coverage on the ACA marketplace, the extra income can shrink or end your premium tax credit.",
+  "Social Security: if you get benefits, the extra income can make up to 85% of them taxable, which raises the real cost of converting.",
+  "Age 65 or older: you get a larger standard deduction and, through 2028, an extra senior deduction of up to $6,000 each. This tool doesn't count them yet.",
+  "Investment income tax: above $200,000 of income ($250,000 married), a conversion can push investment income into the 3.8% net investment income tax.",
 ];
 export const METHOD = [
   "Federal tax only, from the filing status and incomes typed in, the standard deduction and the IRS tables for each year. No credits, itemized deductions or the 3.8% surtax. State tax is one flat rate on the taxed part of the conversion. An estimate, not your tax bill.",
   "The conversion is added to ordinary income and fills the brackets from the bottom. Long-term gains and qualified dividends sit on top and pay 0%, 15% or 20% by the band they land in.",
   "After-tax money in IRAs (Form 8606) makes part of an IRA conversion tax-free by the pro-rata rule: after-tax money divided by all your traditional, SEP and SIMPLE IRA balances. A 401(k) conversion is taxed in full.",
-  "Old 401(k)s count in the balance. You can usually roll an old 401(k) into an IRA first, or convert inside the plan to a Roth 401(k); the tax works the same way.",
-  "Backdoor Roth: putting money you didn't deduct into a traditional IRA, then converting it. Enter that money under After-tax money. If you also hold pre-tax IRA money, the IRS taxes each conversion in proportion (the pro-rata rule), and this tool does the same.",
-  "Convert or keep: both choices grow at the same yearly rate until you withdraw. Kept money is taxed at your withdrawal rate; converted money comes out tax-free. If you pay the tax from savings, the keep side holds onto that cash instead, invested, with its growth taxed at 15%.",
+  "Old 401(k)s: you can usually convert one by rolling it into an IRA first, or inside the plan to a Roth 401(k). The tax on the converted amount works the same way.",
+  "Backdoor Roth: putting money you didn't deduct into a traditional IRA, then converting it. Enter that money under After-tax money. If you also hold pre-tax IRA money, the IRS taxes each conversion in proportion to all your traditional, SEP and SIMPLE IRA balances on December 31 (the pro-rata rule). 401(k)s don't count in that proportion, and this tool does the same.",
+  "Convert or keep: both choices grow at the same yearly rate until you withdraw. Kept money is taxed at your withdrawal rate; converted money comes out tax-free. If you pay the tax from savings, the keep choice holds onto that cash instead. It stays invested, and we tax its growth at 15%, a common long-term gains rate.",
   "Next year: the same amount, converted at next year's income and tables. It compares the tax on the conversion only, not anything else that differs between the years.",
+  "Tax tables cover 2026 and 2027 only.",
 ];
 export const DISCLAIMER = "Information, not tax advice. Nothing is converted, stored or sent anywhere.";
