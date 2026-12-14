@@ -38,6 +38,14 @@ test("inside the standard deduction a conversion costs nothing", () => {
   assert.equal(r.extra, 0); assert.equal(headline(r), "Converting $32,200 in 2026 would cost no federal tax.");
   assert.equal(headline(convert({ ...base, ordinary: 0, amount: 0 })), "Pick an amount to convert to see the tax it adds.");
 });
+test("a conversion that stays inside the standard deduction says its last dollar is taxed at 0%, not 10%", () => {
+  // single, $5,000 of other income + $10,000 converted = $15,000, under the $16,100 deduction; Tax-Calculator, the hand script and DaveManuel.com all show $0 tax; FedRateCalc reports a 0% marginal rate inside the deduction
+  const r = convert({ year: "2026", status: "single", ordinary: 5_000, gains: 30_000, amount: 10_000 });
+  assert.equal(r.extra, 0); assert.equal(r.with.rate, 0);
+  assert.equal(headline(r), "Converting $10,000 in 2026 would cost no federal tax.");
+  assert.equal(line(r), "Your last converted dollar is taxed at 0%.");
+  assert.equal(convert({ ...base, ordinary: 0, amount: 32_200 }).with.rate, 0); assert.equal(convert({ ...base, ordinary: 0, amount: 32_300 }).with.rate, 0.10);
+});
 test("a conversion can push gains out of the 0% rate, and the line says so", () => {
   // 50,000 of gains are 0% alone; with 100,000 converted 18,900 pay 15%: 2,480 + 5,160 + 2,835 = 10,475
   const r = convert({ ...base, ordinary: 0, gains: 50_000, amount: 100_000 });

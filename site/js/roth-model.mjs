@@ -45,7 +45,7 @@ export function federalTax(t, ordinary, gains) {
   const taxableOrd = Math.max(0, o - t.std), spare = Math.max(0, t.std - o), taxablePref = Math.max(0, g - spare);
   const oS = sliceBrackets(t.ord, 0, taxableOrd), lS = sliceGains(t.lt, taxableOrd, taxablePref);
   const zeroGains = (g - taxablePref) + lS.filter(([r]) => r === 0).reduce((a, [, v]) => a + v, 0);
-  return { tax: taxOf(oS) + taxOf(lS), taxableOrd, taxablePref, oS, lS, zeroGains, rate: oS.length ? oS[oS.length - 1][0] : t.ord[0][1] };
+  return { tax: taxOf(oS) + taxOf(lS), taxableOrd, taxablePref, oS, lS, zeroGains, rate: oS.length ? oS[oS.length - 1][0] : 0 };  // 0% while ordinary income is still inside the standard deduction
 }
 
 // ---- Pre-tax accounts and the pro-rata rule (Form 8606) ----
