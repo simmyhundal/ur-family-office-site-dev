@@ -2,6 +2,8 @@
 // Used by the free page (site/roth/) and, next, the Plus Tax tab's what-if, so the brackets, the pro-rata rule and the wording
 // live here once. Federal tax only, standard deduction only, no credits. Information, not tax advice.
 
+import { STATES, stateConversionTax } from "./state-tax-2026.mjs";
+
 // Tables: taxable-income upper limits with the rate (null = no limit); `ltcg` is where long-term gains stop paying 0%, then 15%.
 export const TABLES = {
   "2026": {
@@ -64,11 +66,16 @@ export function taxedPart(amount, picked, all, basis) {
   return amount * ((sum - ira) / sum + (ira / sum) * share);
 }
 
-/** The what-if for one year: tax without and with converting `amount` (of which `taxed` is taxed), federal and a flat state rate. */
-export function convert({ year, status, ordinary, gains = 0, amount, taxed = amount, state = 0 }) {
+/** The what-if for one year: tax without and with converting `amount` (of which `taxed` is taxed), federal plus state. State tax is a flat `state`
+ * rate on the taxed part when `state` is above 0 (the "other / override" rate); otherwise, when `stateCode` names a state (see state-tax-2026.mjs),
+ * its own brackets and deduction on other income + gains + the taxed part, and `stateDetail` says how. */
+export function convert({ year, status, ordinary, gains = 0, amount, taxed = amount, state = 0, stateCode = "" }) {
   const t = tablesFor(year, status), without = federalTax(t, ordinary, gains), withC = federalTax(t, ordinary + taxed, gains);
-  const extra = Math.max(0, withC.tax - without.tax), stateTax = Math.max(0, taxed) * Math.max(0, state);
-  return { year, status, amount, taxed, without, with: withC, extra, stateTax, effective: amount > 0 ? (extra + stateTax) / amount : null,
+  const extra = Math.max(0, withC.tax - without.tax);
+  const useState = !(state > 0) && stateCode && STATES[stateCode];
+  const stateDetail = useState ? stateConversionTax({ code: stateCode, status, other: ordinary, gains, taxed }) : null;
+  const stateTax = stateDetail ? stateDetail.extra : Math.max(0, taxed) * Math.max(0, state);
+  return { year, status, amount, taxed, without, with: withC, extra, stateTax, stateDetail, effective: amount > 0 ? (extra + stateTax) / amount : null,
     lostZero: Math.max(0, without.zeroGains - withC.zeroGains), stack: { ordinary, conversion: taxed, gains }, tables: t };
 }
 
