@@ -42,6 +42,7 @@
     <div class="plans-slot">
     <div class="plans" id="plans" aria-live="polite" aria-busy="true"><p class="sr-only">Loading plans…</p></div>
     <table class="plan-table" id="plan-table" hidden></table>
+    <div id="founding-phone"></div>
     </div>
     <p class="tax-note muted small center" id="tax-note" hidden>Prices include tax.</p>
   </div>
@@ -70,12 +71,12 @@
 <script type="module">
 import { cfg, plansData } from "../js/chrome.mjs";
 import { esc, displayPlans } from "../js/config.mjs";
-import { planAction, priceLabel, mountPromo, clearanceHtml } from "../js/plans.mjs";
+import { planAction, priceLabel, mountPromo, clearanceHtml, foundingHtml } from "../js/plans.mjs";
 import { mountWorth, faqHtml } from "../js/worth.mjs";
 const box = document.getElementById("plans"), table = document.getElementById("plan-table");
 try {
   const raw = await plansData;  // fetched once by chrome.mjs, alongside site.json
-  const all = { ...raw, plans: displayPlans(raw.plans, cfg.product_name) };  // displayed names: "UFO Family" (site.json product_name)
+  const all = { ...raw, plans: displayPlans(raw.plans, cfg.product_name, cfg.baseline_name) };  // displayed names: "UFO Family" (site.json product_name)
   const plans = all.plans.filter((p) => p.status !== "hidden");  // hidden plans (Plus, for now) are not sold here
   const compare = (all.compare || []).map((c) => ({ ...c, plans: c.plans.filter((id) => plans.some((p) => p.id === id)) }));
   document.getElementById("tagline").textContent = cfg.tagline;
@@ -101,7 +102,7 @@ try {
       <div class="plan-tags"><span class="plan-status${on}">${esc(st)}</span>${clearanceHtml(p)}</div><h2>${esc(p.name)}</h2>
       ${bigPrice(p)}<p class="blurb">${esc(p.blurb)}${/^[a-z-]+\/(#[a-z-]+)?$/.test(p.teaser || "") ? ` <a class="teaser" href="../${p.teaser}">See the ${esc(p.name)} demo →</a>` : ""}</p>
       <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-      <div class="plan-foot">${html}${a.note ? `<p class="plan-note">${esc(a.note)}</p>` : ""}${a.mode === "checkout" && cfg.show_code_box ? `<div class="promo" data-checkout="${esc(a.href)}" hidden></div>` : ""}${p.wink ? `<p class="wink">${esc(p.wink)}</p>` : ""}</div></article>`;
+      <div class="plan-foot">${foundingHtml(p, cfg.founding_spots_left)}${html}${a.note ? `<p class="plan-note">${esc(a.note)}</p>` : ""}${a.mode === "checkout" && cfg.show_code_box ? `<div class="promo" data-checkout="${esc(a.href)}" hidden></div>` : ""}${p.wink ? `<p class="wink">${esc(p.wink)}</p>` : ""}</div></article>`;
   }).join("");
   // Phones: the same plans side by side in one table (issue 508); CSS shows either this or the cards.
   const col = (p) => `plan-${esc(p.id)}${p.featured ? " featured" : ""}`;
@@ -113,6 +114,9 @@ try {
     ${compare.map((c) => row(esc(c.label), (p) => c.plans.includes(p.id) ? '<span class="tick" role="img" aria-label="Yes">✓</span>' : '<span class="no" role="img" aria-label="No">–</span>')).join("")}</tbody>
     <tfoot><tr><td></td>${plans.map((p) => `<td class="${col(p)}">${button(p, !!p.featured).html}${planAction(p, cfg.checkout_urls, "../").note ? `<small class="plan-note">${esc(planAction(p, cfg.checkout_urls, "../").note)}</small>` : ""}</td>`).join("")}</tr></tfoot>`;
   table.hidden = false;
+  // Phones show the table, not the cards: the Founding 10 note goes under it, beside the UFO Family column's buttons.
+  const founder = plans.find((p) => p.founding);
+  document.getElementById("founding-phone").innerHTML = founder ? foundingHtml(founder, cfg.founding_spots_left, "founding founding-phone") : "";
   box.removeAttribute("aria-busy");
   for (const el of box.querySelectorAll(".promo[data-checkout]")) mountPromo(el, el.dataset.checkout);
   document.getElementById("tax-note").hidden = !plans.some((p) => p.tax_included);

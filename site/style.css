@@ -921,3 +921,12 @@ button.rt-info { display: inline-grid; place-items: center; width: 22px; height:
 button.rt-info:hover, button.rt-info[aria-expanded="true"] { color: var(--accent); }
 .rt-tip { display: none; background: var(--ink); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: .88rem; line-height: 1.45; max-width: 420px; }
 .rt-tip.open, .field:has(.rt-info:hover) .rt-tip, .field:has(.rt-info:focus-visible) .rt-tip { display: block; }
+
+/* Founding 10 (plans.json founding, site.json founding_spots_left): a small note in the UFO Family card above its
+   buttons; on phones, where the plans are a table, the same note sits under the table. Hidden at 0 places left. */
+.founding { margin: 0 0 14px; padding: 10px 12px; border-left: 3px solid var(--family-accent); background: color-mix(in srgb, var(--family-accent) 8%, var(--surface)); font-size: var(--t-sm); line-height: 1.45; }
+.founding p { margin: 0; }
+.founding .founding-title { font-weight: 750; color: var(--family-accent); letter-spacing: .02em; }
+.founding .founding-spots { margin-top: 4px; font-weight: 650; }
+.founding-phone { display: none; }
+@media (max-width: 599px) { .founding-phone { display: block; margin: 14px 0 0; } }

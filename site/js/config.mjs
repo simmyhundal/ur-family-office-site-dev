@@ -2,7 +2,9 @@
 export const DEFAULTS = Object.freeze({
   // product_name: what the site calls the product in text ("Get UFO", "UFO Family"); one edit renames it everywhere.
   // The wordmark is the logo's short form and stays separate.
-  name: "Ur Family Office", wordmark: "UFO", product_name: "UFO", tagline: "Compare past performance. Own the future.", tagline2: "A higher view of your money", logo: "img/logo.svg",
+  name: "Ur Family Office", wordmark: "UFO", product_name: "UFO",
+  // baseline_name: what the site calls the comparison "since you started" is measured against (the app's "Old Portfolio").
+  baseline_name: "your old portfolio", founding_spots_left: 0, tagline: "Compare past performance. Own the future.", tagline2: "A higher view of your money", logo: "img/logo.svg",
   legal_name: "Mycorrhiza Partners LLC DBA Ur Family Office",
   // One line under the name in the footer: the first half of the positioning statement (2026-12-04).
   footer_line: "For families with money in many places, {product} shows how each account, home and business is really doing against the market.",
@@ -34,11 +36,17 @@ export const copyright = (cfg) => `© ${YEAR} ${cfg.legal_name}`;
 
 // "{product}" in site copy becomes the product name (site.json product_name).
 export const withProduct = (text, product) => String(text).replace(/\{product\}/g, () => product);
+// "{product}" and "{baseline}" in site copy, from the merged config.
+export const siteText = (text, cfg) => withProduct(String(text).replace(/\{baseline\}/g, () => cfg.baseline_name), cfg.product_name);
 // A plan's displayed name: its `display` template ("{product} {name}" for Family, so it reads "UFO Family") or its name.
 export const planDisplayName = (plan, product) =>
   withProduct(String(plan.display || "{name}").replace(/\{name\}/g, () => plan.name), product);
 // The plans with `name` replaced by the displayed name, for every page that shows them.
-export const displayPlans = (plans, product) => plans.map((p) => ({ ...p, name: planDisplayName(p, product) }));
+// `baseline` fills {baseline} in the bullets (site.json baseline_name).
+export const displayPlans = (plans, product, baseline = DEFAULTS.baseline_name) => plans.map((p) => ({
+  ...p, name: planDisplayName(p, product),
+  features: (p.features || []).map((f) => siteText(f, { product_name: product, baseline_name: baseline })),
+}));
 
 export function mergeConfig(raw) {
   const r = raw && typeof raw === "object" ? raw : {};
@@ -53,6 +61,9 @@ export function mergeConfig(raw) {
     name,
     wordmark: str(r.wordmark, name),
     product_name: product,
+    baseline_name: str(r.baseline_name, DEFAULTS.baseline_name),
+    // Founding 10 places left (updated by hand); 0 or anything not a whole number from 0 to 10 hides the offer.
+    founding_spots_left: Number.isInteger(r.founding_spots_left) && r.founding_spots_left > 0 && r.founding_spots_left <= 10 ? r.founding_spots_left : 0,
     tagline: str(r.tagline, DEFAULTS.tagline),
     tagline2: str(r.tagline2, DEFAULTS.tagline2),  // the second line (e.g. the installer's); the main tagline stays the one shown on the site
     logo: sitePath(r.logo, DEFAULTS.logo),

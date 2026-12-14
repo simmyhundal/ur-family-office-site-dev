@@ -55,13 +55,18 @@
         "Know what your home, rental and business stake really earn",
         "Test selling or keeping a property, taxes and loan included",
         "Check the tax before you sell",
-        "Track what your changes added versus doing nothing"
+        "Track what your changes added versus {baseline}"
       ],
       "checkout_url": "",
       "teaser": "plus-demo/",
       "tax_included": true,
       "reserve_label": "Reserve",
       "reserve_note": "No payment today. We'll email you when it's ready.",
+      "founding": {
+        "title": "Founding 10",
+        "body": "The first 10 {plan} members get a one-hour setup call and direct email support for their first year.",
+        "spots": "{n} of 10 spots left."
+      },
       "featured": true
     }
   ],

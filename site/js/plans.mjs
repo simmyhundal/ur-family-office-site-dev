@@ -54,6 +54,15 @@ export function upgradePlanLinks(links, plan, checkoutUrls = {}, root = "", note
   return a;
 }
 
+// The Founding 10 note (plans.json plan.founding; site.json founding_spots_left). Empty when no places are left, so the
+// whole block disappears. `cls` is the card's or the phone note's class.
+export function foundingHtml(plan, spots, cls = "founding") {
+  const f = plan && plan.founding;
+  if (!f || !Number.isInteger(spots) || spots <= 0) return "";
+  const fill = (s) => String(s).replace(/\{plan\}/g, () => plan.name).replace(/\{n\}/g, () => String(spots));
+  return `<aside class="${cls}" aria-label="${esc(f.title)}"><p class="founding-title">${esc(f.title)}</p><p>${esc(fill(f.body))}</p><p class="founding-spots">${esc(fill(f.spots))}</p></aside>`;
+}
+
 // The Plus card's clearance badge ("Clearance: Area 67", a wink at Area 51 for a UFO brand). An ID tag, not a code:
 // no monospace, no dashed coupon border, and it never reads "AREA67".
 // The saucer hovers and its beam lights up when the card is hovered or focused (still under reduced motion).

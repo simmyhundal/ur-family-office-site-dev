@@ -356,3 +356,22 @@ test("product name: one value in site.json renames the header button, the footer
   assert.equal(shown.free, NAMES.free);
   assert.equal(planDisplayName({ name: "$&x", display: "{product} {name}" }, "P$1"), "P$1 $&x", "no replacement patterns");
 });
+
+test("baseline name and Founding 10: one value each in site.json", async () => {
+  const { displayPlans } = await import("../../site/js/config.mjs");
+  const { foundingHtml } = await import("../../site/js/plans.mjs");
+  const plans = JSON.parse(readFileSync(new URL("../../site/data/plans.json", import.meta.url), "utf8")).plans;
+  const raw = JSON.parse(readFileSync(new URL("../../site/data/site.json", import.meta.url), "utf8"));
+  const cfg = mergeConfig(raw);
+  assert.equal(cfg.baseline_name, "your old portfolio");
+  const fam = displayPlans(plans, cfg.product_name, cfg.baseline_name).find((p) => p.id === "family");
+  assert.ok(fam.features.includes("Track what your changes added versus your old portfolio"));
+  assert.ok(displayPlans(plans, "P", "Zzbase").find((p) => p.id === "family").features.some((f) => f.endsWith("versus Zzbase")));
+  const html = foundingHtml(fam, cfg.founding_spots_left);
+  assert.match(html, /<p class="founding-title">Founding 10<\/p><p>The first 10 UFO Family members get a one-hour setup call and direct email support for their first year\.<\/p><p class="founding-spots">10 of 10 spots left\.<\/p>/);
+  assert.match(foundingHtml(fam, 3), /3 of 10 spots left\./);
+  assert.equal(foundingHtml(fam, 0), "", "no places left: the whole block is hidden");
+  for (const bad of [0, -1, 11, 2.5, "5", null]) assert.equal(mergeConfig({ founding_spots_left: bad }).founding_spots_left, 0, String(bad));
+  assert.equal(foundingHtml(plans.find((p) => p.id === "free"), 5), "", "only the plan with the offer");
+  assert.deepEqual([fam.price_monthly, fam.price_annual], ["$67/month", "$670/year"], "prices unchanged");
+});
