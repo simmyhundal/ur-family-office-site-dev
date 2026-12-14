@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -153,4 +153,36 @@ test("cross-check: this year against next (single, $40,000 converted) agrees wit
   const a = convert({ year: "2026", status: "single", ordinary: 45_000, amount: 40_000 }), b = convert({ year: "2027", status: "single", ordinary: 90_000, amount: 40_000 });
   assert.equal(Math.round(a.extra), 6_650); assert.equal(Math.round(b.extra), 8_886);
   assert.equal(compare(a, b), "Converting in 2026 costs about $2,236 less than in 2027.");
+});
+
+test("convert or keep, worked by hand: $100,000, $12,000 tax paid from outside, 2 years at 10%, 22% at withdrawal, 15% on the side account's growth", () => {
+  // grows to 121,000. Keep: 121,000 x 0.78 = 94,380, plus the 12,000 invested outside: 14,520 - 15% x 2,520 = 14,142, so 108,522. Convert: 121,000.
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 });
+  assert.equal(Math.round(c.keepValue), 108_522); assert.equal(Math.round(c.convertValue), 121_000); assert.equal(Math.round(c.diff), 12_478); assert.equal(c.better, "convert");
+  assert.equal(verdict(c), "Converting leaves you about $12,478 more after tax at withdrawal.");
+  assert.ok(Math.abs(c.breakEven - 14_142 / 121_000) < 1e-9); assert.equal(breakEvenLine(c), "Converting wins if your tax rate when you withdraw is above about 11.7%.");
+  // at the break-even rate the two end level
+  const e = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: c.breakEven });
+  assert.ok(Math.abs(e.diff) < 1e-6);
+});
+test("convert or keep: tax paid from inside the conversion shrinks the Roth; with no growth the break-even rate is the tax rate on the amount", () => {
+  const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false });
+  assert.equal(Math.round(c.convertValue), 106_480); assert.equal(Math.round(c.keepValue), 94_380); assert.equal(Math.round(c.diff), 12_100); assert.ok(Math.abs(c.breakEven - 0.12) < 1e-9);
+  const z = convertOrKeep({ amount: 100_000, tax: 22_000, years: 0, growth: 0.06, withdrawRate: 0.22, fromOutside: false });
+  assert.ok(Math.abs(z.breakEven - 0.22) < 1e-9); assert.ok(Math.abs(z.diff) < 1e-6);
+});
+test("convert or keep: a lower rate at withdrawal means keeping wins, and after-tax money is not taxed again on withdrawal", () => {
+  const k = convertOrKeep({ amount: 100_000, tax: 22_000, years: 10, growth: 0.06, withdrawRate: 0.10 });
+  assert.equal(k.better, "keep"); assert.match(verdict(k), /^Keeping it leaves you about \$[\d,]+ more after tax at withdrawal\.$/);
+  // $80,000 of the $100,000 is taxed ($20,000 after-tax money), no growth, 24%, tax $9,000 paid from inside: keep 100,000 - 24% x 80,000 = 80,800; convert 91,000
+  const b = convertOrKeep({ amount: 100_000, taxed: 80_000, tax: 9_000, years: 0, growth: 0, withdrawRate: 0.24, fromOutside: false });
+  assert.equal(Math.round(b.keepValue), 80_800); assert.equal(Math.round(b.convertValue), 91_000); assert.ok(Math.abs(b.breakEven - 0.1125) < 1e-9);
+});
+test("convert or keep: nothing to compare gives no break-even, and a tie reads 'about the same'", () => {
+  assert.equal(convertOrKeep({ amount: 0, tax: 0, withdrawRate: 0.2 }).breakEven, null); assert.equal(breakEvenLine(convertOrKeep({ amount: 0, tax: 0, withdrawRate: 0.2 })), "");
+  assert.match(verdict(convertOrKeep({ amount: 100_000, tax: 0, years: 0, growth: 0, withdrawRate: 0 })), /about the same/);
+});
+test("fine print holds the owner's old-401(k) and backdoor items", () => {
+  assert.ok(METHOD.some((m) => m.startsWith("Old 401(k)s count in the balance.")));
+  assert.ok(METHOD.some((m) => m.startsWith("Backdoor Roth: putting money you didn't deduct")));
 });

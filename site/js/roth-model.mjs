@@ -112,6 +112,32 @@ export function barLayout(r) {
   return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c), seg("gains", "Long-term gains, dividends", c, g)].filter(Boolean), zones, alt };
 }
 
+// ---- Convert or keep? After-tax value at the day you withdraw ----
+/** Converting `amount` now (of which `taxed` is taxed, costing `tax`) against keeping it in the traditional IRA, `years` out at `growth` a year.
+ * Keep: the IRA grows and the withdrawal is taxed at `withdrawRate` (the untaxed, after-tax-money part of the amount is not). With `fromOutside`
+ * the tax money stays invested in a taxable account instead, and its growth is taxed at `gainsRate` at the end.
+ * Convert: the Roth grows tax-free, from `amount`, or from `amount - tax` when the tax is paid out of the conversion.
+ * `better` is "convert" or "keep"; `breakEven` is the withdrawal rate at which the two end level (null when there is nothing to compare). */
+export function convertOrKeep({ amount, taxed = amount, tax, years = 20, growth = 0.06, withdrawRate, fromOutside = true, gainsRate = 0.15 }) {
+  const f = Math.pow(1 + growth, Math.max(0, years));
+  const fv = amount * f, fvTaxable = Math.max(0, fv - (amount - taxed));  // growth is taxable; only the after-tax money itself is not
+  const side = fromOutside ? tax * f - gainsRate * tax * (f - 1) : 0;         // the tax money, invested outside, after tax on its growth
+  const convertValue = fromOutside ? fv : (amount - tax) * f;
+  const keepValue = fv - withdrawRate * fvTaxable + side;
+  const diff = convertValue - keepValue;
+  const breakEven = fvTaxable > 0 && amount > 0 ? (fv + side - convertValue) / fvTaxable : null;
+  return { years, growth, withdrawRate, fromOutside, convertValue, keepValue, diff, better: diff >= 0 ? "convert" : "keep", breakEven };
+}
+/** The verdict line, and the break-even line. */
+export function verdict(c) {
+  if (Math.abs(c.diff) < 1) return "Converting and keeping leave you about the same after tax at withdrawal.";
+  return `${c.better === "convert" ? "Converting" : "Keeping it"} leaves you about ${money(Math.abs(c.diff))} more after tax at withdrawal.`;
+}
+export function breakEvenLine(c) {
+  if (c.breakEven == null || c.breakEven < 0) return "";
+  return `Converting wins if your tax rate when you withdraw is above about ${pct1(c.breakEven)}.`;
+}
+
 // ---- Words ----
 export const money = (x) => (x < 0 ? "-" : "") + "$" + Math.round(Math.abs(x)).toLocaleString("en-US");
 const pctWhole = (x) => `${Math.round(x * 100)}%`;
@@ -151,6 +177,9 @@ export const METHOD = [
   "Federal tax only, from the filing status and incomes typed in, the standard deduction and the IRS tables for each year. No credits, itemized deductions or the 3.8% surtax. State tax is one flat rate on the taxed part of the conversion. An estimate, not your tax bill.",
   "The conversion is added to ordinary income and fills the brackets from the bottom. Long-term gains and qualified dividends sit on top and pay 0%, 15% or 20% by the band they land in.",
   "After-tax money in IRAs (Form 8606) makes part of an IRA conversion tax-free by the pro-rata rule: after-tax money divided by all your traditional, SEP and SIMPLE IRA balances. A 401(k) conversion is taxed in full.",
+  "Old 401(k)s count in the balance. You can usually roll an old 401(k) into an IRA first, or convert inside the plan to a Roth 401(k); the tax works the same way.",
+  "Backdoor Roth: putting money you didn't deduct into a traditional IRA, then converting it. Enter that money under After-tax money. If you also hold pre-tax IRA money, the IRS taxes each conversion in proportion (the pro-rata rule), and this tool does the same.",
+  "Convert or keep: both paths grow at the yearly growth you give, to the year you withdraw. Keeping is taxed at one flat rate on withdrawal; converting is tax-free. Tax paid from outside stays invested and its growth is taxed at 15%.",
   "Next year: the same amount, converted at next year's income and tables. It compares the tax on the conversion only, not anything else that differs between the years.",
 ];
 export const DISCLAIMER = "Information, not tax advice. Nothing is converted, stored or sent anywhere.";

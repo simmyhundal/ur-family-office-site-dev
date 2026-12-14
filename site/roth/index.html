@@ -51,22 +51,24 @@
       <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></label>
     <label class="field"><span class="lbl">Balance in traditional IRAs and old 401(k)s</span>
       <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
-    <p class="small muted">Example figures: type over them. Nothing leaves your browser.</p>
+    <p class="small muted">Nothing leaves your browser.</p>
+    <button type="button" class="btn rh-go" id="go" disabled>Show my answer</button>
   </form>
 
-  <section class="rh-answer" aria-live="polite" aria-labelledby="answer">
+  <section class="rh-answer" id="answer-box" hidden aria-live="polite" aria-labelledby="answer" tabindex="-1">
     <h2 id="answer"></h2>
     <div id="bar-now" class="rh-bar-wrap"></div>
-    <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li><i class="sw-gains"></i>Long-term gains, dividends</li><li><i class="sw-std"></i>0%: covered by the standard deduction</li></ul>
+    <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li><i class="sw-gains"></i>Long-term gains, dividends</li></ul>
     <p class="rh-line" id="line"></p>
     <div class="rh-amount">
       <label class="lbl" for="amount">Amount to convert: <b id="amount-val"></b></label>
       <input type="range" id="amount" min="0" max="1" step="100" value="0">
       <div class="seg rh-snaps" id="snaps" role="group" aria-label="Convert up to"></div>
     </div>
+    <div class="rh-keep" aria-live="polite"><p class="rh-verdict" id="verdict"></p><p class="rh-line" id="breakeven"></p></div>
   </section>
 
-  <details class="rh-adjust card-surface" id="adjust">
+  <details class="rh-adjust card-surface" id="adjust" hidden>
     <summary>More details</summary>
     <div class="rh-fields">
       <label class="field"><span class="lbl">Income next year</span>
@@ -77,6 +79,17 @@
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="basis" inputmode="numeric" autocomplete="off"></span></label>
       <label class="field"><span class="lbl">State income tax rate</span>
         <span class="rh-money"><input id="state" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
+    </div>
+    <h3>Convert or keep?</h3>
+    <div class="rh-fields">
+      <label class="field"><span class="lbl">Years until you withdraw</span>
+        <span class="rh-money"><input id="years" inputmode="numeric" autocomplete="off"></span></label>
+      <label class="field"><span class="lbl">Yearly growth</span>
+        <span class="rh-money"><input id="growth" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
+      <label class="field"><span class="lbl">Your tax rate when you withdraw</span>
+        <span class="rh-money"><input id="wrate" inputmode="decimal" autocomplete="off"><span class="rh-suf" aria-hidden="true">%</span></span></label>
+      <div class="field"><span class="lbl" id="l-out">Tax paid from cash outside the IRA</span>
+        <div class="seg" id="outside" role="group" aria-labelledby="l-out"></div></div>
     </div>
     <h3 id="compare-h">This year or next?</h3>
     <p class="rh-compare" id="compare"></p>
