@@ -116,12 +116,14 @@ export function barLayout(r) {
 export const money = (x) => (x < 0 ? "-" : "") + "$" + Math.round(Math.abs(x)).toLocaleString("en-US");
 const pctWhole = (x) => `${Math.round(x * 100)}%`;
 const pct1 = (x) => `${(x * 100).toFixed(1)}%`;
-/** The answer in one sentence. */
-export function headline(r) {
-  if (!(r.amount > 0)) return "Pick an amount to convert to see the tax it adds.";
-  if (r.extra < 1) return `Converting ${money(r.amount)} in ${r.year} adds no federal tax.`;
-  return `Converting ${money(r.amount)} in ${r.year} adds about ${money(r.extra)} in federal tax, ${pct1(r.extra / r.amount)} of the amount.`;
+/** The answer in one sentence, split so the page can mark the key figure: { key, rest }. */
+export function headlineParts(r) {
+  if (!(r.amount > 0)) return { key: "", rest: "Pick an amount to convert to see the tax it adds." };
+  if (r.extra < 1) return { key: "$0 in extra federal tax", rest: ` to convert ${money(r.amount)} in ${r.year}.` };
+  return { key: `${money(r.extra)} in extra federal tax`, rest: ` to convert ${money(r.amount)} in ${r.year}: ${pct1(r.extra / r.amount)} of the amount.` };
 }
+/** The answer as plain text. */
+export function headline(r) { const p = headlineParts(r); return p.key + p.rest; }
 /** The one line under the bar: what the last converted dollar pays, and gains pushed out of the 0% rate. */
 export function line(a, b) {
   if (!(a.amount > 0)) return "";

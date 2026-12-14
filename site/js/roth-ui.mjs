@@ -1,7 +1,7 @@
 // Should I convert to a Roth? Three questions, the answer at once, details below. The math and the words are in roth-model.mjs
 // (shared with the Plus Tax tab). Nothing is stored or sent anywhere: the answers live in this page only.
 import { $, el, parseMoney, groupDigits } from "./util.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, taxedPart, snapPoints, barLayout, headline, line, compare, money,
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // Clearly invented example answers (replace with yours).
@@ -19,7 +19,7 @@ function bar(host, layout) {
   for (const s of layout.segments) { const i = el("i", { class: `sw-${s.key}`, title: s.label }); i.style.left = s.left + "%"; i.style.width = s.width + "%"; stack.append(i); }
   const zones = el("div", { class: "rh-zones", "aria-hidden": "true" });
   for (const z of layout.zones) {
-    const i = el("i", { class: z.rate === 0 ? "rh-std" : "" }, el("span", {}, z.rate === 0 ? "Std." : `${Math.round(z.rate * 100)}%`));
+    const i = el("i", { class: z.rate === 0 ? "rh-std" : "" }, el("span", {}, `${Math.round(z.rate * 100)}%`));
     i.style.left = z.left + "%"; i.style.width = z.width + "%"; if (z.rate) i.style.opacity = Math.min(1, 0.55 + z.rate * 1.2);
     zones.append(i);
   }
@@ -41,7 +41,7 @@ function results() {
 
 function render() {
   const { max, amount, snaps, now, next } = results();
-  $("answer").textContent = headline(now);
+  { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now));
   $("line").textContent = line(now);
   const slider = $("amount"); slider.max = String(Math.max(max, 1)); slider.step = max >= 5000 ? "100" : "10"; slider.value = String(amount);

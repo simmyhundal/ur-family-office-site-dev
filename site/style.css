@@ -889,3 +889,6 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 /* Family sold monthly and yearly: two Stripe buttons, stacked */
 .plan-buys { display: grid; gap: 8px; } .plan-buys .btn { width: 100%; box-sizing: border-box; }
 .plan-table .plan-buys .btn { min-height: 40px; padding: 0 8px; font-size: .78rem; }
+
+/* Key figure: the one number a reader should take away (a tool's answer, a headline figure). One class site-wide: change its look here only. */
+.key-figure { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: .14em; text-underline-offset: .18em; text-decoration-skip-ink: none; }
