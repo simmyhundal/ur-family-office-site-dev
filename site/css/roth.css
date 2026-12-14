@@ -1,0 +1,49 @@
+/* Should I convert to a Roth? (site/roth/). Uses the site's tokens from style.css; reuses .card-surface, .field, .lbl, .seg and .btn. */
+.roth .wrap > * + * { margin-top: 20px; }
+.rh-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 8px; padding: 18px clamp(16px, 3vw, 24px); }
+.rh-form > .field, .rh-fields > .field { grid-column: auto; }  /* style.css makes a .field span 2 columns */
+.rh-form > .field:first-child, .rh-form > p { grid-column: 1 / -1; }
+.rh-form > p { margin: 0; }
+@media (max-width: 559px) { .rh-form { grid-template-columns: minmax(0, 1fr); } }
+.rh-form .seg { flex-wrap: wrap; }
+.rh-form .seg button, .rh-snaps button { min-height: 44px; font-size: .95rem; }
+.rh-money { position: relative; display: block; }
+.rh-money input { width: 100%; font-size: 1.1rem; font-variant-numeric: tabular-nums; padding-left: 28px; }
+.rh-pre { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+.rh-suf { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
+#state { padding-left: 14px; padding-right: 30px; }
+
+.rh-answer { margin-top: 22px; }
+.rh-answer h2 { font-size: var(--t-xl); margin: 0 0 14px; line-height: 1.25; outline: none; }
+.rh-line { margin: 10px 0 0; color: var(--ink-2); }
+.rh-amount { margin-top: 18px; display: grid; gap: 10px; }
+.rh-amount input[type=range] { width: 100%; }
+.rh-snaps { flex-wrap: wrap; }
+
+.rh-bar-wrap { margin: 6px 0; }
+.rh-yr { display: block; font-size: .75rem; font-weight: 650; letter-spacing: .06em; color: var(--ink-2); margin: 0 0 4px; }
+.rh-stack, .rh-zones { position: relative; }
+.rh-stack { height: 30px; background: var(--bg-2); border-radius: 4px; overflow: hidden; }
+.rh-zones { height: 26px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
+.rh-stack i, .rh-zones i { position: absolute; top: 0; bottom: 0; display: block; }
+.sw-other { background: var(--line-strong); } .sw-converted { background: var(--accent); } .sw-gains { background: var(--good); }
+.rh-zones i { background: var(--accent); border-left: 1px solid var(--surface); overflow: hidden; }
+.rh-zones i.rh-std, .sw-std { background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 7px); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.rh-zones span { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .75rem; font-weight: 700; color: var(--ink); white-space: nowrap; mix-blend-mode: normal; }
+.rh-key { display: flex; flex-wrap: wrap; gap: 4px 16px; list-style: none; margin: 8px 0 0; padding: 0; }
+.rh-key i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; border-radius: 2px; }
+
+.rh-adjust > summary, .rh-fine > summary { cursor: pointer; font-weight: 650; min-height: 44px; display: flex; align-items: center; }
+.rh-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px; margin: 8px 0 18px; }
+.rh-adjust h3 { margin: 12px 0 6px; font-size: 1.1rem; }
+.rh-compare { font-weight: 650; margin: 0 0 8px; }
+.rh-tablewrap { overflow-x: auto; margin-top: 12px; }
+.rh-table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.rh-table th, .rh-table td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: right; font-weight: 400; }
+.rh-table th:first-child { text-align: left; }
+.rh-table thead th { font-weight: 650; color: var(--ink-2); }
+.rh-table tbody tr:nth-child(3) th, .rh-table tbody tr:nth-child(3) td { font-weight: 700; }
+.rh-fine h3 { font-size: 1rem; margin: 14px 0 6px; color: var(--ink); }
+.rh-fine ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+.rh-cta { margin: 28px 0 56px; }
+@media (max-width: 559px) { .rh-answer h2 { font-size: 1.35rem; } }
