@@ -6,7 +6,7 @@ export type Person={id:string;name:string;sub:string;accts:number};
 // A home you live in saves rent: rent_saved_monthly as typed, else 0.4% of its value a month (src/ufo/family.py rent_saved_at).
 export type Home={p:string;name:string;yr?:number;price?:number;idx?:number;value?:number;bal:number;down?:number;pay?:number;payYrs?:number;tax?:number;rent?:number;rent_saved_monthly?:number;kind?:'commercial'};
 // A private business stake from the local config: value = net revenue x multiple x ownership, never an appraisal.
-export type Stake={p:string;name:string;pct:number;rev:number;mult:number;value:number;placeholder?:boolean};
+export type Stake={p:string;name:string;pct:number;rev:number;mult:number;value:number;placeholder?:boolean;asof?:string};
 export type Bank={p:string;name:string;balance:number;asof?:string};
 export type Biz={p:string;name?:string;value:number;rev:number;mult:number;cash:number;gap:number;start:number};
 export type Perf={fam:number;vti:number;mix?:number};
@@ -18,15 +18,40 @@ export type FamilyAsset={id:string;kind:'home'|'rental'|'commercial'|'business'|
 /** Overview for a set of people (src/ufo/family.py views): key = selected ids sorted and joined by '+'. Same shape as Overview. */
 /** years (optional): value by money-map class at each year's last point on the line (src/ufo/family.py year_ends); the classes add up to the line there. */
 export type YearEnd={date:string;by:Partial<Record<Kind,number>>};
-/** unmeasured: today's total of bank cash, business stakes and homes that have no history: in the last year's classes, never in the line, return or benchmark (src/ufo/family.py views). */
-export type FamilyView={unmeasured?:number;years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
-export type FamilyData={views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
+/** A real household's view counts every asset from the first date it is known (src/ufo/family.py measured_holdings), so each window may carry the Sharpe of the whole line. */
+export type FamilyView={years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
+/** pubName: what the money map and yearly columns call the investment-account class, by pubName() below; filled in by familyOf(). */
+export type FamilyData={pubName?:string;views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
 /** Vested company stock (RSUs, issue 552), as src/ufo/company_stock.py figures it from the What if's tax defaults. A lot is the shares that vested on one day. */
 export type StockLot={vested:string;shares:number;vest_price:number;basis:number;value:number;gain:number;long_term_on:string;is_long_term:boolean;tax_now:number;tax_long:number};
 export type Stock={p:string;name:string;ticker:string;price:number;shares:number;value:number;basis:number;gain:number;tax_now:number;tax_long:number;rates:{short:number;long:number};asof:string;long_term_first:string|null;long_term_last:string|null;lots:StockLot[]};
 export type Selection={on:Record<string,boolean>};
-export const TYPES=[{k:'pub',name:'Stocks and funds',c:'var(--a-pub)'},{k:'biz',name:'Family business',c:'var(--a-biz)'},{k:'re',name:'Real estate',c:'var(--a-re)'},{k:'cash',name:'Bank cash',c:'var(--a-cash)'},{k:'cry',name:'Crypto',c:'var(--a-cry)'}] as const;
+export const TYPES=[{k:'pub',name:'Investments',c:'var(--a-pub)'},{k:'biz',name:'Family business',c:'var(--a-biz)'},{k:'re',name:'Real estate',c:'var(--a-re)'},{k:'cash',name:'Bank cash',c:'var(--a-cash)'},{k:'cry',name:'Crypto',c:'var(--a-cry)'}] as const;
 export type Kind=typeof TYPES[number]['k'];
+/** The one rule for what the investment-account class is called, used by every consumer (money map, yearly columns, drill-downs, fine print):
+ * "Stocks and bonds" when the holdings include both, "Stocks" when only stocks, "Bonds" when only bonds, from each account's holdings by class
+ * (the asset mix: US stocks, international, world, balanced, bonds). A balanced fund is both; vested company stock (`hasStock`) is stocks. Cash,
+ * annuities and unclassified holdings are neither; with nothing classified at all the neutral word is "Investments". */
+export function pubName(entities:{kind?:string;holdings?:{by_class?:Record<string,number>}}[]|undefined,hasStock=false):string{
+ let stocks=hasStock,bonds=false;
+ for(const e of entities??[]){
+  if(e.kind&&e.kind!=='account')continue;
+  const by=e.holdings?.by_class??{},has=(k:string)=>(by[k]??0)>0;
+  if(has('us_stock')||has('intl_stock')||has('global_stock')||has('balanced'))stocks=true;
+  if(has('bonds')||has('balanced'))bonds=true;
+ }
+ return stocks&&bonds?'Stocks and bonds':stocks?'Stocks':bonds?'Bonds':'Investments';
+}
+/** The class name for a whole page: its family block's if it has one, else from the page's own account holdings (a Plus page without a family file too). */
+export const pubNameOf=(d:{entities?:{kind?:string;holdings?:{by_class?:Record<string,number>}}[];family?:{pubName?:string;stock?:unknown[]}})=>d.family?.pubName??pubName(d.entities,!!d.family?.stock?.length);
+const named=new WeakMap<object,FamilyData>();
+/** The page's family block with its class name filled in from the page's account holdings (cached per block). Undefined without one. */
+export function familyOf(d:unknown):FamilyData|undefined{
+ if(!hasFamily(d))return undefined;
+ const f=d.family;let got=named.get(f);
+ if(!got){got=f.pubName?f:{...f,pubName:pubNameOf(d as never)};named.set(f,got);}
+ return got;
+}
 
 export const usd=(n:number)=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
 export const usdM=(n:number)=>Math.abs(n)>=1e6?'$'+(n/1e6).toFixed(2)+' million':usd(n);
@@ -62,9 +87,9 @@ export function bizIrr(b:Biz,now:number,sweat:boolean){
 export type Amounts=Record<Kind,number>;
 export const bizValue=(d:FamilyData,p:string)=>(d.biz&&d.biz.p===p?d.biz.value:0)+(d.stakes??[]).filter(x=>x.p===p).reduce((t,x)=>t+x.value,0);
 /** The money map's classes (one generic label each, the same on every tab). `d` is kept for callers. */
-export const kinds=(_d?:FamilyData)=>TYPES.map(t=>({...t}));
+export const kinds=(d?:{pubName?:string})=>TYPES.map(t=>({...t,name:t.k==='pub'?d?.pubName??t.name:t.name}));
 /** Overview's yearly columns (shared TimeSeriesChart `columns`): each year end's value split into the money map's classes, in their order and colours. */
-export const yearColumns=(years:YearEnd[]|undefined)=>years?.map(y=>({date:y.date,segments:TYPES.map(t=>({key:t.k,label:t.name,color:t.c,value:y.by[t.k]??0})).filter(x=>x.value>0)}));
+export const yearColumns=(years:YearEnd[]|undefined,d?:{pubName?:string})=>years?.map(y=>({date:y.date,segments:kinds(d).map(t=>({key:t.k,label:t.name,color:t.c,value:y.by[t.k]??0})).filter(x=>x.value>0)}));
 /** Company stock is public shares: it counts in Public markets, beside the investment accounts (base.pub stays the accounts alone). */
 export const stockValue=(d:FamilyData,p:string)=>(d.stock??[]).filter(x=>x.p===p).reduce((t,x)=>t+x.value,0);
 export function amounts(d:FamilyData,p:string):Amounts{

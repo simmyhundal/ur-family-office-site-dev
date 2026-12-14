@@ -132,7 +132,7 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
   {biz&&data.biz&&<Card data-label="Mom & Dad’s studio"><Takeaway>{`${usd(data.biz.value)} studio (Mom & Dad’s estimate) returned ${Math.round(rs*100)}% a year, counting `}<Def k="sweat">pay given up</Def></Takeaway>
    <Bars rows={[{name:'Counting pay given up',v:rs,c:'var(--a-biz)',w:rs/rc},{name:'Cash only',v:rc,c:'color-mix(in srgb,var(--a-biz) 35%,var(--surface))',dim:true,w:1}]}/></Card>}
   {stakes.map(x=><Card key={x.name} data-label={x.name}><Takeaway>{`${usd(x.value)} for your ${(x.pct*100).toFixed(0)}% stake`}</Takeaway>
-   <p className="ui-caption">{`Net revenue ${usd(x.rev)} a year; no return shown.`}</p>
+   <p className="ui-caption">{`Net revenue ${usd(x.rev)} a year.`}</p>
    {x.placeholder&&<p className="ui-status" data-kind="estimate">{`Placeholder: ${x.mult}× net revenue. Set your own value.`}</p>}</Card>)}
   {banks.length>0&&<Card data-label="Bank accounts"><Takeaway>{`${usd(banks.reduce((t,b)=>t+b.balance,0))} in ${banks.length} bank ${banks.length>1?'accounts':'account'}`}</Takeaway>
    <div className="ui-table-scroll" role="region" aria-label="Bank accounts" tabIndex={0}><table className="ui-table"><thead><tr><th>Account</th><th>Balance</th><th>As of</th></tr></thead>
@@ -147,7 +147,7 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
    <li><b>Your household.</b> “You” is the same invented household as the other tabs: its balance and return since inception are read from them. Mom & Dad’s figures are invented for this demo. The family’s combined return is the two weighted by balance, an approximation.</li>
    <li><b>Who’s included.</b> Each person’s accounts come from their own exports, added with their consent. Turning someone off removes them from every figure.</li>
    <li><b>Where the family’s money is.</b><ul>
-    <li>Stocks and funds: brokerage, IRA and 401(k) accounts and vested company stock, as in {names.plus}.</li><li>Family business: the owners’ estimate, never an appraisal by UFO.</li>
+    <li>{data.pubName??'Investments'}: brokerage, IRA and 401(k) accounts and vested company stock, as in {names.plus}.</li><li>Family business: the owners’ estimate, never an appraisal by UFO.</li>
     <li>Real estate counts equity: value minus the mortgage left. Other debts are not modeled here.</li>
     <li>Bank cash and crypto come from CSV exports; crypto is priced daily from public prices.</li></ul></li>
    <li><b>How the family did.</b> Money-weighted return (IRR) of the public-market accounts, from dated deposits and withdrawals. Each benchmark gets the same money on the same dates. 60/40 = 60% VTI, 40% BND, rebalanced yearly. The business and homes have their own steps.</li>

@@ -9,7 +9,7 @@ import {Overview} from './Overview';
 import {Tax} from './Tax';
 import {Family} from './Family';
 import {useDefinitions} from './ui/definitions';
-import type {FamilyData,Selection} from './family-model';
+import {familyOf,type FamilyData,type Selection} from './family-model';
 import type {TaxData} from './tax-model';
 import type {DashboardData} from './types';
 
@@ -38,7 +38,7 @@ function Pilot(){
   const props={...state,sel,setSel,onBenchmark:(value:string)=>window.UFOBridge.benchmark(value),onPeriod:(value:string)=>window.UFOBridge.period(value),onNavigate:(value:string)=>window.UFOBridge.navigate(value),onRefresh:window.UFOBridge.refresh?()=>window.UFOBridge.refresh?.():undefined};
   const details=document.getElementById('react-details');
   const next=document.getElementById('react-next'),tax=document.getElementById('react-tax'),family=document.getElementById('react-family');
-  return <>{tip&&createPortal(tip,document.body)}<Overview {...props} firstView ready={!state.tab||state.tab==='main'}/>{family&&(state.data as unknown as {family?:FamilyData}).family&&createPortal(<Family data={(state.data as unknown as {family?:FamilyData}).family} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}{tax&&createPortal(<Tax key={visits.tax??0} blank data={(state.data as unknown as {tax?:TaxData}).tax}/>,tax)}{details&&createPortal(<Details {...props}/>,details)}{next&&createPortal(<NextSteps key={visits.next??0} blank data={state.data} benchmark={state.benchmark} onBenchmark={props.onBenchmark} onNavigate={props.onNavigate}/>,next)}</>;
+  return <>{tip&&createPortal(tip,document.body)}<Overview {...props} firstView ready={!state.tab||state.tab==='main'}/>{family&&familyOf(state.data)&&createPortal(<Family data={familyOf(state.data)} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}{tax&&createPortal(<Tax key={visits.tax??0} blank data={(state.data as unknown as {tax?:TaxData}).tax}/>,tax)}{details&&createPortal(<Details {...props}/>,details)}{next&&createPortal(<NextSteps key={visits.next??0} blank data={state.data} benchmark={state.benchmark} onBenchmark={props.onBenchmark} onNavigate={props.onNavigate}/>,next)}</>;
 }
 try{
   const node=document.getElementById('react-overview');

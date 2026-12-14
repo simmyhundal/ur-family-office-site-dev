@@ -13,6 +13,8 @@ export type Sources = {opening:number;deposits:number;withdrawals:number;gain:nu
 export type OverviewWindow = {
   sources?: Sources;
   start: string; end: string; annualized: boolean; irr: number | null; value: number;
+  /** Sharpe of the whole line, only on a real household's family views (src/ufo/family.py window_sharpe); null when the window is too short. */
+  sharpe?: number | null;
   months: string[]; values: number[]; estimated: boolean[];
   benchmarks: Record<string, Benchmark>;
 };
