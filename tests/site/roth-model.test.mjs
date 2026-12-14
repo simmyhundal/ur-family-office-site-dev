@@ -107,3 +107,50 @@ test("the page exists with a shared shell, the retirement check's styles file pa
   assert.ok(html.includes("Should I convert to a Roth?") && html.includes('src="../js/roth-ui.mjs"') && html.includes('href="../css/roth.css"'));
   assert.ok(!/https?:\/\/(?!simmyhundal\.github\.io)/.test(html.replace(/<svg[\s\S]*?<\/svg>/g, "")), "no outside requests");
 });
+
+// ---- Cross-check, 2026-12-14: the same invented cases run through four independent engines, and all agreed to the dollar ----
+// Engines: (1) PSL Tax-Calculator 6.8.5 (current law, tax year 2026; 2027 is its own projection, so 2027 rows use the IRS figures instead);
+// (2) a hand script written from the IRS tables, using the Form 1040 Qualified Dividends and Capital Gain Tax Worksheet layout
+// (Rev. Proc. 2025-32 for 2026, Rev. Proc. 2026-35 for 2027); (3) the DaveManuel.com Roth conversion calculator ("Federal income tax" row,
+// before and after); (4) for the no-gains cases also Wealthtender's and FedRateCalc's Roth conversion calculators.
+// Columns: id, year, status, other income, long-term gains, amount converted, taxed part, tax without, tax with, marginal rate on the last
+// converted dollar, long-term gains pushed out of the 0% band.
+const CROSS = [
+  ["A", 2026, "single", 12000, 0, 20000, 20000, 0, 1660, 0.12, 0], // Single, low income, partly tax-free
+  ["B", 2026, "mfj", 60000, 0, 40000, 40000, 2840, 7640, 0.12, 0], // MFJ, mid, fills 12%
+  ["C", 2026, "single", 85000, 0, 60000, 60000, 9870, 23534, 0.24, 0], // Single, high, into 22%/24%
+  ["D", 2026, "mfj", 180000, 0, 100000, 100000, 21940, 44668, 0.24, 0], // MFJ, high, into 22%/24%
+  ["E", 2026, "mfj", 50000, 30000, 60000, 60000, 1780, 10175, 0.12, 8900], // MFJ, $30k LTCG pushed out of 0%
+  ["F", 2026, "single", 40000, 20000, 30000, 30000, 2620, 9570, 0.22, 20000], // Single, $20k LTCG, straddles 0/15%
+  ["G", 2026, "single", 30000, 0, 50000, 40000, 1420, 6570, 0.22, 0], // Single, pro-rata: $200k IRA pool, $40k basis, convert $50k
+  ["H1", 2026, "single", 45000, 0, 40000, 40000, 3220, 9870, 0.22, 0], // This vs next (single): 2026 income $45k
+  ["H2", 2027, "single", 90000, 0, 40000, 40000, 10689.5, 19575, 0.24, 0], // This vs next (single): 2027 income $90k
+  ["I", 2026, "mfj", 90000, 40000, 80000, 80000, 6440, 25740, 0.22, 40000], // MFJ, $40k LTCG, converts into 15% gains + 22%
+  ["J", 2026, "single", 5000, 30000, 10000, 10000, 0, 0, null, 0], // Single, ordinary below std deduction, $30k LTCG sheltered by spare deduction
+  ["K", 2026, "hoh", 40000, 10000, 30000, 30000, 1585, 5148, 0.12, 0], // Head of household, $10k LTCG
+  ["L", 2026, "mfj", 600000, 100000, 200000, 200000, 153973.5, 226268.5, 0.35, 0], // MFJ, high: 32/35% brackets, gains into 20% band
+  ["M", 2027, "single", 45000, 10000, 30000, 30000, 3152, 8889.5, 0.22, 10000], // Single 2027, $10k LTCG pushed out of 0%
+  ["N", 2026, "single", 400000, 0, 300000, 300000, 103134.25, 209000.25, 0.37, 0], // Single, very high: into 35%/37%
+];
+test("cross-check: federal tax with and without a conversion matches Tax-Calculator, the IRS tables and three web calculators", () => {
+  for (const [id, year, status, ordinary, gains, amount, taxed, without, withC, marginal, lostZero] of CROSS) {
+    const r = convert({ year: String(year), status, ordinary, gains, amount, taxed });
+    assert.ok(Math.abs(r.without.tax - without) < 0.51, `${id} tax without: ${r.without.tax} vs ${without}`);
+    assert.ok(Math.abs(r.with.tax - withC) < 0.51, `${id} tax with: ${r.with.tax} vs ${withC}`);
+    assert.ok(Math.abs(r.extra - (withC - without)) < 0.51, `${id} extra`);
+    assert.ok(Math.abs(r.effective - (withC - without) / amount) < 1e-3, `${id} effective rate`);
+    if (marginal !== null) assert.equal(r.with.rate, marginal, `${id} marginal rate`);
+    assert.ok(Math.abs(r.lostZero - lostZero) < 0.51, `${id} gains pushed out of 0%: ${r.lostZero} vs ${lostZero}`);
+  }
+});
+test("cross-check: pro-rata ($40,000 after-tax in $200,000 of IRAs) taxes $40,000 of a $50,000 conversion, as Form 8606 says", () => {
+  const pool = [{ balance: 200_000, kind: "ira" }];
+  assert.equal(taxableShare(pool, 40_000), 0.8); assert.equal(taxedPart(50_000, pool, pool, 40_000), 40_000);
+  const r = convert({ year: "2026", status: "single", ordinary: 30_000, amount: 50_000, taxed: taxedPart(50_000, pool, pool, 40_000) });
+  assert.equal(Math.round(r.extra), 5_150); assert.ok(Math.abs(r.effective - 0.103) < 1e-9);
+});
+test("cross-check: this year against next (single, $40,000 converted) agrees with the IRS 2026 and 2027 tables", () => {
+  const a = convert({ year: "2026", status: "single", ordinary: 45_000, amount: 40_000 }), b = convert({ year: "2027", status: "single", ordinary: 90_000, amount: 40_000 });
+  assert.equal(Math.round(a.extra), 6_650); assert.equal(Math.round(b.extra), 8_886);
+  assert.equal(compare(a, b), "Converting in 2026 costs about $2,236 less than in 2027.");
+});
