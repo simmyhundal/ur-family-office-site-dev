@@ -142,6 +142,12 @@ test('Overview: yearly columns by asset class draw from the accounts-only overvi
  assert.match(withYears,/By asset class/);assert.match(withYears,/class="ui-columns"/);
  assert.doesNotMatch(page('inception'),/By asset class/);
 });
+import {TimeSeriesChart} from '../src/ui/charts';
+test('a last column taller than the line (assets added at today\u2019s value) still fits the axis',()=>{
+ const dates=['2025-01-01','2025-12-31','2026-11-14'],mk=(big:number)=>renderToStaticMarkup(React.createElement(TimeSeriesChart,{dates,label:'Invented',zeroBaseline:true,
+  series:[{key:'a',label:'A',role:'portfolio',values:[1000,1150,1300]}],columns:[{date:'2025-12-31',segments:[{key:'pub',label:'S',color:'red',value:1150}]},{date:'2026-11-14',segments:[{key:'pub',label:'S',color:'red',value:1300},{key:'biz',label:'B',color:'blue',value:big}]}]}));
+ assert.doesNotMatch(mk(0),/\$1M|1,000K|1000K/);assert.match(mk(900000),/\$?1M|1,000K|\$1\.0M|1000k/i);
+});
 test('Overview: the By asset class note shows with the columns, and names the money map only when there is one',()=>{
  const years=[{date:'2025-12-31',by:{pub:1150}},{date:'2026-11-14',by:{pub:1300}}];
  const h=page('inception',{overview:{...data.overview,years}});

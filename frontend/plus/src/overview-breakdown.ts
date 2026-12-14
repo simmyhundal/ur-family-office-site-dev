@@ -1,6 +1,6 @@
 // What is behind each group total on Overview's money map (issue 550): the accounts and assets of each kind, from the same
 // figures that make the total (family-model's amounts), so a tapped total adds up. Pure; invented data in tests.
-import {homeEq,kinds,people,type FamilyData,type Selection} from './family-model';
+import {hasHistory,homeEq,kinds,people,type FamilyData,type Selection} from './family-model';
 import type {OverviewWindow} from './types';
 import type {BreakdownItem} from './ui/format';
 
@@ -19,12 +19,12 @@ export function kindBreakdowns(d:FamilyData,sel:Selection,windows?:Record<string
   return total?[{label:`${p.name}’s investment accounts (${p.accts})`,value:total}]:[];
  });
  pub.push(...(d.stock??[]).filter(x=>ids.has(x.p)).map(x=>({label:`${x.name} (${x.ticker}), company stock`,value:x.value})));
- const stakes=(d.stakes??[]).filter(x=>ids.has(x.p)).map(x=>({label:x.name,value:x.value}));
+ const stakes=(d.stakes??[]).filter(x=>ids.has(x.p)).map(x=>({label:x.placeholder?`${x.name}, estimated value`:x.name,value:x.value}));
  const biz=d.biz&&ids.has(d.biz.p)?[{label:d.biz.name??'The studio',value:d.biz.value}]:[];
  return {
   pub,
   biz:[...biz,...stakes],
-  re:d.homes.filter(h=>ids.has(h.p)).map(h=>({label:`${h.name}, equity`,value:homeEq(h)})),
+  re:d.homes.filter(h=>ids.has(h.p)).map(h=>({label:hasHistory(h)?`${h.name}, equity`:`${h.name}, equity (estimated)`,value:homeEq(h)})),
   cash:(d.banks??[]).filter(b=>ids.has(b.p)).map(b=>({label:b.name,value:b.balance})),
   cry:(d.crypto??[]).filter(c=>ids.has(c.p)).map(c=>({label:c.name,value:c.value})),
  } satisfies Record<ReturnType<typeof kinds>[number]['k'],BreakdownItem[]>;

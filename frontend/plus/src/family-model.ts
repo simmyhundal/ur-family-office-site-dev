@@ -18,7 +18,8 @@ export type FamilyAsset={id:string;kind:'home'|'rental'|'commercial'|'business'|
 /** Overview for a set of people (src/ufo/family.py views): key = selected ids sorted and joined by '+'. Same shape as Overview. */
 /** years (optional): value by money-map class at each year's last point on the line (src/ufo/family.py year_ends); the classes add up to the line there. */
 export type YearEnd={date:string;by:Partial<Record<Kind,number>>};
-export type FamilyView={years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
+/** unmeasured: today's total of bank cash, business stakes and homes that have no history: in the last year's classes, never in the line, return or benchmark (src/ufo/family.py views). */
+export type FamilyView={unmeasured?:number;years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
 export type FamilyData={views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
 /** Vested company stock (RSUs, issue 552), as src/ufo/company_stock.py figures it from the What if's tax defaults. A lot is the shares that vested on one day. */
 export type StockLot={vested:string;shares:number;vest_price:number;basis:number;value:number;gain:number;long_term_on:string;is_long_term:boolean;tax_now:number;tax_long:number};

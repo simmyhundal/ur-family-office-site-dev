@@ -51,7 +51,7 @@ export function TimeSeriesChart({dates,series,label,zeroBaseline=false,resetKey=
  const cols=(columns??[]).map(c=>({...c,i:dates.indexOf(c.date)})).filter(c=>c.i>0&&c.segments.length);
  const byYear=cols.length>0&&mode==='columns',zero=zeroBaseline||byYear,drawCols=cols.length>0&&zero;
  const p=plotLayout(xTitle,yTitle,boxWidth),times=dates.map(timestamp),first=times[0],span=times.at(-1)!-first;
- const finite=valid.flatMap(s=>[...s.values,...(s.band?.lo??[]),...(s.band?.hi??[])].filter((v):v is number=>v!=null&&Number.isFinite(v))),bounds=kind==='money'?moneyAxis(finite,zero):ratioAxis(finite),pointsText=(v:number|null)=>percentPoints(v,true),tick=kind==='points'?pointsText:kind==='ratio'?ratio:moneyTick,show=kind==='points'?pointsText:kind==='ratio'?ratio:money;
+ const finite=[...valid.flatMap(s=>[...s.values,...(s.band?.lo??[]),...(s.band?.hi??[])].filter((v):v is number=>v!=null&&Number.isFinite(v))),...(drawCols?cols.map(c=>c.segments.reduce((t,x)=>t+x.value,0)):[])],bounds=kind==='money'?moneyAxis(finite,zero):ratioAxis(finite),pointsText=(v:number|null)=>percentPoints(v,true),tick=kind==='points'?pointsText:kind==='ratio'?ratio:moneyTick,show=kind==='points'?pointsText:kind==='ratio'?ratio:money;
  const X=(i:number)=>p.l+(span?(times[i]-first)/span:0)*(p.w-p.l-p.r),Y=(v:number)=>p.t+(bounds.hi-v)/(bounds.hi-bounds.lo||1)*(p.h-p.t-p.b);
  const inspect=(i:number)=>setInspection({key,index:Math.max(0,Math.min(dates.length-1,i))});
  // By year, the readout is a column: the first year end on or after the inspected date; arrows step a year.
