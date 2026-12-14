@@ -2,7 +2,7 @@
 // (shared with the Plus Tax tab). Nothing is stored or sent anywhere: the answers live in this page only.
 import { $, el, parseMoney, groupDigits, infoTip } from "./util.mjs";
 import { moneyLine } from "./money-line.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, valueBars, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, valueBars, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, SAVINGS_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
@@ -69,16 +69,14 @@ function lineChart(c, year) {
     step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Tax when you withdraw" } });
 }
 
-function valueChart(host, keyHost, c) {
-  host.replaceChildren(); keyHost.replaceChildren();
-  const v = valueBars(c), wrap = el("div", { class: "rh-vbars", role: "img", "aria-label": v.alt });
-  for (const r of v.rows) {
-    const track = el("div", { class: "rh-vtrack", "aria-hidden": "true" });
-    for (const g of r.segments) { const i = el("i", { class: `sv-${g.key}`, title: `${g.label}: ${money(g.value)}` }); i.style.left = g.left + "%"; i.style.width = g.width + "%"; track.append(i); }
-    wrap.append(el("div", { class: "rh-vrow", "aria-hidden": "true" }, el("span", { class: "rh-vl" }, r.label), track, el("b", { class: "rh-vv" }, money(r.total))));
+/** Under the line chart: what makes up each end value, with the (i) on the savings piece. */
+function legend(c) {
+  const host = $("legend"); host.replaceChildren();
+  for (const g of valueBars(c).rows.flatMap((r) => r.segments)) {
+    const li = el("li", {}, el("i", { class: `sv-${g.key}` }), `${g.label} ${money(g.value)}`);
+    if (g.key === "savings") { const [b, t] = infoTip("savings-leg", SAVINGS_TIP); li.append(" ", b, t); }
+    host.append(li);
   }
-  host.append(wrap);
-  for (const g of [...new Map(v.rows.flatMap((r) => r.segments).map((g) => [g.key, g])).values()]) keyHost.append(el("li", {}, el("i", { class: `sv-${g.key}` }), `${g.label} ${money(g.value)}`));
 }
 
 /** The results, worked out from the inputs as they stand when the button is pressed. */
@@ -88,11 +86,12 @@ function renderResults() {
   $("keep-box").hidden = !both;
   if (both) {
     const p = verdictParts(keep, year); $("keep-h").replaceChildren(el("span", { class: "key-figure" }, p.key), p.rest);
-    lineChart(keep, year); valueChart($("chart-keep"), $("keep-key"), keep); $("breakeven").textContent = breakEvenLine(keep);
+    lineChart(keep, year); legend(keep); $("breakeven").textContent = breakEvenLine(keep);
   }
   { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now));
   $("line").textContent = line(now);
+  $("key-gains").hidden = !(num("gains") > 0);
   $("compare").textContent = compare(now, next);
   bar($("bar-next"), barLayout(next));
   const rows = [["Federal tax without converting", (r) => money(r.without.tax)], ["Federal tax with converting", (r) => money(r.with.tax)], ["Extra tax", (r) => money(r.extra)],
@@ -102,14 +101,16 @@ function renderResults() {
   t.append(el("tbody", {}, ...rows.map(([k, f]) => el("tr", {}, el("th", { scope: "row" }, k), el("td", {}, f(now)), el("td", {}, f(next))))));
 }
 
-/** Results are blurred, inert and hidden from screen readers while they no longer match the inputs. */
+/** The answer blocks are blurred, inert and hidden from screen readers while they no longer match the inputs (the slider stays live). */
 function showState() {
-  const r = $("results"); r.classList.toggle("blur", A.stale); r.inert = A.stale; if (A.stale) r.setAttribute("aria-hidden", "true"); else r.removeAttribute("aria-hidden");
+  for (const r of document.querySelectorAll(".rh-blurable")) { r.classList.toggle("blur", A.stale); r.inert = A.stale; if (A.stale) r.setAttribute("aria-hidden", "true"); else r.removeAttribute("aria-hidden"); }
   const go = $("go"); go.hidden = A.shown && !A.stale; go.disabled = !ready(); go.textContent = A.shown ? "Update my answer" : "Show my answer";
-  $("amount-box").hidden = !A.shown; $("adv-q").hidden = !A.shown || $("adjust").open; $("adjust").hidden = !A.shown;
+  $("next-box").hidden = !A.shown; $("adv-q").hidden = $("adjust").open;
 }
 /** Any input changed: the slider follows at once; once an answer is shown, it goes stale until the button is pressed again. */
-function changed() { if (A.shown) { renderInputs(); A.stale = true; } showState(); }
+function changed() { if (ready()) renderInputs(); if (A.shown) A.stale = true; showState(); }
+/** The amount slider and its snaps: the answer follows at once and stays sharp, unless another input has already made it stale. */
+function amountChanged() { renderInputs(); if (!A.stale) renderResults(); showState(); }
 function show() {
   if (!ready()) return;
   A.shown = true; A.stale = false; $("results").hidden = false; renderInputs(); renderResults(); showState();  // shown first, so the line chart can measure its width
@@ -141,15 +142,16 @@ function init() {
   { const [b, t] = infoTip("gains", GAINS_TIP); $("gains-tip").append(b); $("f-gains").append(t); }
   const wr = $("wrate"); wr.addEventListener("input", () => { A.wrate = wr.value.replace(/[^\d.]/g, ""); wr.value = A.wrate; changed(); });
   { const [btn, tip] = infoTip("wrate", WITHDRAW_TIP); $("wrate-tip").append(btn); $("f-wrate").append(tip); }
+  { const [b, t] = infoTip("savings-in", SAVINGS_TIP); $("out-tip").append(b); $("f-out").append(t); }
   const out = $("outside");
   for (const [v, label] of [[true, "Yes"], [false, "No, from the conversion"]]) out.append(el("button", { type: "button", "data-v": String(v), "aria-pressed": String(A.outside === v) }, label));
   out.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.outside = b.dataset.v === "true"; for (const x of out.children) x.setAttribute("aria-pressed", String(x === b)); changed(); });
   const state = $("state"); state.placeholder = "0"; state.addEventListener("input", () => { A.state = state.value.replace(/[^\d.]/g, ""); changed(); });
-  $("amount").addEventListener("input", (e) => { A.amount = +e.target.value; changed(); });
-  $("snaps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.amount = +b.dataset.v; changed(); });
+  $("amount").addEventListener("input", (e) => { A.amount = +e.target.value; amountChanged(); });
+  $("snaps").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.amount = +b.dataset.v; amountChanged(); });
   // The question under the inputs opens Advanced (the What if tab's "fine-tune" link does the same there); the link goes once it is open.
-  $("adv-open").addEventListener("click", () => { $("adjust").open = true; $("adv-q").hidden = true; $("income2").focus(); });
-  $("adjust").addEventListener("toggle", () => { $("adv-q").hidden = !A.shown || $("adjust").open; });
+  $("adv-open").addEventListener("click", () => { $("adjust").open = true; $("adv-q").hidden = true; $("years").focus(); });
+  $("adjust").addEventListener("toggle", () => { $("adv-q").hidden = $("adjust").open; });
   for (const m of METHOD) $("method").append(el("li", {}, m));
   for (const c of CHECKLIST) $("checklist").append(el("li", {}, c));
   for (const c of CONSIDER) $("consider").append(el("li", {}, c));

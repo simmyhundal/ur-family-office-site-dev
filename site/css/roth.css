@@ -62,9 +62,9 @@
 .rh-vv { font-variant-numeric: tabular-nums; }
 .rh-vtrack { position: relative; height: 30px; background: var(--bg-2); border-radius: 4px; overflow: hidden; }
 .rh-vtrack i { position: absolute; top: 0; bottom: 0; display: block; }
-.sv-roth, .rh-key i.sv-roth { background: var(--accent); }
-.sv-ira, .rh-key i.sv-ira { background: var(--line-strong); }
-.sv-savings, .rh-key i.sv-savings { background: repeating-linear-gradient(135deg, var(--good) 0 3px, color-mix(in srgb, var(--good) 55%, transparent) 3px 7px); }
+.sv-roth, .rh-key i.sv-roth, .rh-legend i.sv-roth { background: var(--mix); }
+.sv-ira, .rh-key i.sv-ira, .rh-legend i.sv-ira { background: var(--bench); }
+.sv-savings, .rh-key i.sv-savings, .rh-legend i.sv-savings { background: repeating-linear-gradient(135deg, var(--bench) 0 3px, color-mix(in srgb, var(--bench) 45%, transparent) 3px 7px); }
 .rh-vtrack i + i { border-left: 2px solid var(--surface); }
 /* Caret on every collapsible section. */
 .rh-adjust > summary { list-style: none; justify-content: space-between; }
@@ -90,3 +90,11 @@
 .ml-end.convert .ml-val { fill: var(--mix); } .ml-end.keep .ml-val { fill: var(--bench); }
 .ml-steplab { fill: var(--ink); font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 .roth .field .lbl label { display: inline; }
+
+/* Legend under the line chart, one line per piece. The slider sits in the results and is never blurred. */
+.rh-legend { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
+.rh-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
+.rh-legend .rt-tip { margin-top: 6px; }
+.rh-block.blur, .rh-adjust.blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; }
+.rh-amount.rh-block { margin-top: 28px; }
+#f-out .rt-tip { margin-top: 8px; }

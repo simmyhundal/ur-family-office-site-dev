@@ -151,6 +151,7 @@ export const WITHDRAW_TIP = "Your rate later is often higher than you'd expect. 
 export const incomeTip = (status) => status === "mfj"
   ? "Both spouses' income added together: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it."
   : "Your income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it.";
+export const SAVINGS_TIP = "If you don't convert, the money you'd have paid in tax stays in your savings, invested. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain. We use 15%, the federal rate most households pay on gains. It's a tax rate, not a return.";
 export const GAINS_TIP = "Dollars, not a rate: the capital gains you'll take on investments held over a year, plus qualified dividends, as on your last tax return.";
 
 /** The money over the years for the line chart: the Roth (convert) and the traditional IRA plus any savings kept (keep), both before tax, from

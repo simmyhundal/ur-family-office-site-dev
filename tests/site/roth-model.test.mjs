@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, valueBars, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, SAVINGS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -232,4 +232,8 @@ test("line series: keep starts above convert by the tax when paid from savings, 
 test("the income, gains and withdrawal tips", () => {
   assert.match(incomeTip("mfj"), /^Both spouses' income added together:/); assert.match(incomeTip("single"), /^Your income: wages/); assert.equal(incomeTip("hoh"), incomeTip("single"));
   assert.match(GAINS_TIP, /^Dollars, not a rate:/); assert.match(WITHDRAW_TIP, /Required withdrawals from your traditional IRA start at 73 \(75 if born in 1960 or later\), Social Security/);
+});
+
+test("the savings-growth tip says it is a tax rate, not a return", () => {
+  assert.match(SAVINGS_TIP, /^If you don't convert, the money you'd have paid in tax stays in your savings, invested\./); assert.match(SAVINGS_TIP, /We use 15%.*It's a tax rate, not a return\.$/);
 });
