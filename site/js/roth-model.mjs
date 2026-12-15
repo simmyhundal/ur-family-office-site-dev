@@ -107,6 +107,8 @@ export function barScale(r) {
   const above = marks.find((m) => m.gross >= total * 1.04);
   return above ? above.gross : Math.max(total * 1.05, marks[marks.length - 1].gross);
 }
+/** The bar's gains segment and its legend item. */
+export const GAINS_SEGMENT = "Gains, taxed at their own lower rate";
 export function barLayout(r, scale) {
   const marks = bracketMarks(r.year, r.status), s = r.stack;
   const max = Math.max(scale ?? 0, barScale(r));
@@ -116,12 +118,15 @@ export function barLayout(r, scale) {
   const zones = [{ x0: 0, x1: marks[0].gross, label: "Standard deduction", rate: 0 }, ...marks.slice(1).map((m, n) => ({ x0: marks[n].gross, x1: m.gross, label: `${Math.round(m.rate * 100)}% bracket`, rate: m.rate }))]
     .filter((z) => z.x0 < max).map((z) => ({ ...z, left: P(z.x0), width: P(Math.min(z.x1, max)) - P(z.x0) }));
   const alt = `${r.year}. Income stack: ${money(s.ordinary)} of other income, ${money(s.conversion)} of taxed conversion, ${money(s.gains)} of long-term gains and dividends. Zones: standard deduction to ${money(marks[0].gross)}, then ${marks.slice(1).map((m) => `${Math.round(m.rate * 100)}% to ${money(m.gross)}`).join(", ")}.`;
-  return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c), seg("gains", "Long-term gains, dividends", c, g)].filter(Boolean), zones, alt };
+  // Gains are drawn only when the conversion pushes some of them out of the 0% gains rate; otherwise they are taxed at their own lower rate and the segment only confuses.
+  return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c), r.lostZero > 0 ? seg("gains", GAINS_SEGMENT, c, g) : null].filter(Boolean), zones, alt };
 }
 
 // ---- Convert or keep? After-tax value at the day you withdraw ----
 /** The long-term gains rate that goes with a tax rate at withdrawal: 0% at 12% or less, 15% up to 35%, 20% at 37%. (Rates between the brackets
  * round to the one above, so 13% to 35% count as 15%.) */
+/** The tax rate at withdrawal shown as the example, and used until the user types one. */
+export const EXAMPLE_WITHDRAW_RATE = 0.22;
 export const gainsRateFor = (rate) => (rate <= 0.12 + 1e-9 ? 0 : rate < 0.37 - 1e-9 ? 0.15 : 0.20);
 /** Converting `amount` now (of which `taxed` is taxed, costing `tax`) against keeping it in the traditional IRA, `years` out at `growth` a year.
  * Keep: the Traditional IRA grows and the withdrawal is taxed at `withdrawRate` (the untaxed, after-tax-money part of the amount is not). With

@@ -30,6 +30,12 @@ export function chartSvg(spec, width = 560) {
   } finally { host.remove(); }
 }
 
+/** The site header's mark (site/img/logo.svg, same drawing), inlined so the export works offline and the canvas is never tainted by a file fetch. */
+export const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><defs><linearGradient id="ufo-bg" x1="6" y1="2" x2="58" y2="62" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#6d4dff"/><stop offset="1" stop-color="#2e1a9e"/></linearGradient><linearGradient id="ufo-beam" x1="32" y1="24" x2="32" y2="56" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity=".04"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#ufo-bg)"/><path d="M22 22h20l10 33H12z" fill="url(#ufo-beam)"/><rect x="16" y="43" width="8" height="12" rx="2" fill="#fff"/><rect x="28" y="36" width="8" height="19" rx="2" fill="#fff"/><rect x="40" y="28" width="8" height="27" rx="2" fill="#fff"/><path d="M23.5 17.5a8.5 8.5 0 0 1 17 0z" fill="#cfc4ff"/><ellipse cx="32" cy="19" rx="19" ry="5.5" fill="#fff"/></svg>`;
+export const LOGO_SIZE = 56;
+/** The wordmark as the site sets it: the initials heavy and in the accent colour, the rest light. */
+export const WORDMARK = [["U", true], ["r ", false], ["F", true], ["amily ", false], ["O", true], ["ffice", false]];
+
 const loadImage = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error("The chart could not be drawn.")); i.src = src; });
 
 /** Fills `runs` ([{ text, key }]) into lines no wider than `max`; the words of a key run are marked so they can be underlined. */
@@ -45,7 +51,7 @@ export function wrapRuns(ctx, runs, max) {
   return lines;
 }
 
-/** Draws the image: eyebrow, headline with its key-figure underline, the line chart, three facts, one assumptions line, footer. */
+/** Draws the image: logo, wordmark and eyebrow, headline with its key-figure underline, the line chart, three facts, one assumptions line, footer. */
 export async function drawShareImage(canvas, { text, spec, legend }) {
   const { w: W, h: H } = SHARE_SIZE, P = 72, ctx = canvas.getContext("2d");
   canvas.width = W; canvas.height = H;
@@ -55,8 +61,12 @@ export async function drawShareImage(canvas, { text, spec, legend }) {
   // soft glow, as the site's mesh
   const glow = ctx.createRadialGradient(W * 0.85, 0, 0, W * 0.85, 0, 700); glow.addColorStop(0, "rgba(122,92,255,.32)"); glow.addColorStop(1, "rgba(122,92,255,0)");
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, 700);
-  // eyebrow
-  ctx.fillStyle = DARK.accent; ctx.font = `700 28px ${FONT}`; ctx.letterSpacing = "4px"; ctx.fillText("ROTH CONVERSION CHECK", P, 104); ctx.letterSpacing = "0px";
+  // brand: the logo and wordmark top left, the eyebrow on the same row at the right
+  const logo = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(LOGO_SVG)), ly0 = 62;
+  ctx.drawImage(logo, P, ly0, LOGO_SIZE, LOGO_SIZE);
+  let wx = P + LOGO_SIZE + 18; const wy = ly0 + LOGO_SIZE / 2 + 10;
+  for (const [t, bold] of WORDMARK) { ctx.font = `${bold ? 820 : 420} 32px ${FONT}`; ctx.fillStyle = bold ? DARK.accent : DARK.ink; ctx.fillText(t, wx, wy); wx += ctx.measureText(t).width; }
+  ctx.fillStyle = DARK.accent; ctx.font = `700 24px ${FONT}`; ctx.letterSpacing = "4px"; ctx.textAlign = "right"; ctx.fillText("ROTH CONVERSION CHECK", W - P + 4, wy); ctx.textAlign = "left"; ctx.letterSpacing = "0px";
   // headline
   ctx.font = `800 64px ${FONT}`;
   const lines = wrapRuns(ctx, [{ text: text.head.key, key: true }, { text: text.head.rest.trim() }], W - 2 * P), lh = 78; let y = 190;

@@ -3,7 +3,7 @@
 import { $, el, parseMoney, groupInput, infoTip } from "./util.mjs";
 import { moneyLine } from "./money-line.mjs";
 import { shareImageBlob } from "./share-image.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, EXAMPLE_WITHDRAW_RATE, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
@@ -44,7 +44,7 @@ function results() {
   const amount = Math.min(max, Math.max(0, A.amount ?? start));
   const taxed = max > 0 ? taxedPart(amount, accounts(), accounts(), num("basis")) : 0, state = num("state") / 100;
   const now = convert({ year: THIS_YEAR, status: A.status, ordinary, gains, amount, taxed, state });
-  const rate = A.wrate !== "" ? num("wrate") / 100 : now.with.rate;
+  const rate = A.wrate !== "" ? num("wrate") / 100 : EXAMPLE_WITHDRAW_RATE;
   const years = A.years !== "" ? num("years") : 20;
   const keep = convertOrKeep({ amount, taxed, tax: now.extra + now.stateTax, years, growth: A.growth !== "" ? num("growth") / 100 : 0.06,
     withdrawRate: rate, fromOutside: A.outside });
@@ -57,13 +57,13 @@ function results() {
 
 /** The inputs that depend on the others: the amount slider with its snaps, and the tax-rate placeholder. Live, always. */
 function renderInputs() {
-  const { max, amount, snaps, now } = results();
+  const { max, amount, snaps } = results();
   const slider = $("amount"); slider.max = String(Math.max(max, 1)); slider.step = max >= 5000 ? "100" : "10"; slider.value = String(amount);
   slider.setAttribute("aria-valuetext", money(amount)); $("amount-val").textContent = money(amount);
   const sn = $("snaps"); sn.replaceChildren();
   for (const s of snaps) sn.append(el("button", { type: "button", "aria-pressed": String(Math.abs(amount - s.amount) < 50), "data-v": String(s.amount) }, `${s.label} · ${money(s.amount)}`));
   if (max > 0) sn.append(el("button", { type: "button", "aria-pressed": String(amount === max), "data-v": String(max) }, `All · ${money(max)}`));
-  $("wrate").placeholder = String(Math.round(now.with.rate * 1000) / 10);
+  $("wrate").placeholder = String(Math.round(EXAMPLE_WITHDRAW_RATE * 1000) / 10);
 }
 
 /** Convert (the Roth) and keep (the Traditional IRA plus any savings kept) over the years; the same spec draws the shared image. */
@@ -91,7 +91,8 @@ function renderResults() {
   { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now, scale.now));
   $("line").textContent = line(now);
-  $("key-gains").hidden = !(num("gains") > 0);
+  const gainsShown = [barLayout(now, scale.now), barLayout(next, scale.next)].some((l) => l.segments.some((s) => s.key === "gains"));
+  $("key-gains").hidden = !gainsShown;
   $("compare").textContent = compare(now, next);
   refreshShare();
   bar($("bar-next"), barLayout(next, scale.next));

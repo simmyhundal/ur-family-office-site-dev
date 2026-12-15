@@ -2,7 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, barScale, chartSpec, shareText, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, barScale, chartSpec, shareText, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER, EXAMPLE_WITHDRAW_RATE, GAINS_SEGMENT } from "../../site/js/roth-model.mjs";
+import { LOGO_SVG } from "../../site/js/share-image.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
@@ -90,11 +91,11 @@ test("this year against next: the same amount at each year's income and tables",
   assert.match(line(a, b), /12% in 2026 and 22% in 2027/);
 });
 test("the bar: segments and zones are percentages of one axis, in order, with a plain-words description", () => {
-  const r = convert({ ...base, ordinary: 30_000, gains: 5_000, amount: 50_000 }), L = barLayout(r);
+  const r = convert({ ...base, ordinary: 30_000, gains: 60_000, amount: 50_000 }), L = barLayout(r);  // the conversion pushes some gains out of 0%, so the gains segment is drawn
   assert.deepEqual(L.segments.map((s) => s.key), ["other", "converted", "gains"]);
   let at = 0; for (const s of L.segments) { assert.ok(Math.abs(s.left - at) < 1e-9); at = s.left + s.width; } assert.ok(at <= 100.0001);
   assert.equal(L.zones[0].label, "Standard deduction"); assert.ok(L.zones.every((z) => z.width > 0 && z.left + z.width <= 100.0001));
-  assert.ok(L.alt.startsWith("2026. Income stack: $30,000 of other income, $50,000 of taxed conversion, $5,000 of long-term gains"));
+  assert.ok(L.alt.startsWith("2026. Income stack: $30,000 of other income, $50,000 of taxed conversion, $60,000 of long-term gains"));
   assert.deepEqual(bracketMarks("2026", "mfj")[1], { rate: 0.10, gross: 32_200 + 24_800 });
 });
 test("the checklist and disclaimer are all there", () => {
@@ -275,4 +276,24 @@ test("the chart spec and the share text: dollars, or only shares of the amount c
   assert.equal(r.assumptions, "Single, income $60,000, converting $100,000, 10% growth, 22% tax rate at withdrawal, tax paid from savings: yes.");
   const tie = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.12 });
   assert.equal(shareText({ keep: tie, status: "Single", income: 0, year: 2028 }).head.key, "Converting and keeping leave you about the same");
+});
+
+test("the bar shows the gains segment only when the conversion pushes gains out of the 0% rate", () => {
+  // mfj, 50,000 of gains are 0% alone. Converting 10,000 leaves them at 0%: no segment. Converting 100,000 pushes some to 15%: the segment appears, with its plain label.
+  const kept = convert({ ...base, ordinary: 0, gains: 50_000, amount: 10_000 }), pushed = convert({ ...base, ordinary: 0, gains: 50_000, amount: 100_000 });
+  assert.equal(kept.lostZero, 0); assert.ok(pushed.lostZero > 0);
+  assert.deepEqual(barLayout(kept).segments.map((s) => s.key), ["converted"]);
+  const L = barLayout(pushed); assert.deepEqual(L.segments.map((s) => s.key), ["converted", "gains"]);
+  assert.equal(L.segments.find((s) => s.key === "gains").label, GAINS_SEGMENT); assert.equal(GAINS_SEGMENT, "Gains, taxed at their own lower rate");
+  assert.deepEqual(barLayout(convert({ ...base, ordinary: 20_000, gains: 0, amount: 100_000 })).segments.map((s) => s.key), ["other", "converted"]);  // no gains at all: no segment
+  assert.match(readFileSync(new URL("../../site/roth/index.html", import.meta.url), "utf8"), /<li id="key-gains"><i class="sw-gains"><\/i>Gains, taxed at their own lower rate<\/li>/);
+});
+test("the example tax rate at withdrawal is 22%, in the placeholder and as the default before anything is typed", () => {
+  assert.equal(EXAMPLE_WITHDRAW_RATE, 0.22);
+  const ui = readFileSync(new URL("../../site/js/roth-ui.mjs", import.meta.url), "utf8");
+  assert.match(ui, /: EXAMPLE_WITHDRAW_RATE;/); assert.doesNotMatch(ui, /now\.with\.rate/);
+});
+test("the share image's logo is the site header's mark", () => {
+  const strip = (x) => x.replace(/\s+/g, "").replace(/role="img"|aria-label="[^"]*"/g, "");
+  assert.equal(strip(LOGO_SVG), strip(readFileSync(new URL("../../site/img/logo.svg", import.meta.url), "utf8")).replace("<svgxmlns=", "<svgxmlns=").replace(/^<svg/, "<svg"), "inlined logo differs from site/img/logo.svg");
 });
