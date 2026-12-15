@@ -1,4 +1,4 @@
-// "Download image for LinkedIn": a 1080x1350 PNG of the current Roth answer, drawn in this page (canvas) and handed back as a blob. Nothing is uploaded.
+// "Download conversion check": a 1080x1350 PNG of the current Roth answer, drawn in this page (canvas) and handed back as a blob. Nothing is uploaded.
 // The line chart is the page's own `moneyLine` SVG, serialised with the dark theme's colours and drawn onto the canvas; the rest is canvas text.
 import { moneyLine } from "./money-line.mjs";
 

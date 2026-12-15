@@ -102,7 +102,7 @@ export function snapPoints({ year, status, ordinary, taxedShare = 1 }, max) {
   return out.sort((a, b) => a.amount - b.amount);
 }
 
-// ---- Drawing: one bar (the income stack) over its bracket zones, as percentages, so any UI can render it ----
+// ---- Drawing: one bar (other income, then the converted amount cut into its rates), as percentages, so any UI can render it ----
 /** Where each step ends in gross income: the standard deduction, then the 10%, 12%, 22% and 24% tops. */
 export function bracketMarks(year, status) {
   const t = tablesFor(year, status);
@@ -115,17 +115,33 @@ export function barScale(r) {
   const above = marks.find((m) => m.gross >= total * 1.04);
   return above ? above.gross : Math.max(total * 1.05, marks[marks.length - 1].gross);
 }
+/** The converted amount as pieces, one per rate it pays, in gross income from `ordinary` up to `ordinary + conversion`. Every bracket edge it crosses ends a piece:
+ * the standard deduction first (0%), then 10%, 12%, 22% and so on. `step` is the rate's place in the table (0 = the standard deduction), so a colour can climb with it. */
+export function conversionPieces({ year, status, ordinary, conversion }) {
+  const t = tablesFor(year, status), o = Math.max(0, ordinary), c = o + Math.max(0, conversion);
+  const steps = [{ rate: 0, top: t.std }, ...t.ord.map(([x, r]) => ({ rate: r, top: x === Infinity ? Infinity : t.std + x }))];
+  const out = []; let lo = 0;
+  steps.forEach((e, step) => { const a = Math.max(o, lo), b = Math.min(c, e.top); if (b - a > 0.5) out.push({ rate: e.rate, step, from: a, to: b, edge: e.top }); lo = e.top; });
+  return out;
+}
+/** A piece narrower than this share of the bar's scale drops the rate written inside it; the key still names it. */
+export const PIECE_LABEL_MIN = 9;
+/** The one tax-this-year bar, as percentages of one axis (`scale`, or the bar's own width when it is wider): the household's income from left to right.
+ * "Other income" first, then the converted amount cut at each bracket edge it crosses, each piece with its rate. `edges` are those cuts, `key` has one
+ * entry per piece actually drawn (and "Other income" when there is some). */
 export function barLayout(r, scale) {
-  const marks = bracketMarks(r.year, r.status), s = r.stack;
-  const max = Math.max(scale ?? 0, barScale(r));
-  const P = (x) => Math.min(100, Math.max(0, (x / max) * 100));
-  const o = s.ordinary, c = o + s.conversion;
-  const seg = (key, label, a, b) => (b > a ? { key, label, left: P(a), width: P(b) - P(a) } : null);
-  const zones = [{ x0: 0, x1: marks[0].gross, label: "Standard deduction", rate: 0 }, ...marks.slice(1).map((m, n) => ({ x0: marks[n].gross, x1: m.gross, label: `${Math.round(m.rate * 100)}% bracket`, rate: m.rate }))]
-    .filter((z) => z.x0 < max).map((z) => ({ ...z, left: P(z.x0), width: P(Math.min(z.x1, max)) - P(z.x0) }));
-  const alt = `${r.year}. Income stack: ${money(s.ordinary)} of other income, ${money(s.conversion)} of taxed conversion. Zones: standard deduction to ${money(marks[0].gross)}, then ${marks.slice(1).map((m) => `${Math.round(m.rate * 100)}% to ${money(m.gross)}`).join(", ")}.`;
+  const s = r.stack, max = Math.max(scale ?? 0, barScale(r)), P = (x) => Math.min(100, Math.max(0, (x / max) * 100));
+  const o = s.ordinary, c = o + s.conversion, pieces = conversionPieces({ year: r.year, status: r.status, ordinary: o, conversion: s.conversion });
+  const rateText = (p) => `${Math.round(p.rate * 100)}%`;
   // No gains segment: gains are taxed at their own rates and only confuse the bar. When the conversion raises the tax on them, `gainsLine` says so.
-  return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c)].filter(Boolean), zones, alt };
+  const segments = [];
+  if (o > 0) segments.push({ key: "other", label: "Other income", left: 0, width: P(o) });
+  for (const p of pieces) { const left = P(p.from), width = P(p.to) - left; segments.push({ key: `rate-${rateText(p)}`, label: rateText(p), rate: p.rate, step: p.step, left, width, showLabel: width >= PIECE_LABEL_MIN }); }
+  const edges = pieces.slice(0, -1).map((p) => ({ rate: p.rate, step: p.step, gross: p.edge, left: P(p.edge) }));
+  const key = [...(o > 0 ? [{ key: "other", label: "Other income" }] : []), ...pieces.map((p) => ({ key: `rate-${rateText(p)}`, step: p.step, rate: p.rate, label: p.step === 0 ? "0% (standard deduction)" : rateText(p) }))];
+  const parts = pieces.map((p) => `${money(p.to - p.from)} at ${rateText(p)}`);
+  const alt = `${r.year}. Income bar: ${o > 0 ? `${money(o)} of other income` : "no other income"}${s.conversion > 0.5 ? `, then ${money(s.conversion)} of taxed conversion: ${parts.join(", ")}.` : "; nothing converted."}`;
+  return { year: r.year, segments, edges, key, alt, total: c };
 }
 
 // ---- Convert or keep? After-tax value at the day you withdraw ----

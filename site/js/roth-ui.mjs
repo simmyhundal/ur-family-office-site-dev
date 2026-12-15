@@ -21,19 +21,19 @@ const total = () => balance() + k401();  // what can be converted: IRAs and old 
 const accounts = () => [{ balance: balance(), kind: "ira" }, ...(k401() > 0 ? [{ balance: k401(), kind: "401k" }] : [])];
 const taxedShare = () => { const b = total(); return b > 0 ? taxedPart(b, accounts(), accounts(), num("basis")) / b : 1; };
 
+/** The tax bar: one row, other income then the converted amount in a step darker purple at each rate; thin dividers at the bracket edges, a key under it. */
 function bar(host, layout) {
   host.replaceChildren();
   const wrap = el("div", { class: "rh-bar", role: "img", "aria-label": layout.alt });
   const stack = el("div", { class: "rh-stack", "aria-hidden": "true" });
-  for (const s of layout.segments) { const i = el("i", { class: `sw-${s.key}`, title: s.label }); i.style.left = s.left + "%"; i.style.width = s.width + "%"; stack.append(i); }
-  const zones = el("div", { class: "rh-zones", "aria-hidden": "true" });
-  for (const z of layout.zones) {
-    const i = el("i", { class: z.rate === 0 ? "rh-std" : "" }, el("span", {}, `${Math.round(z.rate * 100)}%`));
-    i.style.left = z.left + "%"; i.style.width = z.width + "%"; if (z.rate) i.style.opacity = Math.min(1, 0.55 + z.rate * 1.2);
-    zones.append(i);
+  for (const s of layout.segments) {
+    const i = el("i", { class: s.key === "other" ? "sw-other" : `rh-r${s.step}`, title: s.label }, ...(s.showLabel ? [el("span", {}, s.label)] : []));
+    i.style.left = s.left + "%"; i.style.width = s.width + "%"; stack.append(i);
   }
-  wrap.append(el("small", { class: "rh-yr", "aria-hidden": "true" }, layout.year), stack, zones);
-  host.append(wrap);
+  for (const e of layout.edges) { const d = el("b", { class: "rh-edge" }); d.style.left = e.left + "%"; stack.append(d); }
+  wrap.append(el("small", { class: "rh-yr", "aria-hidden": "true" }, layout.year), stack);
+  const key = el("ul", { class: "rh-key small muted", "aria-hidden": "true" }, ...layout.key.map((k) => el("li", {}, el("i", { class: k.key === "other" ? "sw-other" : `rh-r${k.step}` }), k.label)));
+  host.append(wrap, key);
 }
 
 function results() {
