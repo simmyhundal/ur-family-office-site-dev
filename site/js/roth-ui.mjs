@@ -3,7 +3,7 @@
 import { $, el, parseMoney, groupInput, infoTip } from "./util.mjs";
 import { moneyLine } from "./money-line.mjs";
 import { shareImageBlob } from "./share-image.mjs";
-import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, EXAMPLE_WITHDRAW_RATE, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
+import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, EXAMPLE_WITHDRAW_RATE, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, gainsLine, compare, money,
   METHOD, CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
@@ -69,11 +69,11 @@ function renderInputs() {
 /** Convert (the Roth) and keep (the Traditional IRA plus any savings kept) over the years; the same spec draws the shared image. */
 const lineChart = (c, year) => moneyLine($("chart-line"), chartSpec(c, THIS_YEAR, year));
 
-/** Under the line chart, one item per line: what it ends at, with the (i) on the savings in the orange one. */
+/** Under the line chart, one item per line (the end values are on the chart), with the (i) on the savings in the orange one. */
 function legend(c) {
   const host = $("legend"); host.replaceChildren();
-  host.append(el("li", {}, el("i", { class: "sv-roth" }), `Roth IRA ${money(c.convertValue)}`));
-  const li = el("li", {}, el("i", { class: "sv-keep" }), `Traditional IRA ${money(c.keepValue)}`);
+  host.append(el("li", {}, el("i", { class: "sv-roth" }), "Roth IRA"));
+  const li = el("li", {}, el("i", { class: "sv-keep" }), "Traditional IRA");
   if (c.fromOutside) { const [b, t] = infoTip("savings-leg", savingsTip(c.gainsRate)); li.append(" ", b, t); }
   host.append(li);
 }
@@ -91,10 +91,9 @@ function renderResults() {
   { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now, scale.now));
   $("line").textContent = line(now);
-  const gainsShown = [barLayout(now, scale.now), barLayout(next, scale.next)].some((l) => l.segments.some((s) => s.key === "gains"));
-  $("key-gains").hidden = !gainsShown;
+  { const g = gainsLine(now); $("gains-line").textContent = g; $("gains-line").hidden = !g; }
   $("compare").textContent = compare(now, next);
-  refreshShare();
+  if (both) refreshShare();
   bar($("bar-next"), barLayout(next, scale.next));
   const rows = [["Federal tax without converting", (r) => money(r.without.tax)], ["Federal tax with converting", (r) => money(r.with.tax)], ["Extra tax", (r) => money(r.extra)],
     [now.stateTax > 0 ? "Extra rate, federal and state" : "Extra rate on the amount", (r) => (r.effective == null ? "—" : (r.effective * 100).toFixed(1) + "%")]];
@@ -103,21 +102,31 @@ function renderResults() {
   t.append(el("tbody", {}, ...rows.map(([k, f]) => el("tr", {}, el("th", { scope: "row" }, k), el("td", {}, f(now)), el("td", {}, f(next))))));
 }
 
-/** The share image: made in this page from the current answer, previewed, then downloaded. With "Hide dollar amounts" on it carries no dollars. */
+/** The share image: made in this page from the current answer, shown as a small live thumbnail and downloaded by one button. With "Hide dollar amounts" on it carries no dollars. */
 let shareUrl = null;
-async function renderShare() {
+async function makeShare() {
   const { keep, year } = results(), hide = $("share-hide").checked;
   const label = (STATUSES.find(([v]) => v === A.status) || [, ""])[1];
-  const blob = await shareImageBlob({ text: shareText({ keep, status: label, income: num("income"), year, hide }), spec: chartSpec(keep, THIS_YEAR, year, { hide, short: true }),
+  const blob = await shareImageBlob({ text: shareText({ keep, status: label, income: num("income"), year, hide }), spec: chartSpec(keep, THIS_YEAR, year, { hide }),
     legend: [{ color: "#a594ff", label: "Roth IRA" }, { color: "#fb9a5b", label: "Traditional IRA" }] });
   if (shareUrl) URL.revokeObjectURL(shareUrl);
   shareUrl = URL.createObjectURL(blob);
-  $("share-img").src = shareUrl; $("share-dl").href = shareUrl; $("share-prev").hidden = false;
+  $("share-img").src = shareUrl;
   $("share-note").textContent = `Made in your browser; nothing is uploaded. ${hide ? "Dollar amounts are hidden." : "This image shows your real dollar amounts."}`;
+  return shareUrl;
 }
-const sharing = () => !$("share-prev").hidden;
+const shareFailed = () => { $("share-note").textContent = "The image could not be made in this browser."; };
 let shareTimer = 0;
-function refreshShare() { if (!sharing()) return; clearTimeout(shareTimer); shareTimer = setTimeout(() => renderShare().catch(() => { $("share-note").textContent = "The image could not be made in this browser."; }), 120); }
+/** The thumbnail follows the toggle and the inputs, a moment after the last change. */
+function refreshShare() { clearTimeout(shareTimer); shareTimer = setTimeout(() => makeShare().catch(shareFailed), 120); }
+/** The one button: makes the image from the answer as it stands and downloads it. */
+async function downloadShare() {
+  clearTimeout(shareTimer);
+  try {
+    const url = await makeShare(), a = el("a", { href: url, download: "roth-conversion-check.png" });
+    document.body.append(a); a.click(); a.remove();
+  } catch { shareFailed(); }
+}
 
 /** The answer blocks are blurred, inert and hidden from screen readers while they no longer match the inputs (the slider stays live). */
 function showState() {
@@ -162,7 +171,7 @@ function init() {
       changed();
     });
   }
-  $("share-btn").addEventListener("click", () => renderShare().catch(() => { $("share-prev").hidden = false; $("share-note").textContent = "The image could not be made in this browser."; }));
+  $("share-dl").addEventListener("click", downloadShare);
   $("share-hide").addEventListener("change", refreshShare);
   $("go").addEventListener("click", show);
   $("go").addEventListener("mouseenter", () => { if (!ready()) hint(false); }); $("go").addEventListener("mouseleave", () => { if (!document.querySelector(".rh-missing")) $("go-hint").hidden = true; });

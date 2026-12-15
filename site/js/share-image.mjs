@@ -1,4 +1,4 @@
-// "Share as image": a 1080x1350 PNG of the current Roth answer, drawn in this page (canvas) and handed back as a blob. Nothing is uploaded.
+// "Download image for LinkedIn": a 1080x1350 PNG of the current Roth answer, drawn in this page (canvas) and handed back as a blob. Nothing is uploaded.
 // The line chart is the page's own `moneyLine` SVG, serialised with the dark theme's colours and drawn onto the canvas; the rest is canvas text.
 import { moneyLine } from "./money-line.mjs";
 
@@ -51,7 +51,7 @@ export function wrapRuns(ctx, runs, max) {
   return lines;
 }
 
-/** Draws the image: logo, wordmark and eyebrow, headline with its key-figure underline, the line chart, three facts, one assumptions line, footer. */
+/** Draws the image: logo, wordmark and eyebrow, headline with its key-figure underline, the line chart, three facts, the break-even sentence, one assumptions line, footer. */
 export async function drawShareImage(canvas, { text, spec, legend }) {
   const { w: W, h: H } = SHARE_SIZE, P = 72, ctx = canvas.getContext("2d");
   canvas.width = W; canvas.height = H;
@@ -84,21 +84,26 @@ export async function drawShareImage(canvas, { text, spec, legend }) {
   const chart = await loadImage("data:image/svg+xml;charset=utf-8," + encodeURIComponent(chartSvg(spec).svg));
   const cw = W - 2 * P, ch = Math.round((cw / chart.width) * chart.height), cy = y - 30;
   ctx.drawImage(chart, P, cy, cw, ch);
-  // legend, two items
-  let ly = cy + ch + 30; ctx.font = `600 26px ${FONT}`;
-  for (const item of legend) { ctx.fillStyle = item.color; ctx.fillRect(P, ly - 20, 22, 22); ctx.fillStyle = DARK.ink2; ctx.fillText(item.label, P + 36, ly); ly += 38; }
-  // three facts
-  const fy = ly + 14, colW = cw / 3;
-  ctx.fillStyle = DARK.surface; ctx.beginPath(); ctx.roundRect(P, fy, cw, 132, 24); ctx.fill();
+  // legend, two items side by side
+  let ly = cy + ch + 30, lx = P; ctx.font = `600 26px ${FONT}`;
+  for (const item of legend) { ctx.fillStyle = item.color; ctx.fillRect(lx, ly - 20, 22, 22); ctx.fillStyle = DARK.ink2; ctx.fillText(item.label, lx + 36, ly); lx += 36 + ctx.measureText(item.label).width + 40; }
+  ly += 22;
+  // three facts: the value, its label, and a small line under it when there is one
+  const fy = ly + 14, colW = cw / 3, fh = text.facts.some((f) => f.sub) ? 164 : 132;
+  ctx.fillStyle = DARK.surface; ctx.beginPath(); ctx.roundRect(P, fy, cw, fh, 24); ctx.fill();
   text.facts.forEach((f, i) => {
     const cx = P + colW * i + colW / 2; ctx.textAlign = "center";
     ctx.fillStyle = DARK.ink; ctx.font = `800 52px ${FONT}`; ctx.fillText(f.value, cx, fy + 70);
     ctx.fillStyle = DARK.ink2; ctx.font = `600 24px ${FONT}`; ctx.fillText(f.label, cx, fy + 106);
-    if (i) { ctx.fillStyle = DARK.line; ctx.fillRect(P + colW * i, fy + 24, 2, 84); }
+    if (f.sub) { ctx.font = `500 19px ${FONT}`; ctx.fillText(f.sub, cx, fy + 136); }
+    if (i) { ctx.fillStyle = DARK.line; ctx.fillRect(P + colW * i, fy + 24, 2, fh - 48); }
   });
   ctx.textAlign = "left";
+  // the break-even sentence, small, under the facts
+  let ay = fy + fh + 36;
+  if (text.breakEven) { ctx.font = `600 22px ${FONT}`; ctx.fillStyle = DARK.ink; ctx.fillText(text.breakEven, P, ay); ay += 40; }
   // assumptions
-  ctx.font = `500 22px ${FONT}`; ctx.fillStyle = DARK.ink2; let ay = fy + 132 + 38;
+  ctx.font = `500 22px ${FONT}`; ctx.fillStyle = DARK.ink2;
   for (const line of wrapRuns(ctx, [{ text: text.assumptions }], cw)) { ctx.fillText(line.map((t) => t.w).join(" "), P, ay); ay += 30; }
   // footer
   ctx.fillStyle = DARK.line; ctx.fillRect(P, H - 118, cw, 2);

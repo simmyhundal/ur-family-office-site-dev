@@ -11,7 +11,7 @@
 //  - `from` lists [start, rate]: the rate applies to taxable income above `start` (the table's own way). A first start above 0 means a 0% band below it.
 //  - `std` + `ex` are deductions off federal AGI (the state's own standard deduction and the taxpayer's personal exemption; couple amounts for MFJ,
 //    no dependents). `exCutoff` is the AGI above which the exemption is lost. `credit` is a flat personal credit taken off the tax (floor 0).
-//  - `hoh` (head of household) uses the single column: the source tables do not list it.
+//  - `hoh` (head of household) and `mfs` (married filing separately) use the single column: the source tables do not list them.
 //  - `figures` "2025" means the state's 2026 inflation-adjusted amounts were not out, so 2025 amounts are used (see `figuresNote`).
 //  - `conversion` is how the state treats Roth conversion income: "exempt" (zeroes the conversion in the math), "partial" (a cap, age or income
 //    rule: a note only, not modeled; the model has no age input), "taxed" (the state's own text says its retirement breaks do not reach a conversion;
@@ -228,7 +228,7 @@ export const STATES = {
 for (const s of Object.values(STATES)) { s.figures ||= "2026"; s.retirement ||= null; }
 
 export const STATE_LIST = Object.entries(STATES).map(([code, s]) => ({ code, name: s.name })).sort((a, b) => a.name.localeCompare(b.name));
-/** Filing statuses the state tables list; head of household falls back to single. */
+/** Filing statuses the state tables list; head of household and married filing separately fall back to single. */
 const col = (code, status) => { const s = STATES[code]; return s ? (status === "mfj" ? s.mfj : s.single) : null; };
 /** "none" (no income tax on this money), "flat" (one rate) or "graduated". */
 export function stateKind(code) {

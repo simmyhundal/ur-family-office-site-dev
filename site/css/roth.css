@@ -21,7 +21,7 @@
 .rh-stack { height: 30px; background: var(--bg-2); border-radius: 4px; overflow: hidden; }
 .rh-zones { height: 26px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
 .rh-stack i, .rh-zones i { position: absolute; top: 0; bottom: 0; display: block; }
-.sw-other { background: var(--line-strong); } .sw-converted { background: var(--accent); } .sw-gains { background: var(--good); }
+.sw-other { background: var(--line-strong); } .sw-converted { background: var(--accent); }
 .rh-zones i { background: var(--accent); border-left: 1px solid var(--surface); overflow: hidden; }
 .rh-zones i.rh-std, .sw-std { background: repeating-linear-gradient(135deg, var(--line-strong) 0 2px, transparent 2px 7px); box-shadow: inset 0 0 0 1px var(--line-strong); }
 .rh-zones span { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); font-size: .75rem; font-weight: 700; color: var(--ink); white-space: nowrap; mix-blend-mode: normal; }
@@ -106,12 +106,12 @@
 .sv-keep, .rh-legend i.sv-keep { background: var(--bench); }
 .rh-cta .btn { display: inline-block; padding-top: 12px; padding-bottom: 12px; }
 
-/* Share as image: a button, the toggle beside it, then the preview before the download. */
+/* Download image for LinkedIn: one button, the toggle beside it, then a small live thumbnail of the image. */
 .rh-share { margin-top: 8px; }
 .rh-sharerow { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .rh-toggle { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-size: .95rem; color: var(--ink-2); cursor: pointer; }
 .rh-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }
 .rh-sharepre { margin-top: 16px; display: grid; gap: 12px; justify-items: start; }
-.rh-sharepre img { width: min(100%, 360px); aspect-ratio: 1080 / 1350; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.rh-sharepre img { width: min(100%, 180px); aspect-ratio: 1080 / 1350; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
 .rh-sharepre .small { margin: 0; }
 .rh-sharepre .btn, .rh-sharerow .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding-top: 0; padding-bottom: 0; }

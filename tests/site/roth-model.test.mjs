@@ -2,20 +2,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, barScale, chartSpec, shareText, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, compare, CHECKLIST, METHOD, DISCLAIMER, EXAMPLE_WITHDRAW_RATE, GAINS_SEGMENT } from "../../site/js/roth-model.mjs";
+import { TABLES, tablesFor, federalTax, taxableShare, taxedPart, convert, convertOrKeep, verdict, verdictParts, barScale, chartSpec, shareText, gainsRateFor, savingsTip, PAY_TIP, CONSIDER, WITHDRAW_TIP, incomeTip, GAINS_TIP, lineSeries, breakEvenLine, snapPoints, bracketMarks, barLayout, headline, line, gainsLine, compare, CHECKLIST, METHOD, DISCLAIMER, EXAMPLE_WITHDRAW_RATE, STATUSES } from "../../site/js/roth-model.mjs";
 import { LOGO_SVG } from "../../site/js/share-image.mjs";
 
 const base = { year: "2026", status: "mfj", state: 0 };
 const iras = [{ balance: 100_000, kind: "ira" }, { balance: 50_000, kind: "401k" }];
 
 test("tables: seven rates, sorted limits, an open top, and a higher standard deduction in 2027; 2027 is the IRS's own", () => {
-  for (const y of Object.keys(TABLES)) for (const st of ["mfj", "single", "hoh"]) {
+  for (const y of Object.keys(TABLES)) for (const st of ["mfj", "single", "hoh", "mfs"]) {
     const t = TABLES[y][st], lim = t.brackets.map((b) => b[0]);
     assert.deepEqual(t.brackets.map((b) => b[1]), [0.10, 0.12, 0.22, 0.24, 0.32, 0.35, 0.37]);
     assert.equal(lim.at(-1), null); assert.deepEqual(lim.slice(0, -1), [...lim.slice(0, -1)].sort((a, b) => a - b));
     assert.ok(t.ltcg[0] > 0 && t.ltcg[0] < t.ltcg[1]);
   }
-  for (const st of ["mfj", "single", "hoh"]) assert.ok(TABLES["2027"][st].std >= TABLES["2026"][st].std);
+  for (const st of ["mfj", "single", "hoh", "mfs"]) assert.ok(TABLES["2027"][st].std >= TABLES["2026"][st].std);
   assert.equal(TABLES["2027"].mfj.std, 33_200); assert.equal(TABLES["2027"].mfj.brackets[0][0], 25_600); assert.deepEqual(TABLES["2027"].mfj.ltcg, [102_100, 633_600]);
   assert.equal(TABLES["2027"].estimated, false);
 });
@@ -51,7 +51,20 @@ test("a conversion can push gains out of the 0% rate, and the line says so", () 
   // 50,000 of gains are 0% alone; with 100,000 converted 18,900 pay 15%: 2,480 + 5,160 + 2,835 = 10,475
   const r = convert({ ...base, ordinary: 0, gains: 50_000, amount: 100_000 });
   assert.equal(Math.round(r.extra), 10_475); assert.equal(Math.round(r.lostZero), 18_900);
-  assert.match(line(r), /It also moves \$18,900 of 2026 gains out of the 0% rate\./);
+  assert.equal(line(r), "The last dollar you convert is taxed at 12%.");  // no "also moves gains" clause any more: that is the next line
+  // the extra tax on the gains: 18,900 at 15% = 2,835; and the sentence says it, in the owner's words
+  assert.equal(r.gainsExtra, 2_835);
+  assert.equal(gainsLine(r), "This includes $2,835 more tax on your gains: the conversion pushes $18,900 of them out of the 0% rate.");
+  // MFJ 2026, $60,000 income, $40,000 gains, Fills 12% ($73,000): all 40,000 of gains leave 0% and pay 15% = 6,000
+  const f = convert({ ...base, ordinary: 60_000, gains: 40_000, amount: 73_000 });
+  assert.equal(f.gainsExtra, 6_000); assert.equal(gainsLine(f), "This includes $6,000 more tax on your gains: the conversion pushes $40,000 of them out of the 0% rate.");
+  // no line when nothing leaves 0%: no gains, gains that stay at 0%, or nothing converted
+  assert.equal(gainsLine(convert({ ...base, ordinary: 0, gains: 0, amount: 100_000 })), "");
+  assert.equal(gainsLine(convert({ ...base, ordinary: 0, gains: 50_000, amount: 10_000 })), "");
+  assert.equal(gainsLine(convert({ ...base, ordinary: 0, gains: 50_000, amount: 0 })), "");
+  // gains already at 15% before the conversion: nothing leaves the 0% rate, so no line (and no extra gains tax at 15%)
+  const high = convert({ ...base, ordinary: 150_000, gains: 20_000, amount: 100_000 });
+  assert.equal(high.lostZero, 0); assert.equal(high.gainsExtra, 0); assert.equal(gainsLine(high), "");
 });
 test("a spare standard deduction shelters gains", () => {
   const t = tablesFor("2026", "mfj");
@@ -90,12 +103,14 @@ test("this year against next: the same amount at each year's income and tables",
   assert.equal(compare(convert({ ...z, year: "2026" }), convert({ ...z, year: "2027" })), "Converting in 2026 or 2027 costs about the same.");
   assert.match(line(a, b), /12% in 2026 and 22% in 2027/);
 });
-test("the bar: segments and zones are percentages of one axis, in order, with a plain-words description", () => {
-  const r = convert({ ...base, ordinary: 30_000, gains: 60_000, amount: 50_000 }), L = barLayout(r);  // the conversion pushes some gains out of 0%, so the gains segment is drawn
-  assert.deepEqual(L.segments.map((s) => s.key), ["other", "converted", "gains"]);
+test("the bar: segments and zones are percentages of one axis, in order, with a plain-words description; gains are never drawn", () => {
+  const r = convert({ ...base, ordinary: 30_000, gains: 60_000, amount: 50_000 }), L = barLayout(r);  // some gains leave 0%, and still no gains segment
+  assert.ok(r.lostZero > 0); assert.deepEqual(L.segments.map((s) => s.key), ["other", "converted"]);
+  assert.ok(!JSON.stringify(L).includes("gains") && !/gains/i.test(L.alt));
+  assert.equal(barScale(r), barScale({ ...r, stack: { ...r.stack, gains: 0 } }));  // gains do not widen the bar
   let at = 0; for (const s of L.segments) { assert.ok(Math.abs(s.left - at) < 1e-9); at = s.left + s.width; } assert.ok(at <= 100.0001);
   assert.equal(L.zones[0].label, "Standard deduction"); assert.ok(L.zones.every((z) => z.width > 0 && z.left + z.width <= 100.0001));
-  assert.ok(L.alt.startsWith("2026. Income stack: $30,000 of other income, $50,000 of taxed conversion, $60,000 of long-term gains"));
+  assert.ok(L.alt.startsWith("2026. Income stack: $30,000 of other income, $50,000 of taxed conversion. Zones: standard deduction"));
   assert.deepEqual(bracketMarks("2026", "mfj")[1], { rate: 0.10, gross: 32_200 + 24_800 });
 });
 test("the checklist and disclaimer are all there", () => {
@@ -265,33 +280,95 @@ test("the chart spec and the share text: dollars, or only shares of the amount c
   const c = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22 });
   const d = chartSpec(c, "2026", 2028), h = chartSpec(c, "2026", 2028, { hide: true });
   assert.equal(d.lines[0].end.text, "$121,000"); assert.equal(h.lines[0].end.text, "1.2×"); assert.equal(h.tickFmt(0), "0×");
-  assert.equal(d.start.label, "Taxed when you convert: $12,000 from savings"); assert.equal(h.start.label, "Taxed when you convert: 12.0% of the amount from savings");
+  assert.equal(d.start.label, "Taxed when you convert"); assert.equal(h.start.label, "Taxed when you convert");  // one line, on the page and on the image
+  assert.equal(chartSpec(convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.22, fromOutside: false }), "2026", 2028).start.label, "Taxed when you convert");
   assert.equal(d.step.label, "Taxed when you withdraw"); assert.doesNotMatch(h.alt, /\$\d/);
   const t = shareText({ keep: c, status: "Single", income: 60_000, year: 2028, hide: true });
   assert.deepEqual(t.head, { key: "Converting leaves you about 12% more", rest: " after tax by 2028." });
-  assert.deepEqual(t.facts, [{ label: "Tax now", value: "12%" }, { label: "Break-even", value: "12.0%" }, { label: "Years", value: "2" }]);
+  assert.deepEqual(t.facts, [{ label: "Tax now", value: "12.0%", sub: "" }, { label: "Tax later", value: "22%", sub: "if kept in the Traditional IRA" }, { label: "Years", value: "2", sub: "" }]);
+  assert.equal(t.breakEven, "Converting wins whenever the tax later is above about 12.0%.");
   assert.doesNotMatch(JSON.stringify(t), /\$\d/); assert.match(t.assumptions, /Percentages are of the amount converted\./);
   const r = shareText({ keep: c, status: "Single", income: 60_000, year: 2028, hide: false });
-  assert.equal(r.head.key, "Converting leaves you about $12,478 more"); assert.equal(r.facts[0].value, "$12,000");
+  assert.equal(r.head.key, "Converting leaves you about $12,478 more"); assert.deepEqual(r.facts[0], { label: "Tax now", value: "$12,000", sub: "12.0% of the amount" }); assert.equal(r.facts[1].value, "22%");
   assert.equal(r.assumptions, "Single, income $60,000, converting $100,000, 10% growth, 22% tax rate at withdrawal, tax paid from savings: yes.");
   const tie = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.12 });
   assert.equal(shareText({ keep: tie, status: "Single", income: 0, year: 2028 }).head.key, "Converting and keeping leave you about the same");
 });
 
-test("the bar shows the gains segment only when the conversion pushes gains out of the 0% rate", () => {
-  // mfj, 50,000 of gains are 0% alone. Converting 10,000 leaves them at 0%: no segment. Converting 100,000 pushes some to 15%: the segment appears, with its plain label.
-  const kept = convert({ ...base, ordinary: 0, gains: 50_000, amount: 10_000 }), pushed = convert({ ...base, ordinary: 0, gains: 50_000, amount: 100_000 });
-  assert.equal(kept.lostZero, 0); assert.ok(pushed.lostZero > 0);
-  assert.deepEqual(barLayout(kept).segments.map((s) => s.key), ["converted"]);
-  const L = barLayout(pushed); assert.deepEqual(L.segments.map((s) => s.key), ["converted", "gains"]);
-  assert.equal(L.segments.find((s) => s.key === "gains").label, GAINS_SEGMENT); assert.equal(GAINS_SEGMENT, "Gains, taxed at their own lower rate");
-  assert.deepEqual(barLayout(convert({ ...base, ordinary: 20_000, gains: 0, amount: 100_000 })).segments.map((s) => s.key), ["other", "converted"]);  // no gains at all: no segment
-  assert.match(readFileSync(new URL("../../site/roth/index.html", import.meta.url), "utf8"), /<li id="key-gains"><i class="sw-gains"><\/i>Gains, taxed at their own lower rate<\/li>/);
+test("the page has no gains segment or legend item in the tax bar", () => {
+  const html = readFileSync(new URL("../../site/roth/index.html", import.meta.url), "utf8"), ui = readFileSync(new URL("../../site/js/roth-ui.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(html, /sw-gains|key-gains|Gains, taxed at their own lower rate/); assert.doesNotMatch(ui, /key-gains|GAINS_SEGMENT/);
+  assert.match(html, /<ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"><\/i>Other income<\/li><li><i class="sw-converted"><\/i>Converted<\/li><\/ul>/);
+  assert.match(html, /id="gains-line"/);
+});
+test("one export button downloads the image, with the toggle beside it and a live thumbnail; no separate share step", () => {
+  const html = readFileSync(new URL("../../site/roth/index.html", import.meta.url), "utf8"), ui = readFileSync(new URL("../../site/js/roth-ui.mjs", import.meta.url), "utf8");
+  assert.match(html, /<button type="button" class="btn" id="share-dl">Download image for LinkedIn<\/button>\s*<label class="rh-toggle"><input type="checkbox" id="share-hide" checked> Hide dollar amounts<\/label>/);
+  assert.doesNotMatch(html, /share-btn|share-prev|Share as image(?!.*sr-only)/); assert.doesNotMatch(ui, /share-btn|share-prev|sharing\(\)/);
+  assert.match(html, /<img id="share-img"/); assert.match(ui, /"Roth IRA"\)\);\s*const li = el\("li", \{\}, el\("i", \{ class: "sv-keep" \}\), "Traditional IRA"\);/);  // the legend carries no dollar amounts
 });
 test("the example tax rate at withdrawal is 22%, in the placeholder and as the default before anything is typed", () => {
   assert.equal(EXAMPLE_WITHDRAW_RATE, 0.22);
   const ui = readFileSync(new URL("../../site/js/roth-ui.mjs", import.meta.url), "utf8");
   assert.match(ui, /: EXAMPLE_WITHDRAW_RATE;/); assert.doesNotMatch(ui, /now\.with\.rate/);
+});
+test("the facts: tax now to one decimal, tax later is the rate at withdrawal, and no break-even sentence when there is none", () => {
+  // $43,000 converted, $3,225 of tax: 7.5% of the amount (3,225 / 43,000 = 0.075)
+  const k = convertOrKeep({ amount: 43_000, tax: 3_225, years: 35, growth: 0.08, withdrawRate: 0.22 });
+  assert.deepEqual(shareText({ keep: k, status: "Married filing jointly", income: 1, year: 2061, hide: false }).facts.slice(0, 2), [{ label: "Tax now", value: "$3,225", sub: "7.5% of the amount" }, { label: "Tax later", value: "22%", sub: "if kept in the Traditional IRA" }]);
+  assert.equal(shareText({ keep: k, status: "x", income: 1, year: 2061 }).facts[0].value, "7.5%");
+  assert.equal(shareText({ keep: convertOrKeep({ amount: 0, tax: 0, withdrawRate: 0.2 }), status: "x", income: 0, year: 2030 }).breakEven, "");
+  assert.equal(shareText({ keep: convertOrKeep({ amount: 43_000, tax: 3_225, years: 5, growth: 0.05, withdrawRate: 0.125 }), status: "x", income: 0, year: 2030 }).facts[1].value, "12.5%");
+});
+
+// ---- Married filing separately: Rev. Proc. 2025-32 (2026) section 4.01 Table 4, 4.03, 4.14; Rev. Proc. 2026-35 (2027) section 3.01 Table 4, 3.03, 3.15 ----
+test("married filing separately: the tables are the IRS's (Table 4, gains thresholds, standard deduction), half of married joint at every edge", () => {
+  assert.deepEqual(STATUSES[3], ["mfs", "Married filing separately"]); assert.equal(STATUSES.length, 4);
+  const m26 = TABLES["2026"].mfs, m27 = TABLES["2027"].mfs;
+  assert.equal(m26.std, 16_100); assert.deepEqual(m26.brackets.map((b) => b[0]), [12_400, 50_400, 105_700, 201_775, 256_225, 384_350, null]); assert.deepEqual(m26.ltcg, [49_450, 306_850]);
+  assert.equal(m27.std, 16_600); assert.deepEqual(m27.brackets.map((b) => b[0]), [12_800, 52_025, 109_125, 208_325, 264_550, 396_825, null]); assert.deepEqual(m27.ltcg, [51_050, 316_800]);
+  for (const y of ["2026", "2027"]) {
+    const j = TABLES[y].mfj, m = TABLES[y].mfs;
+    assert.deepEqual(m.brackets.slice(0, -1).map((b) => b[0] * 2), j.brackets.slice(0, -1).map((b) => b[0])); assert.deepEqual(m.ltcg.map((x) => x * 2), j.ltcg); assert.equal(m.std * 2, j.std);
+    assert.equal(m.std, TABLES[y].single.std);  // the standard deduction is single's
+    assert.notEqual(m.brackets[5][0], TABLES[y].single.brackets[5][0]); assert.notEqual(m.ltcg[1], TABLES[y].single.ltcg[1]);  // the two edges where it is not single's
+  }
+  assert.match(TABLES["2027"].source, /Rev\. Proc\. 2026-35/);
+});
+test("married filing separately, 2026, by hand from the IRS's 'plus' formulas (the 35% and 15% gains edges are not single's)", () => {
+  const t = tablesFor("2026", "mfs");
+  // $450,000: taxable 433,900; Table 4: $103,291.75 + 37% x (433,900 - 384,350) = 103,291.75 + 18,333.50
+  assert.ok(Math.abs(federalTax(t, 450_000, 0).tax - 121_625.25) < 0.01);
+  // $316,100: taxable 300,000; $58,448 + 35% x (300,000 - 256,225) = 73,769.25. Gains $20,000 stack from 300,000: 15% to 306,850 (6,850 x .15 = 1,027.50), then 20% on 13,150 = 2,630
+  const g = federalTax(t, 316_100, 20_000);
+  assert.ok(Math.abs(g.tax - 77_426.75) < 0.01, `${g.tax}`); assert.ok(Math.abs(federalTax(tablesFor("2026", "single"), 316_100, 20_000).tax - 76_769.25) < 0.01);  // single: all 15%
+  // $20,000 income, $40,000 gains: taxable 3,900 at 10% = 390; gains stack 3,900 to 43,900, all under the 49,450 0% limit
+  const low = federalTax(t, 20_000, 40_000); assert.ok(Math.abs(low.tax - 390) < 0.01); assert.equal(low.zeroGains, 40_000);
+  // convert $20,000 on $40,000 income: 23,900 taxable = 1,240 + 12% x 11,500 = 2,620; 43,900 = 1,240 + 12% x 31,500 = 5,020; extra 2,400
+  const r = convert({ year: "2026", status: "mfs", ordinary: 40_000, amount: 20_000 });
+  assert.ok(Math.abs(r.without.tax - 2_620) < 0.01 && Math.abs(r.with.tax - 5_020) < 0.01 && Math.abs(r.extra - 2_400) < 0.01); assert.equal(r.with.rate, 0.12);
+  // gains pushed out of 0%: income 40,000 (taxable 23,900), gains 20,000 stack 23,900 to 43,900, all under the 49,450 limit. After converting, taxable 43,900:
+  // gains stack 43,900 to 63,900, so 5,550 stay at 0% and 14,450 pay 15% = 2,167.50
+  const p = convert({ year: "2026", status: "mfs", ordinary: 40_000, gains: 20_000, amount: 20_000 });
+  assert.equal(p.without.zeroGains, 20_000); assert.equal(Math.round(p.lostZero), 14_450); assert.ok(Math.abs(p.gainsExtra - 2_167.5) < 0.01);
+});
+test("married filing separately, 2027, by hand from the IRS's 'plus' formulas", () => {
+  const t = tablesFor("2027", "mfs");
+  // $450,000: taxable 433,400; $106,645.25 + 37% x (433,400 - 396,825 = 36,575) = 106,645.25 + 13,532.75
+  assert.ok(Math.abs(federalTax(t, 450_000, 0).tax - 120_178) < 0.01);
+  // $316,600: taxable 300,000; $60,349 + 35% x 35,450 = 72,756.50. Gains $20,000 from 300,000: 15% to 316,800 = 16,800 x .15 = 2,520, then 20% on 3,200 = 640
+  const g = federalTax(t, 316_600, 20_000); assert.ok(Math.abs(g.tax - 75_916.5) < 0.01, `${g.tax}`);
+  // convert $20,000 on $40,000 income: 23,400 taxable = 1,280 + 12% x 10,600 = 2,552; 43,400 = 1,280 + 12% x 30,600 = 4,952; extra 2,400
+  const r = convert({ year: "2027", status: "mfs", ordinary: 40_000, amount: 20_000 });
+  assert.ok(Math.abs(r.without.tax - 2_552) < 0.01 && Math.abs(r.with.tax - 4_952) < 0.01 && Math.abs(r.extra - 2_400) < 0.01);
+  // the snaps follow the table: Fills 10% is std + 12,800 gross
+  assert.equal(snapPoints({ year: "2027", status: "mfs", ordinary: 0 }, 500_000).find((x) => x.key === "b0").amount, 29_400);
+  assert.deepEqual(bracketMarks("2027", "mfs")[1], { rate: 0.10, gross: 16_600 + 12_800 });
+});
+test("married filing separately: the income tip, and the state tables use the single column", () => {
+  assert.equal(incomeTip("mfs"), "Your own income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it.");
+  const a = convert({ year: "2026", status: "mfs", ordinary: 80_000, amount: 30_000, stateCode: "CA" }), b = convert({ year: "2026", status: "single", ordinary: 80_000, amount: 30_000, stateCode: "CA" });
+  assert.ok(a.stateTax > 0); assert.equal(a.stateTax, b.stateTax);
 });
 test("the share image's logo is the site header's mark", () => {
   const strip = (x) => x.replace(/\s+/g, "").replace(/role="img"|aria-label="[^"]*"/g, "");

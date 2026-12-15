@@ -100,17 +100,17 @@
     <section class="rh-block rh-blurable" aria-labelledby="answer">
       <h2 id="answer"></h2>
       <div id="bar-now" class="rh-bar-wrap"></div>
-      <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li><li id="key-gains"><i class="sw-gains"></i>Gains, taxed at their own lower rate</li></ul>
+      <ul class="rh-key small muted" aria-hidden="true"><li><i class="sw-other"></i>Other income</li><li><i class="sw-converted"></i>Converted</li></ul>
       <p class="rh-line" id="line"></p>
+      <p class="rh-line" id="gains-line" hidden></p>
     </section>
     <section class="rh-block rh-blurable rh-share" id="share-box" aria-labelledby="share-h">
-      <h2 id="share-h" class="sr-only">Share as image</h2>
-      <div class="rh-sharerow"><button type="button" class="btn ghost" id="share-btn" aria-controls="share-prev">Share as image</button>
+      <h2 id="share-h" class="sr-only">Image to share</h2>
+      <div class="rh-sharerow"><button type="button" class="btn" id="share-dl">Download image for LinkedIn</button>
         <label class="rh-toggle"><input type="checkbox" id="share-hide" checked> Hide dollar amounts</label></div>
-      <div class="rh-sharepre" id="share-prev" hidden>
-        <img id="share-img" alt="Preview of the image: your answer, chart and key facts, 1080 by 1350 pixels.">
+      <div class="rh-sharepre">
+        <img id="share-img" alt="Thumbnail of the image: your answer, chart and key facts, 1080 by 1350 pixels.">
         <p class="small muted" id="share-note"></p>
-        <a class="btn" id="share-dl" download="roth-conversion-check.png">Download image</a>
       </div>
     </section>
   </div>

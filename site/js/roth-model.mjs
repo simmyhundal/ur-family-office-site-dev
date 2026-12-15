@@ -4,6 +4,7 @@
 
 import { STATES, stateConversionTax } from "./state-tax-2026.mjs";
 
+// Married filing separately (mfs): the state tables (state-tax-2026.mjs) have no column for it, so it uses the single column there, as head of household does.
 // Tables: taxable-income upper limits with the rate (null = no limit); `ltcg` is where long-term gains stop paying 0%, then 15%.
 export const TABLES = {
   "2026": {
@@ -12,6 +13,9 @@ export const TABLES = {
     mfj: { std: 32_200, brackets: [[24_800, 0.10], [100_800, 0.12], [211_400, 0.22], [403_550, 0.24], [512_450, 0.32], [768_700, 0.35], [null, 0.37]], ltcg: [98_900, 613_700] },
     single: { std: 16_100, brackets: [[12_400, 0.10], [50_400, 0.12], [105_700, 0.22], [201_775, 0.24], [256_225, 0.32], [640_600, 0.35], [null, 0.37]], ltcg: [49_450, 545_500] },
     hoh: { std: 24_150, brackets: [[17_700, 0.10], [67_450, 0.12], [105_700, 0.22], [201_750, 0.24], [256_200, 0.32], [640_600, 0.35], [null, 0.37]], ltcg: [66_200, 579_600] },
+    // Married filing separately: Rev. Proc. 2025-32 section 4.01 Table 4 (rate tables), 4.03 (capital gains) and 4.14 (standard deduction). Same edges as single up to 32%,
+    // but the 35% band ends at 384,350 (single: 640,600) and the 15% gains band at 306,850 (single: 545,500): half of the married-joint amounts.
+    mfs: { std: 16_100, brackets: [[12_400, 0.10], [50_400, 0.12], [105_700, 0.22], [201_775, 0.24], [256_225, 0.32], [384_350, 0.35], [null, 0.37]], ltcg: [49_450, 306_850] },
   },
   "2027": {
     label: "2027", estimated: false,
@@ -19,9 +23,12 @@ export const TABLES = {
     mfj: { std: 33_200, brackets: [[25_600, 0.10], [104_050, 0.12], [218_250, 0.22], [416_650, 0.24], [529_100, 0.32], [793_650, 0.35], [null, 0.37]], ltcg: [102_100, 633_600] },
     single: { std: 16_600, brackets: [[12_800, 0.10], [52_025, 0.12], [109_125, 0.22], [208_325, 0.24], [264_550, 0.32], [661_375, 0.35], [null, 0.37]], ltcg: [51_050, 563_200] },
     hoh: { std: 24_925, brackets: [[18_250, 0.10], [69_650, 0.12], [109_100, 0.22], [208_300, 0.24], [264_550, 0.32], [661_350, 0.35], [null, 0.37]], ltcg: [68_350, 598_400] },
+    // Married filing separately: Rev. Proc. 2026-35 section 3.01 Table 4 (rate tables), 3.03 (capital gains) and 3.15 (standard deduction). The 35% band ends at 396,825
+    // (single: 661,375) and the 15% gains band at 316,800 (single: 563,200).
+    mfs: { std: 16_600, brackets: [[12_800, 0.10], [52_025, 0.12], [109_125, 0.22], [208_325, 0.24], [264_550, 0.32], [396_825, 0.35], [null, 0.37]], ltcg: [51_050, 316_800] },
   },
 };
-export const STATUSES = [["mfj", "Married filing jointly"], ["single", "Single"], ["hoh", "Head of household"]];
+export const STATUSES = [["mfj", "Married filing jointly"], ["single", "Single"], ["hoh", "Head of household"], ["mfs", "Married filing separately"]];
 export const THIS_YEAR = "2026", NEXT_YEAR = "2027";
 
 /** One year's table for a filing status, with the open top bracket as Infinity. */
@@ -72,11 +79,12 @@ export function taxedPart(amount, picked, all, basis) {
 export function convert({ year, status, ordinary, gains = 0, amount, taxed = amount, state = 0, stateCode = "" }) {
   const t = tablesFor(year, status), without = federalTax(t, ordinary, gains), withC = federalTax(t, ordinary + taxed, gains);
   const extra = Math.max(0, withC.tax - without.tax);
+  const gainsExtra = Math.max(0, taxOf(withC.lS) - taxOf(without.lS));  // the part of the extra tax that falls on the gains
   const useState = !(state > 0) && stateCode && STATES[stateCode];
   const stateDetail = useState ? stateConversionTax({ code: stateCode, status, other: ordinary, gains, taxed }) : null;
   const stateTax = stateDetail ? stateDetail.extra : Math.max(0, taxed) * Math.max(0, state);
   return { year, status, amount, taxed, without, with: withC, extra, stateTax, stateDetail, effective: amount > 0 ? (extra + stateTax) / amount : null,
-    lostZero: Math.max(0, without.zeroGains - withC.zeroGains), stack: { ordinary, conversion: taxed, gains }, tables: t };
+    lostZero: Math.max(0, without.zeroGains - withC.zeroGains), gainsExtra, stack: { ordinary, conversion: taxed, gains }, tables: t };
 }
 
 // ---- Snap points: the amount that fills the standard deduction, the 10% bracket, and so on ----
@@ -103,23 +111,21 @@ export function bracketMarks(year, status) {
 /** The width the bar spans: the next bracket edge above the stack. Pass the result for the largest amount (the "All" snap) to `barLayout` as
  * `max` and the bar's total width stays put while the amount moves; only the converted segment grows. */
 export function barScale(r) {
-  const marks = bracketMarks(r.year, r.status), s = r.stack, total = s.ordinary + s.conversion + s.gains;
+  const marks = bracketMarks(r.year, r.status), s = r.stack, total = s.ordinary + s.conversion;  // the bar does not draw gains
   const above = marks.find((m) => m.gross >= total * 1.04);
   return above ? above.gross : Math.max(total * 1.05, marks[marks.length - 1].gross);
 }
-/** The bar's gains segment and its legend item. */
-export const GAINS_SEGMENT = "Gains, taxed at their own lower rate";
 export function barLayout(r, scale) {
   const marks = bracketMarks(r.year, r.status), s = r.stack;
   const max = Math.max(scale ?? 0, barScale(r));
   const P = (x) => Math.min(100, Math.max(0, (x / max) * 100));
-  const o = s.ordinary, c = o + s.conversion, g = c + s.gains;
+  const o = s.ordinary, c = o + s.conversion;
   const seg = (key, label, a, b) => (b > a ? { key, label, left: P(a), width: P(b) - P(a) } : null);
   const zones = [{ x0: 0, x1: marks[0].gross, label: "Standard deduction", rate: 0 }, ...marks.slice(1).map((m, n) => ({ x0: marks[n].gross, x1: m.gross, label: `${Math.round(m.rate * 100)}% bracket`, rate: m.rate }))]
     .filter((z) => z.x0 < max).map((z) => ({ ...z, left: P(z.x0), width: P(Math.min(z.x1, max)) - P(z.x0) }));
-  const alt = `${r.year}. Income stack: ${money(s.ordinary)} of other income, ${money(s.conversion)} of taxed conversion, ${money(s.gains)} of long-term gains and dividends. Zones: standard deduction to ${money(marks[0].gross)}, then ${marks.slice(1).map((m) => `${Math.round(m.rate * 100)}% to ${money(m.gross)}`).join(", ")}.`;
-  // Gains are drawn only when the conversion pushes some of them out of the 0% gains rate; otherwise they are taxed at their own lower rate and the segment only confuses.
-  return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c), r.lostZero > 0 ? seg("gains", GAINS_SEGMENT, c, g) : null].filter(Boolean), zones, alt };
+  const alt = `${r.year}. Income stack: ${money(s.ordinary)} of other income, ${money(s.conversion)} of taxed conversion. Zones: standard deduction to ${money(marks[0].gross)}, then ${marks.slice(1).map((m) => `${Math.round(m.rate * 100)}% to ${money(m.gross)}`).join(", ")}.`;
+  // No gains segment: gains are taxed at their own rates and only confuse the bar. When the conversion raises the tax on them, `gainsLine` says so.
+  return { year: r.year, segments: [seg("other", "Other income", 0, o), seg("converted", "Converted", o, c)].filter(Boolean), zones, alt };
 }
 
 // ---- Convert or keep? After-tax value at the day you withdraw ----
@@ -162,6 +168,7 @@ export const WITHDRAW_TIP = "Your rate later is often higher than you'd expect. 
 /** The (i) text for an income field; it depends on the filing status. */
 export const incomeTip = (status) => status === "mfj"
   ? "Both spouses' income added together: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it."
+  : status === "mfs" ? "Your own income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it."
   : "Your income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it.";
 /** The (i) text on the orange legend item; `gainsRate` is the rate the model used (0, 0.15 or 0.20). */
 export const savingsTip = (gainsRate) => `Includes the savings you kept by not paying the tax now. If you don't convert, the money you'd have paid in tax stays in your savings, invested. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: ${Math.round(gainsRate * 100)}% here, the gains rate that goes with your tax rate when you withdraw.`;
@@ -195,7 +202,7 @@ export function breakEvenLine(c) {
 
 /** Everything the line chart draws, for the page and for the shared image alike (one rendering, `moneyLine`). With `hide`, no dollar amounts:
  * ends and ticks are multiples of the amount converted, and the tax is a share of it. */
-export function chartSpec(c, thisYear, endYear, { hide = false, short = false } = {}) {
+export function chartSpec(c, thisYear, endYear, { hide = false } = {}) {
   const l = lineSeries(c), p0 = l.points[0], pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] }));
   const mult = (v) => `${(v / Math.max(1, c.amount)).toFixed(1).replace(/\.0$/, "")}×`;
   const txt = (v) => (hide ? mult(v) : money(v));
@@ -204,22 +211,24 @@ export function chartSpec(c, thisYear, endYear, { hide = false, short = false } 
   return { alt, xLabels: [thisYear, String(endYear)], tickFmt: hide ? (v) => (v === 0 ? "0×" : mult(v)) : null,
     lines: [{ cls: "convert", points: pts("convert"), end: { y: l.convertEnd, text: txt(l.convertEnd) } }, { cls: "keep", points: pts("keep"), end: { y: l.keepEnd, text: txt(l.keepEnd) } }],
     step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Taxed when you withdraw" },
-    start: { cls: "convert", label: `Taxed when you convert${c.fromOutside && !short ? `: ${paid}` : ""}`, fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep), highY: Math.max(p0.convert, p0.keep) } };
+    start: { cls: "convert", label: "Taxed when you convert", fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep), highY: Math.max(p0.convert, p0.keep) } };
 }
-/** The words on the shared image: headline (key phrase marked), three facts and one assumptions line. With `hide` (the default on the page) there
- * are no dollars: the gap and the tax are shares of the amount converted. */
+/** The words on the shared image: headline (key phrase marked), three facts (each a value with an optional small line under it), the break-even
+ * sentence and one assumptions line. With `hide` (the default on the page) there are no dollars: the gap and the tax are shares of the amount converted. */
 export function shareText({ keep, status, income, year, hide = true }) {
   const amt = Math.max(1, keep.amount), share = Math.round((Math.abs(keep.diff) / amt) * 100);
   const when = ` after tax by ${year}.`;
   const head = !hide ? verdictParts(keep, year)
     : (share < 1 || Math.abs(keep.diff) < 1) ? { key: "Converting and keeping leave you about the same", rest: when }
       : { key: `${keep.better === "convert" ? "Converting" : "Keeping it"} leaves you about ${share}% more`, rest: when };
-  const facts = [{ label: "Tax now", value: hide ? `${Math.round((keep.tax / amt) * 100)}%` : money(keep.tax) },
-    { label: "Break-even", value: keep.breakEven == null || keep.breakEven < 0 ? "n/a" : pct1(keep.breakEven) }, { label: "Years", value: String(Math.round(keep.years)) }];
+  const taxPct = pct1(keep.tax / amt);
+  const facts = [{ label: "Tax now", value: hide ? taxPct : money(keep.tax), sub: hide ? "" : `${taxPct} of the amount` },
+    { label: "Tax later", value: pct1(keep.withdrawRate).replace(/\.0%$/, "%"), sub: "if kept in the Traditional IRA" }, { label: "Years", value: String(Math.round(keep.years)), sub: "" }];
+  const breakEven = keep.breakEven == null || keep.breakEven < 0 ? "" : `Converting wins whenever the tax later is above about ${pct1(keep.breakEven)}.`;
   const g = `${(keep.growth * 100).toFixed(1).replace(/\.0$/, "")}% growth`, w = `${pct1(keep.withdrawRate).replace(/\.0%$/, "%")} tax rate at withdrawal`, o = `tax paid from savings: ${keep.fromOutside ? "yes" : "no"}`;
   const assumptions = hide ? `${status}. ${g}, ${w}, ${o}. Percentages are of the amount converted.`
     : `${status}, income ${money(income)}, converting ${money(keep.amount)}, ${g}, ${w}, ${o}.`;
-  return { head, facts, assumptions };
+  return { head, facts, breakEven, assumptions };
 }
 
 // ---- Words ----
@@ -234,12 +243,15 @@ export function headlineParts(r) {
 }
 /** The answer as plain text. */
 export function headline(r) { const p = headlineParts(r); return p.key + p.rest; }
-/** The one line under the bar: what the last converted dollar pays, and gains pushed out of the 0% rate. */
+/** The one line under the bar: what the last converted dollar pays. */
 export function line(a, b) {
   if (!(a.amount > 0)) return "";
-  const rates = b ? `The last dollar you convert is taxed at ${pctWhole(a.with.rate)} in ${a.year} and ${pctWhole(b.with.rate)} in ${b.year}.` : `The last dollar you convert is taxed at ${pctWhole(a.with.rate)}.`;
-  const lost = [a, ...(b ? [b] : [])].filter((r) => r.lostZero >= 1).map((r) => `${money(r.lostZero)} of ${r.year} gains`);
-  return lost.length ? `${rates} It also moves ${lost.join(" and ")} out of the 0% rate.` : rates;
+  return b ? `The last dollar you convert is taxed at ${pctWhole(a.with.rate)} in ${a.year} and ${pctWhole(b.with.rate)} in ${b.year}.` : `The last dollar you convert is taxed at ${pctWhole(a.with.rate)}.`;
+}
+/** Under the last-dollar line, only when the conversion raises the tax on gains: X is the extra tax on the gains (`gainsExtra`), Y what leaves the 0% rate (`lostZero`). */
+export function gainsLine(r) {
+  if (!(r.amount > 0) || !(r.lostZero >= 1)) return "";
+  return `This includes ${money(r.gainsExtra)} more tax on your gains: the conversion pushes ${money(r.lostZero)} of them out of the 0% rate.`;
 }
 /** This year against next year: the same amount at each year's income and tables. Under $100 apart is "about the same". */
 export function compare(a, b) {
