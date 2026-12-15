@@ -287,10 +287,10 @@ const PLACEHOLDER:Rate={status:'mfj',pay:180000};
 function load():Rate|null{try{return parseRate(localStorage.getItem(RATE_KEY));}catch{return null;}}
 function save(r:Rate){try{localStorage.setItem(RATE_KEY,JSON.stringify(r));}catch{/* private mode: the answer just isn't remembered */}}
 
-export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|null;blank?:boolean}){
+export function Tax({data,initialRate,blank,samplePreview}:{samplePreview?:boolean;data?:TaxData;initialRate?:Rate|null;blank?:boolean}){
  // `blank` (the dashboard): the form starts empty on every visit, with nothing pre-filled or remembered. Otherwise the invented
  // demo households carry a sample rate, which wins over a rate left in this browser by an earlier visit.
- const sample=blank?null:data?.sampleRate??null,start=blank?null:initialRate??sample;
+ const sample=blank&&!samplePreview?null:data?.sampleRate??null,start=blank?sample:initialRate??sample;
  const [rate,setRate]=useState<Rate|null>(start);
  const [editing,setEditing]=useState(!start);
  const [status,setStatus]=useState<Status|null>(start?.status??null);
@@ -299,7 +299,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
  const tip=useDefinitions(DEFS);
  if(!data)return <CardStack className="tax2"><PageHeader title="Tax"/><Card><StatusMessage kind="missing">The tax view is not available for this report. Refresh it in the UFO app.</StatusMessage></Card></CardStack>;
  const pay=digits?+digits:null,ok=!!status&&!!pay&&pay>0,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);
- const confirm=()=>{if(!ok)return;const x={status:status!,pay:pay!};save(x);setRate(x);setEditing(false);};
+ const confirm=()=>{if(!ok)return;const x={status:status!,pay:pay!};if(!samplePreview)save(x);setRate(x);setEditing(false);};
  const why=data.investment?.status||'This year’s sales and dividends are not in your exports.';
  const exhibits=(r:Rate,fine:boolean)=><>
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
@@ -311,6 +311,7 @@ export function Tax({data,initialRate,blank}:{data?:TaxData;initialRate?:Rate|nu
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.
  const bracket=rate?pct(ordRateAt(rate.status,inv?compute(rate,inv).base.ordTop:Math.max(0,rate.pay-STD[rate.status]))):'';
  return <CardStack className="tax2"><PageHeader title="Tax"/>
+  {samplePreview&&sample&&<p className="ui-caption">Sample household · Federal investment tax estimate based on the filing status and pay below. Changes last until you leave Taxes.</p>}
   <ChoiceGate heading="Determine your tax rate" confirmed={confirmed} canConfirm={ok} confirmLabel="Show my tax" onConfirm={confirm}
    onChange={()=>{if(rate){setStatus(rate.status);setDigits(String(rate.pay));}setEditing(true);}}
    summary={rate?`${bracket} bracket · ${statusWords(rate.status)} · ${dollars(rate.pay)} pay`:''}

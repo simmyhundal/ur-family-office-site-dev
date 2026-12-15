@@ -12,6 +12,8 @@ export type Sources = {opening:number;deposits:number;withdrawals:number;gain:nu
 
 export type OverviewWindow = {
   sources?: Sources;
+  /** Indices refer to this window's sources.parts in the same order. */
+  by_class?: Partial<Record<import('./family-model').Kind,{opening:number;value:number;irr:number|null;parts:number[];economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;
   start: string; end: string; annualized: boolean; irr: number | null; value: number;
   /** Sharpe of the whole line, only on a real household's family views (src/ufo/family.py window_sharpe); null when the window is too short. */
   sharpe?: number | null;

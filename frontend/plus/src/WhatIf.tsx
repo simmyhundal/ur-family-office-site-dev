@@ -68,11 +68,11 @@ export function headlineBreakEven(be:{rent:number;kind:'cross'|'buy'|'rent'},yea
 /** True when two low–high ranges overlap. */
 export const overlaps=(a:{lo:number;hi:number},b:{lo:number;hi:number})=>a.lo<=b.hi&&b.lo<=a.hi;
 
-type Props={data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void;flowSlot?:HTMLElement|null;bench?:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>}};
+type Props={initialAsset?:string;data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void;flowSlot?:HTMLElement|null;bench?:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>}};
 
-export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow,flowSlot,bench}:Props){
+export function WhatIf({initialAsset,data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow,flowSlot,bench}:Props){
  const assets=data?.assets??[];
- const [id,setId]=useState(assets[0]?.id??''),[back,setBack]=useState(''),[horizon,setHorizon]=useState(10);
+ const [id,setId]=useState(initialAsset??assets[0]?.id??''),[back,setBack]=useState(''),[horizon,setHorizon]=useState(10);
  const [mids,setMids]=useState<Partial<Record<Key,number>>>({}),[married,setMarried]=useState(false);
  const [taxIn,setTax]=useState<{federal:number;ordinary:number;niit:boolean;state:number}|null>(null);
  // Inputs on top, Outputs below (issue 495): results stay hidden behind a faded stand-in until "Show results", as the old
@@ -117,10 +117,11 @@ export function WhatIf({data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:he
  </div>;
  const toggle=<SegmentedControl label="Looking back or ahead" options={[['back','Looking back'],['ahead','Looking ahead']]} value={mode} onChange={v=>onMode(v as 'back'|'ahead')}/>;
  // The Cash flow section (issue 494) is drawn into the page's one Fine print (`flowSlot`), from the same inputs as the results.
- const layout=(outputs:JSX,assumptions?:JSX,ready=shown,flow?:JSX)=><><Card className="ui-whatif" aria-labelledby="whatif-title">{title}
-  <InputsPanel heading="Inputs" level={3}>{toggle}{controls()}{assumptions}
+ let outcome:JSX=null;
+ const layout=(outputs:JSX,assumptions?:JSX,ready=shown,flow?:JSX)=><><Card className="ui-whatif" aria-labelledby="whatif-title">{initialAsset&&outcome?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title">{asset.name} · After tax · {horizon} {horizon===1?"year":"years"}</h2>{outcome}</div>:title}
+  <InputsPanel heading={initialAsset?"Compare choices":"Inputs"} level={3}>{toggle}{controls()}{initialAsset&&assumptions?<Disclosure title="Adjust growth, costs and taxes">{assumptions}</Disclosure>:assumptions}
    {!ready&&<button type="button" className="ui-panel-go" onClick={show}>Show results</button>}</InputsPanel>
-  <OutputsSection heading="Outputs" level={3} ready={ready}>{outputs}</OutputsSection>
+  <OutputsSection heading={initialAsset?(mode==="ahead"?"Projected outcomes":"Historical comparison"):"Outputs"} level={3} ready={ready}>{outputs}</OutputsSection>
  </Card>{ready&&flow&&flowSlot?createPortal(flow,flowSlot):null}</>;
  const rentRate=tax.ordinary+tax.niit+tax.state;
  const flowOf=(inp:Inputs,rate:(k:Key)=>number,first:string,note:string)=><CashFlow first={first} note={note} lossUse={lossUse} rentGrowth={inp.rentGrowth} rentRate={rentRate} year={i=>Math.floor(years0)+i}
@@ -275,9 +276,11 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    </div>
   </Disclosure>
  </>;
- return layout(<>
- <Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(dest,asset,gap,horizon,mix)}</Takeaway>
+ outcome=<><Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(dest,asset,gap,horizon,mix)}</Takeaway>
  <p className="ui-caption">{live?`At your ${money(rentMonth)} rent, buying ends ${Math.abs(gap)<500?'about even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} renting and investing; middle case, after tax.`:line}</p>{shelterNote}
+ </>;
+ return layout(<>
+ {!initialAsset&&outcome}
  <BandChart years={years} highlight="dest" label={`Each choice from ${Math.floor(years0)} to ${endYear}, middle line and range: kept asset net of its loan plus rent until sold, sell choices after tax`} marker={{year:years.at(-1)!,value:paths.keep.mid[horizon],label:'Keep: sold, after tax',role:ROLE.keep}} bands={keys.map(k=>({key:k,label:label[k],role:ROLE[k],...drawn[k]}))}/>
  {!live&&<p className="ui-caption">All endings are cash in the bank after tax.</p>}
  <DataTable label={`After-tax value in ${endYear}`}><thead><tr><th>In {endYear}, after tax</th><th>Low</th><th>Middle</th><th>High</th></tr></thead>

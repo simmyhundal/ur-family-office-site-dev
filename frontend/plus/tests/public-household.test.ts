@@ -28,7 +28,8 @@ test('published household embeds the current shared bundle and only invented acc
 test('public household runs all three shared tabs and changes benchmark, period and account',async()=>{
  const errors:unknown[]=[];
  const console=new VirtualConsole();console.on('jsdomError',e=>errors.push(e));
- const dom=new JSDOM(page,{url:'https://example.test/plus-demo/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}}) as unknown as MediaQueryList;}});
+ // Also exercise the standard product entry point when the demo is staged for review.
+ const dom=new JSDOM(page.replace(' data-family-review>','>'),{url:'https://example.test/plus-demo/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:console,beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}}) as unknown as MediaQueryList;}});
  try{
   const w=dom.window;
   await until(()=>w.document.getElementById('legacy-overview')!.hidden===true);
@@ -92,5 +93,27 @@ test('public household runs all three shared tabs and changes benchmark, period 
   assert.match(w.document.querySelector('header')!.textContent!,/invented household/);
   assert.doesNotMatch(w.document.getElementById('tabs')!.textContent!,/Learn/);
   assert.deepEqual(errors,[]);
+ }finally{dom.window.close();}
+});
+
+test('dev review opens the actual published page with the family selection intact',{skip:!page.includes(' data-family-review>')},async()=>{
+ const dom=new JSDOM(page,{url:'https://example.test/plus-demo/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}}) as unknown as MediaQueryList;}});
+ try{
+  const doc=dom.window.document;
+  await until(()=>!!doc.querySelector('.wr-bar'));
+  const classes=data.family.views['par+you'].windows['5y'].by_class;
+  assert.equal(doc.querySelectorAll('.wr-bar').length,Object.keys(classes).length);
+  assert.match(doc.querySelector('.wr-bar')!.textContent!,/Real estate/);
+  const notes=[...doc.querySelectorAll('.wr-row .ui-info')].map(b=>b.getAttribute('aria-description')).join(' ');
+  assert.match(notes,/rent saved/);
+  assert.match(notes,/forgone pay/);
+  doc.querySelector<HTMLButtonElement>('.review-top .pt')!.click();
+  await until(()=>!doc.querySelector('.wr-find')?.textContent?.includes('Employer stock'));
+  dom.window.UFOBridge.navigate('details');
+  await until(()=>!!doc.querySelector('#react-details .account-name'));
+  assert.deepEqual([...doc.querySelectorAll('#react-details .account-name')].map(b=>b.textContent),['Mom & Dad’s investment accounts']);
+  assert.match(doc.querySelector('#react-details .details-solo')!.textContent!,/Mom & Dad/);
+  dom.window.UFOBridge.navigate('next');
+  await until(()=>!!doc.querySelector('#react-next .review-choice'));
  }finally{dom.window.close();}
 });

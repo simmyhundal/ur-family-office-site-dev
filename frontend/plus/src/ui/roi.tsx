@@ -40,7 +40,7 @@ export type RoiProps={
  chart?:RoiChart|null;
  /** A quieter benchmark: its figures and line are faded until the reader hovers its line or legend, or ticks its legend
   * checkbox (Overview). Off: the benchmark is as prominent as before (Details). */
- benchFocus?:boolean;
+ benchFocus?:boolean;showLabels?:boolean;
  /** Your own return only: no benchmark figure and no benchmark line (the first step of Overview's guided first view). */
  noBench?:boolean;
 };
@@ -52,12 +52,18 @@ export const benchmarkChoices=(data:{benchmarks:[string,string][]},value:string)
 export function BenchmarkSelect({data,value,onChange,hideLabel}:{data:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>};value:string;onChange(symbol:string):void;hideLabel?:boolean}){
  return <span className="ui-benchmark-pick"><SelectField label="Benchmark" tone="benchmark" hideLabel={hideLabel} value={value} options={tupleOptions(benchmarkChoices(data,value))} onChange={onChange}/><BenchmarkInfo symbol={value} data={data}/></span>;
 }
-export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,afterFigures,chart,benchFocus=false,noBench=false}:RoiProps){
+export function BalanceFigure({value}:{value?:number|null}){
+ const full=money(value);
+ if(value==null||!Number.isFinite(value)||Math.abs(value)<10000)return <>{full}</>;
+ const compact=new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',notation:'compact',maximumFractionDigits:2}).format(value);
+ return <><span className="balance-full">{full}</span><span className="balance-short" aria-label={full} title={full}>{compact}</span></>;
+}
+export function RoiExhibit({benchmark,benchInfo,own,bench,layout,excess,showExcess=false,missing,between,afterFigures,chart,benchFocus=false,showLabels=false,noBench=false}:RoiProps){
  const [hover,setHover]=useState(false),[pinned,setPinned]=useState(false),engaged=hover||pinned;
  const focus=benchFocus?{engaged,pinned,onHover:setHover,onPin:setPinned}:undefined;
  const pair=layout==='value'
-  ?(()=>{const left={label:own.label??'Your investments',hideLabel:true,value:own.valueNode??money(own.value),detail:<><span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{percent(own.irr,true)}<IrrInfo/></span>{own.sharpe!=null&&<span className="ui-roi-sharpe" aria-label={`Sharpe ratio ${ratio(own.sharpe)}${own.sharpeBasis?', '+own.sharpeBasis:''}`}>{ratio(own.sharpe)} <small className="ui-metric-basis">Sharpe{own.sharpeBasis?` · ${own.sharpeBasis}`:''}</small><Info title="Sharpe ratio">{SHARPE_DEF}</Info></span>}</>};
-    return noBench?<div className="ui-metric-pair" data-solo=""><Metric {...left}/></div>:<MetricPair left={left} right={{label:benchmark,hideLabel:true,tone:'benchmark',value:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{percent(bench.irr,true)}</span>}}/>;})()
+  ?(()=>{const left={label:own.label??'Your investments',hideLabel:!showLabels,value:own.valueNode??(showLabels?<BalanceFigure value={own.value}/>:money(own.value)),detail:<><span className="portfolio-irr" aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(own.irr,true)}`}>{percent(own.irr,true)}<IrrInfo/></span>{own.sharpe!=null&&<span className="ui-roi-sharpe" aria-label={`Sharpe ratio ${ratio(own.sharpe)}${own.sharpeBasis?', '+own.sharpeBasis:''}`}>{ratio(own.sharpe)} <small className="ui-metric-basis">Sharpe{own.sharpeBasis?` · ${own.sharpeBasis}`:''}</small><Info title="Sharpe ratio">{SHARPE_DEF}</Info></span>}</>};
+    return noBench?<div className="ui-metric-pair" data-solo=""><Metric {...left}/></div>:<MetricPair left={left} right={{label:showLabels?'If invested in '+benchmark:benchmark,hideLabel:!showLabels,tone:'benchmark',value:showLabels?<BalanceFigure value={bench.value}/>:money(bench.value),detail:<span aria-label={`${own.basis==='/year'?'Annual':'Period'} IRR ${percent(bench.irr,true)}`}>{percent(bench.irr,true)}</span>}}/>;})()
   :<MetricPair left={{label:<>IRR<IrrInfo/>{own.since??''}</>,value:percent(own.irr,true),basis:own.basis}} right={{label:<>{benchmark}{benchInfo} IRR{own.since??''}</>,tone:'benchmark',value:percent(bench.irr,true),basis:own.basis}}/>;
  return <div className="ui-roi" data-bench={focus&&!engaged?'quiet':undefined}>{pair}{afterFigures}
   {showExcess&&(excess!=null||missing===undefined?<ComparisonSummary difference={excess}>Excess {percent(excess,true)}</ComparisonSummary>:missing??null)}
