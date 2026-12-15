@@ -234,7 +234,7 @@ test("the savings are taxed at the gains rate that goes with the withdrawal rate
   // at 37% (gains 20%): 121,000 x 0.63 = 76,230, plus 14,520 - 20% x 2,520 = 14,016, so 90,246
   const high = convertOrKeep({ amount: 100_000, tax: 12_000, years: 2, growth: 0.10, withdrawRate: 0.37 });
   assert.equal(high.gainsRate, 0.20); assert.equal(Math.round(high.keepValue), 90_246);
-  assert.match(savingsTip(0.15), /^If you don't convert, the money you'd have paid in tax stays in your savings, invested\. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: 15% here, the gains rate that goes with your tax rate when you withdraw\.$/);
+  assert.match(savingsTip(0.15), /^Includes the savings you kept by not paying the tax now\. If you don't convert, the money you'd have paid in tax stays in your savings, invested\. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: 15% here, the gains rate that goes with your tax rate when you withdraw\.$/);
   assert.match(savingsTip(0), /gain: 0% here,/); assert.match(savingsTip(0.2), /gain: 20% here,/);
   assert.match(PAY_TIP, /^Yes: you pay the conversion's tax from cash outside the Traditional IRA, so the whole amount reaches the Roth\. No: the tax is held back/);
 });

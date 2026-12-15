@@ -1,6 +1,6 @@
 // Should I convert to a Roth? Inputs together at the top, the answer below on request (blurred when an input changes), details after. The math and the words are in roth-model.mjs
 // (shared with the Plus Tax tab). Nothing is stored or sent anywhere: the answers live in this page only.
-import { $, el, parseMoney, groupDigits, infoTip } from "./util.mjs";
+import { $, el, parseMoney, groupInput, infoTip } from "./util.mjs";
 import { moneyLine } from "./money-line.mjs";
 import { shareImageBlob } from "./share-image.mjs";
 import { STATUSES, TABLES, THIS_YEAR, NEXT_YEAR, tablesFor, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, compare, money,
@@ -72,8 +72,8 @@ const lineChart = (c, year) => moneyLine($("chart-line"), chartSpec(c, THIS_YEAR
 /** Under the line chart, one item per line: what it ends at, with the (i) on the savings in the orange one. */
 function legend(c) {
   const host = $("legend"); host.replaceChildren();
-  host.append(el("li", {}, el("i", { class: "sv-roth" }), `Roth, tax-free ${money(c.convertValue)}`));
-  const li = el("li", {}, el("i", { class: "sv-keep" }), `${c.fromOutside ? "Traditional IRA plus savings kept" : "Traditional IRA"}, after tax ${money(c.keepValue)}`);
+  host.append(el("li", {}, el("i", { class: "sv-roth" }), `Roth IRA ${money(c.convertValue)}`));
+  const li = el("li", {}, el("i", { class: "sv-keep" }), `Traditional IRA ${money(c.keepValue)}`);
   if (c.fromOutside) { const [b, t] = infoTip("savings-leg", savingsTip(c.gainsRate)); li.append(" ", b, t); }
   host.append(li);
 }
@@ -107,8 +107,8 @@ let shareUrl = null;
 async function renderShare() {
   const { keep, year } = results(), hide = $("share-hide").checked;
   const label = (STATUSES.find(([v]) => v === A.status) || [, ""])[1];
-  const blob = await shareImageBlob({ text: shareText({ keep, status: label, income: num("income"), year, hide }), spec: chartSpec(keep, THIS_YEAR, year, { hide }),
-    legend: [{ color: "#a594ff", label: "Roth, tax-free" }, { color: "#fb9a5b", label: keep.fromOutside ? "Traditional IRA plus savings kept, after tax" : "Traditional IRA, after tax" }] });
+  const blob = await shareImageBlob({ text: shareText({ keep, status: label, income: num("income"), year, hide }), spec: chartSpec(keep, THIS_YEAR, year, { hide, short: true }),
+    legend: [{ color: "#a594ff", label: "Roth IRA" }, { color: "#fb9a5b", label: "Traditional IRA" }] });
   if (shareUrl) URL.revokeObjectURL(shareUrl);
   shareUrl = URL.createObjectURL(blob);
   $("share-img").src = shareUrl; $("share-dl").href = shareUrl; $("share-prev").hidden = false;
@@ -154,7 +154,7 @@ function init() {
   for (const k of ["income", "balance", "income2", "gains", "basis", "k401"]) {
     const i = $(k); i.placeholder = EXAMPLE[k] ?? (k === "income2" ? "Same as this year" : "0");
     i.addEventListener("input", () => {
-      i.value = groupDigits(i.value); A[k] = i.value;
+      groupInput(i); A[k] = i.value;
       if (k === "income" && !A.income2Touched) { A.income2 = i.value; $("income2").value = i.value; }  // next year follows this year until typed over
       if (k === "income2") A.income2Touched = true;
       if (k !== "income2" && k !== "gains") A.amount = null;  // back to the suggested amount

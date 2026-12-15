@@ -159,7 +159,7 @@ export const incomeTip = (status) => status === "mfj"
   ? "Both spouses' income added together: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it."
   : "Your income: wages, pensions, interest and the taxable part of Social Security. Leave out the conversion; the tool adds it.";
 /** The (i) text on the orange legend item; `gainsRate` is the rate the model used (0, 0.15 or 0.20). */
-export const savingsTip = (gainsRate) => `If you don't convert, the money you'd have paid in tax stays in your savings, invested. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: ${Math.round(gainsRate * 100)}% here, the gains rate that goes with your tax rate when you withdraw.`;
+export const savingsTip = (gainsRate) => `Includes the savings you kept by not paying the tax now. If you don't convert, the money you'd have paid in tax stays in your savings, invested. It grows at the same yearly rate, and when you sell, the growth is taxed as a long-term capital gain: ${Math.round(gainsRate * 100)}% here, the gains rate that goes with your tax rate when you withdraw.`;
 export const PAY_TIP = "Yes: you pay the conversion's tax from cash outside the Traditional IRA, so the whole amount reaches the Roth. No: the tax is held back from the conversion, so less reaches the Roth, and if you're under 59½ that part can add a 10% penalty.";
 export const GAINS_TIP = "Long-term capital gains and qualified dividends you expect each year, in dollars, as on your last tax return.";
 export const BASIS_TIP = "Money you put into a Traditional IRA without deducting it, from Form 8606. Leave at $0 if you always deducted.";
@@ -190,7 +190,7 @@ export function breakEvenLine(c) {
 
 /** Everything the line chart draws, for the page and for the shared image alike (one rendering, `moneyLine`). With `hide`, no dollar amounts:
  * ends and ticks are multiples of the amount converted, and the tax is a share of it. */
-export function chartSpec(c, thisYear, endYear, { hide = false } = {}) {
+export function chartSpec(c, thisYear, endYear, { hide = false, short = false } = {}) {
   const l = lineSeries(c), p0 = l.points[0], pts = (k) => l.points.map((p) => ({ x: p.t, y: p[k] }));
   const mult = (v) => `${(v / Math.max(1, c.amount)).toFixed(1).replace(/\.0$/, "")}×`;
   const txt = (v) => (hide ? mult(v) : money(v));
@@ -199,7 +199,7 @@ export function chartSpec(c, thisYear, endYear, { hide = false } = {}) {
   return { alt, xLabels: [thisYear, String(endYear)], tickFmt: hide ? (v) => (v === 0 ? "0×" : mult(v)) : null,
     lines: [{ cls: "convert", points: pts("convert"), end: { y: l.convertEnd, text: txt(l.convertEnd) } }, { cls: "keep", points: pts("keep"), end: { y: l.keepEnd, text: txt(l.keepEnd) } }],
     step: { from: "keep", fromY: l.keepBeforeTax, toY: l.keepEnd, label: "Taxed when you withdraw" },
-    start: { cls: "convert", label: `Taxed when you convert${c.fromOutside ? `: ${paid}` : ""}`, fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep) } };
+    start: { cls: "convert", label: `Taxed when you convert${c.fromOutside && !short ? `: ${paid}` : ""}`, fromY: c.fromOutside ? null : c.amount, toY: p0.convert, lowY: Math.min(p0.convert, p0.keep), highY: Math.max(p0.convert, p0.keep) } };
 }
 /** The words on the shared image: headline (key phrase marked), three facts and one assumptions line. With `hide` (the default on the page) there
  * are no dollars: the gap and the tax are shares of the amount converted. */

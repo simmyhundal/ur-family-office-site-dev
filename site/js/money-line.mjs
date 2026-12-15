@@ -27,7 +27,13 @@ export function moneyLine(host, { lines, step, start, xLabels, alt, tickFmt }) {
   const sx0 = X(x0), tl = start.label.split(": ");
   if (start.fromY != null) root.append(svg("line", { class: `ml-step ${start.cls}`, x1: sx0, x2: sx0, y1: Y(start.fromY), y2: Y(start.toY) }));
   else root.append(svg("circle", { class: `ml-ring ${start.cls}`, cx: sx0, cy: Y(start.toY), r: 6 }));
-  const sl = svg("text", { class: `ml-steplab ${start.cls}`, x: sx0 + 8, y: Y(start.lowY) + 20 });
+  // below the lines; when they start too close to $0 for that to clear the axis labels, above them
+  const below = Y(start.lowY) + 20, ly = below > H - m.b - 6 && start.highY != null ? above() : below;
+  function above() {  // clear of the lines for the label's whole width (they rise to the right)
+    const reach = sx0 + 8 + Math.max(...tl.map((t) => t.length)) * 7, tops = lines.flatMap((l) => l.points.filter((p) => X(p.x) <= reach).map((p) => Y(p.y)));
+    return Math.min(...tops, Y(start.highY)) - 14;
+  }
+  const sl = svg("text", { class: `ml-steplab ${start.cls}`, x: sx0 + 8, y: ly });
   tl.forEach((part, n) => { const t = svg("tspan", { x: sx0 + 8, dy: n ? "1.25em" : "0" }); t.textContent = n ? part : (tl.length > 1 ? part + ":" : part); sl.append(t); });
   root.append(sl);
   // end values, in each line's colour, nudged apart when the two sit close
