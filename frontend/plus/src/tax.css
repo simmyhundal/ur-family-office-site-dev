@@ -138,3 +138,19 @@ svg [data-def]{outline:none}
  body.print-checklist .hv-checklist{position:absolute;left:0;top:0;width:100%;border:0}
  body.print-checklist .hv-checklist .hv-print{display:none}
 }
+
+.plus-ui .tax2 .roth-check{
+ display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
+ & .rc-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:15px;margin:12px 0}
+ & .rc-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+ & .rc-bars div{background:var(--surface-2);border-radius:6px;overflow:hidden}
+ & .rc-bars i{display:block;height:10px;background:var(--accent)}
+ & .rc-bars div+div i{background:var(--tx-lt)}
+ & .rc-stack{position:relative;overflow:hidden;border-radius:6px;height:32px;background:var(--surface-2)}
+ & .rc-stack span{position:absolute;inset-block:0;border-right:1px solid var(--surface);text-align:center;color:var(--surface);line-height:32px;font-size:12px;font-weight:700}
+ & .rc-snaps{display:flex;gap:8px;flex-wrap:wrap}
+ & .rc-snaps button{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px;color:var(--accent);font:inherit;font-size:13px;cursor:pointer}
+ & .rc-snaps button[aria-pressed=true]{background:var(--accent);color:var(--surface)}
+ & .ui-disclosure{margin:0}
+ & .ui-metric{min-width:0;overflow-wrap:anywhere}
+}

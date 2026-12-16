@@ -1,3 +1,4 @@
+import {RothCheck} from './Roth';
 // Tax tab (layout mock v5, docs/mocks/tax-tab-v5.html): a rate picker first, then what depends on it. Information, not tax advice.
 // Read-only: nothing is sold or proposed. A figure the exports cannot give is shown as not available, never guessed.
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
@@ -303,6 +304,7 @@ export function Tax({data,initialRate,blank,samplePreview}:{samplePreview?:boole
  const why=data.investment?.status||'This year’s sales and dividends are not in your exports.';
  const exhibits=(r:Rate,fine:boolean)=><>
   {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
+  {fine&&data.roth&&<RothCheck key={r.status+":"+r.pay} data={data.roth} rate={r} inv={inv}/> }
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
   <HarvestSection h={data.investment?.harvest} r={fine?r:null} inv={inv} persist={!blank}/>

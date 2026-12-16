@@ -1,5 +1,7 @@
 // Tax tab data and engine (issues 385, 386; decision 0017). Facts from the user's own exports, plus a federal estimate from the
 // filing status and pay the user types in (stored only in this browser). Never guessed: a missing figure is reported as missing.
+/** A traditional IRA, IRA annuity or old 401(k) the Convert to Roth card can draw on (math: site/js/roth-model.mjs). */
+export type PretaxAccount={id:string;label:string;owner?:string|null;balance:number;kind:'ira'|'401k'|'annuity'};
 export type TaxAccount={id:string;label:string;value:number;nonMarket:boolean};
 export type TaxGroup={key:'taxable'|'deferred'|'free';label:string;meaning:string;value:number;share:number;accounts:TaxAccount[]};
 /** `shortGain` (issue 683; vested company shares only): the part of `gain` from lots held a year or less, which a sale today taxes at the ordinary rate. Missing for a fund, whose lots are taken as held over a year. */
@@ -32,6 +34,8 @@ export type TaxData={
  investment?:Investment;
  /** Only in the invented demo households: the filing status and pay the Tax tab opens with, in place of a rate typed in this browser. */
  sampleRate?:{status:Status;pay:number};
+ /** Visible balances only. The pro-rata pool is scoped to the selected owner. */
+ roth?:{accounts:PretaxAccount[];rothBalances:Record<string,number>};
  disclaimer:string;
 };
 export const MISSING_BASIS='cost basis not in your export';
