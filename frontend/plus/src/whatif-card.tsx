@@ -12,7 +12,7 @@ import {headline,overlaps,RES} from './WhatIf';
 
 type Paths={lo:number[];mid:number[];hi:number[]};
 type Key='keep'|'dest'|'spy';
-export type CardItem={word:string;id:string;name:string;owner:string;kind:string;cash:number;bands:Record<Key,Paths>};
+export type CardItem={period:string;word:string;id:string;name:string;owner:string;kind:string;cash:number;bands:Record<Key,Paths>};
 export type CardData={asof:string;start:number;horizon:number;labels:{dest:string;spy:string};items:CardItem[]};
 
 export const DESIGN={w:560,h:424};
@@ -33,7 +33,7 @@ function Card({item,d}:{item:CardItem;d:CardData}){
  return <div className="wxc">
   <div className="wxc-top"><span>What if · {d.horizon} years ahead</span><span>Invented household</span></div>
   <Takeaway tone={t.gap>=0?'up':'down'}>{t.title}</Takeaway>
-  <p className="ui-caption">{t.line}</p>
+  <p className="ui-caption">{t.line} History {item.period}.</p>
   <BandChart years={years} highlight="dest" label={`Each choice from ${Math.floor(d.start)} to ${t.endYear}`}
    marker={{year:years.at(-1)!,value:item.bands.keep.mid[d.horizon],label:'Keep: sold, after tax',role:ROLE.keep}}
    bands={KEYS.map(k=>({key:k,label:label[k],role:ROLE[k],...item.bands[k]}))}/>

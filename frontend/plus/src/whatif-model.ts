@@ -2,7 +2,7 @@
 // `project` line for line; tests/fixtures/whatif-parity.json pins both. Hypothetical, not a forecast; information, not advice.
 /** `federal` is the long-term rate on a gain; `ordinary` the federal rate on rent (issue 514). NIIT and state apply to both. */
 export type Tax={federal:number;ordinary:number;niit:number;state:number;recapture:number};
-export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|null;back?:Record<string,number>;windows?:number;from?:string;to?:string;source?:string};
+export type Range={lo:number;mid:number;hi:number;worst?:number;crash?:number|null;back?:Record<string,number>;windows?:number;from?:string;to?:string;source?:string;label?:string};
 export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:number;loan:number;rate:number;payment:number;basis:number;depreciation:number;income:number;runCost?:number;sellCost?:number;growth:string;since?:number|null;exclusion?:number;deprYear?:number;deprLeft?:number;past?:PastStart[];/** A retirement account (issue 681): a sale inside it owes no capital gains tax. */sheltered?:boolean;/** Gain on vested company shares held a year or less (issue 681): sold today it is taxed at the ordinary rate. */shortGain?:number;/** The first-home story: what buying a home to live in starts from (price, and the rent you would stop paying a month). */buy?:{price:number;rent:number}};
 /** The same asset 5 or 10 years ago (src/ufo/whatif_forward.py past_starts); `actual` is keeping it until today, estimated. */
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
@@ -11,7 +11,8 @@ export type ResLevers={loan:number;rate:number;term:number;income:number;buildin
 export type Inputs={housing?:{budget:number[];spy:Growth};asset:{kind?:string;std?:number;propTax?:number}&Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi;/** A fair renter (issue 774; a home you live in only; `withRenter` sets it): the S&P 500's growth, which the owner's yearly surplus over renting earns; `adds` what renting leaves to invest, from the home's middle case (adds[0] the moving costs less the deposit, today; adds[t] year t's cost of owning above rent, invested at its end); `deposit` the security deposit in dollars, returned at the end. */fair?:Fair};
 /** See `Inputs.fair`. */
 export type Fair={spy:Growth;adds:number[];deposit:number};
-export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number;pmi?:number;moving?:number;propTax?:number};rentGrowth:number;runCost?:number;dividend?:number;cashReturn?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
+type Comparison=Record<'keep'|'dest'|'spy',Range>;
+export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range>;comparisons?:Record<string,Record<string,Comparison>>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number;pmi?:number;moving?:number;propTax?:number};rentGrowth:number;runCost?:number;dividend?:number;cashReturn?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
 /** The residential purchase's depreciation when the page data gives none: 80% of the price, straight-line over 27.5 years (as the Python model). */
 export const BUILDING_SHARE=.8,RENTAL_LIFE=27.5;
 /** The gain on a home you live in that a sale does not tax (IRS section 121): the one default, a single filer's $250,000; a married couple filing jointly sets $500,000 (`ResLevers.exclusion`). Mirrors HOME_EXCLUSION_SINGLE in the Python model. */
@@ -225,4 +226,23 @@ export function costTable(inp:Inputs,gHome:Growth,gSpy:Growth):{buy:CostSide;ren
  const side=(s:Omit<CostSide,'total'>)=>({...s,total:s.initial+s.recurring+s.opportunity-s.proceeds});
  return {buy:side({initial:cash+own[0].costs,recurring:sum(r=>r.payments+r.costs+r.rentTax),opportunity:renter[h].cash-f.deposit-put,proceeds:last.value-last.sellCost-last.loan-last.saleTax}),
   rent:side({initial:f.deposit,recurring:sum(r=>r.rent),opportunity:last.earned,proceeds:f.deposit})};
+}
+
+
+/** Python intersects the selected series before summarizing. Never fall back
+ * to unrelated full-history rates if that intersection was unavailable. */
+export function comparisonRanges(data:WhatIfData,key:string,destination:string):Comparison|undefined{
+ const account=key.startsWith('own:'),cash=key==='cash';
+ const pair=data.comparisons?.[account||cash?'spy':key]?.[destination];
+ const native=data.growth[key];
+ if(!pair?.spy||!native)return;
+ if(cash)return {...pair,keep:native};
+ if(!account)return pair;
+ const spy=pair.spy;
+ if(!data.growth.spy||spy.worst==null)return;
+ const gap=native.mid-data.growth.spy.mid;
+ const shift=(rate:number)=>Math.round((rate+gap)*10000)/10000;
+ if(shift(spy.worst)<=-1)return;
+ return {...pair,keep:{...spy,lo:shift(spy.lo),mid:shift(spy.mid),hi:shift(spy.hi),worst:shift(spy.worst),
+  crash:null,back:{},label:native.label}};
 }
