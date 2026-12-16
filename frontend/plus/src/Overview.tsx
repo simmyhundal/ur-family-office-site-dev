@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
-import {Findings,WealthReview} from './WealthReview';
+import {ExistingBalances,Findings,WealthReview} from './WealthReview';
 import {FamilyReview,type Explore} from './FamilyReview';
 import {deriveView} from './model';
 import type {DashboardData} from './types';
@@ -40,8 +40,10 @@ function HeroFigures({label,sources,roi}:{label:string;sources:Sources|null;roi:
 }
 /** "Where your money came from": each row (and the current value) opens the accounts and assets behind its figure. */
 function SourcesRows({s}:{s:Sources}){
- const rows:[string,number,string,'opening'|'deposits'|'withdrawals'|'gain'][]=[['Starting balance',s.opening,'var(--k5)','opening'],['Deposits',s.deposits,'var(--accent)','deposits'],['Withdrawals',-s.withdrawals,'var(--k3)','withdrawals'],[s.gain>=0?'Investment gain':'Investment loss',s.gain,s.gain>=0?'var(--up)':'var(--down)','gain']],max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
- const items=(k:keyof Omit<Sources,'parts'>,sign=1)=>s.parts?.map(p=>({label:p.label,value:sign*p[k]}));
+ const rows:[string,number,string,'opening'|'already_owned'|'deposits'|'withdrawals'|'gain'][]=[['Starting balance',s.opening,'var(--k5)','opening'],['Deposits',s.deposits,'var(--accent)','deposits'],['Withdrawals',-s.withdrawals,'var(--k3)','withdrawals'],[s.gain>=0?'Investment gain':'Investment loss',s.gain,s.gain>=0?'var(--up)':'var(--down)','gain']];
+ if(s.already_owned)rows.splice(1,0,['Already yours when added',s.already_owned,'var(--k5)','already_owned']);
+ const max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
+ const items=(k:keyof Omit<Sources,'parts'>,sign=1)=>s.parts?.map(p=>({label:p.label,value:sign*(p[k]??0)}));
  return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
   <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
@@ -107,10 +109,12 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
    ownKey:view.series[0]?.key,ownLabel,own:view.series[0]?.values??[],estimated:view.estimated,
    benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:th.active?undefined:yearColumns(years,{pubName:pubNameOf(data as never)})}}}/>
  </RoiCard>
+ <ExistingBalances sources={view.sources}/>
  </div>;
  const activeWindow=shown.overview?.windows?.[period==='all'?'inception':period];
  const scope=fam&&sel?viewKey(sel.on):'accounts';
  const review=explore&&fam&&sel&&fv&&activeWindow;
+ const example=!!(data as {demo?:unknown}).demo;
  return <CardStack className={review?'overview wr-overview':'overview'}>
  <PageHeader title="Overview"/>
  {review?<><div className="review-top">
@@ -123,7 +127,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  }} w={review} years={years??[]} fam={fam}/>
  <Findings key={'findings-'+scope} data={data} sel={sel} navigate={onNavigate}/>
  <Disclosure title="What if we’d invested in an index?">{exhibit}</Disclosure>
- {since&&<Disclosure title="Did changing the portfolio help? · Separate sample"><SinceStartCard since={since} sampleExpanded/></Disclosure>}
+ {since&&<Disclosure title={example?'Did changing the portfolio help? · Separate sample':'How has your portfolio done since you started using UFO?'}><SinceStartCard since={since} sampleExpanded={example}/></Disclosure>}
  <Disclosure title="Explore the family balance sheet"><MoneyMapCard className="overview-map" data={fam} sel={sel}/></Disclosure>
  </>:<>
  {explore&&<FamilyReview data={data} sel={sel} period={sharedPeriod} benchmark={benchmark} explore={explore} navigate={onNavigate}/>}
@@ -133,7 +137,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  </>}
  {!fam&&<Card className="overview-family-teaser" data-tier="family"><p className="ui-caption"><FamilyMark name={names.family}/> adds homes, business stakes and other households here.</p></Card>}
  {fam&&!fv&&<StatusMessage kind="missing">Homes, business and other households are not in this chart yet.</StatusMessage>}
- {view.sources&&review&&<Disclosure title="Where your money came from"><SourcesRows s={view.sources}/></Disclosure>}
+ {view.sources&&review&&<Disclosure title="Where your money came from"><SourcesRows s={review.current?.sources??view.sources}/></Disclosure>}
  {view.sources&&!review&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
  <Disclosure variant="card" title="Fine print">{explore&&<><p>Historical returns are before tax unless labeled otherwise. Transfers between your own accounts net out in combined performance.</p>
   <p>Returns and net additions exclude rent saved and forgone pay. The information buttons show their economic effect. Additions include vested stock at vesting value. The largest gain or loss is measured in dollars after net additions.</p>

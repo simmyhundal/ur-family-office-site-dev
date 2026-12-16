@@ -185,3 +185,16 @@ test('Overview money map: a kind in the chart opens its breakdown (click or keyb
  const fam=renderToStaticMarkup(React.createElement(MoneyMapCard,{data:family as never,sel:{on:{you:true,par:true}}}));
  assert.match(fam,/class="sk-wide"[^>]*role="img"/);assert.doesNotMatch(fam,/sk-kind/);
 });
+
+import {WealthReview} from '../src/WealthReview';
+test('existing balances explain jumps in both charts and stay out of net additions and gains',()=>{
+ const p=[...parts,{...part('Savings',0,0,0,15000),already_owned:15000,owned_on:'2026-06-30',gain:0}];
+ const s={...sources,parts:p,already_owned:15000,value:sources.value+15000};
+ const html=page('1y',withParts(p,s));
+ assert.deepEqual(breakdowns(html).find(x=>x.label.includes('already yours'))?.lines,[15000]);
+ assert.deepEqual(breakdowns(html).find(x=>x.label.includes('deposits'))?.lines,[100,50]);
+ const review=renderToStaticMarkup(React.createElement(WealthReview,{w:{...one,value:s.value,sources:s},years:[],compare:noop}));
+ for(const out of [html,review])assert.match(out,/Already yours when added · \$15,000.*Jun.*excluded from deposits and gains/);
+ assert.match(review,/Unchanged since/);
+ assert.match(review,/Net additions <b>\$130/);
+});

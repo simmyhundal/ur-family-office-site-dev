@@ -55,7 +55,7 @@ function Pilot(){
     {tip&&createPortal(tip,document.body)}
     <Overview {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
     {family&&familyData&&createPortal(<Family data={familyData} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}
-    {tax&&createPortal(<Tax key={visits.tax??0} blank samplePreview={review} data={taxData}/>,tax)}
+    {tax&&createPortal(<Tax key={visits.tax??0} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>,tax)}
     {details&&createPortal(<Details {...props} explore={review?explore:undefined}/>,details)}
     {next&&createPortal(decisionPage
       ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} explore={explore}/>

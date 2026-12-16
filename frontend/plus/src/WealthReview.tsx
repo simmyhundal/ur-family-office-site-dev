@@ -4,11 +4,21 @@ import {Disclosure,SegmentedControl,SliderField} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {amounts,familyOf,kinds,sum,usdK,yearColumns,type FamilyData,type Selection,type YearEnd} from './family-model';
 import {balancesView,daysOld} from './balances-model';
-import type {OverviewWindow} from './types';
+import type {OverviewWindow,Sources} from './types';
 import type {ReviewData} from './FamilyReview';
 
+/** Explain changes in coverage beside both the balance line and the asset mix. */
+export function ExistingBalances({sources}:{sources?:Sources|null}){
+ if(!sources?.already_owned)return null;
+ const dates=new Map<string,number>();
+ for(const p of sources.parts??[]){
+  if(p.owned_on&&p.already_owned)dates.set(p.owned_on,(dates.get(p.owned_on)??0)+p.already_owned);
+ }
+ return <p className="ui-caption">Already yours when added · {money(sources.already_owned)}. The chart includes existing balances from their first recorded dates{dates.size?' ('+[...dates].sort().map(([d,a])=>formatDate(d,'day')+' · '+money(a)).join(', ')+')':''}. These amounts are excluded from deposits and gains.</p>;
+}
+
 function snapshots(w:OverviewWindow,years:YearEnd[]){
- const start=w.months[0],points=years.filter(y=>y.date>start&&y.date<=w.end);
+ const start=w.months[0],points=years.filter(y=>y.date>start&&y.date<=(w.current?.end??w.end));
  if(w.by_class&&w.sources?.opening){
   const by=Object.fromEntries(Object.entries(w.by_class).map(([k,x])=>[k,x.opening]));
   if(points.length>1&&Date.parse(points[0].date)-Date.parse(start)<90*86400000)points.shift();
@@ -27,7 +37,8 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const rates=classes.map(x=>x.irr??0);
  const low=Math.min(0,...rates),high=Math.max(0,...rates),scale=high-low||1;
  const chosen=classes.find(c=>c.k===picked),z=w.sources;
- const delta=z?w.value-z.opening:null;
+ const funds=w.current?.sources??z,balance=w.current?.sources.value??w.value;
+ const delta=funds?balance-funds.opening-(funds.already_owned??0):null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
  const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
  const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
@@ -44,19 +55,21 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  return <div className="wr-pair">
   <section>
    <h2>Wealth by asset class</h2>
-   <div className="wr-number" aria-live="polite">{money(w.value)}</div>
-   <p>{delta==null?'Current balance':(delta>=0?'Up ':'Down ')+money(Math.abs(delta))+' since '+formatDate(w.months[0])}</p>
+   <div className="wr-number" aria-live="polite">{money(balance)}</div>
+   <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
    {cols.length&&!negative?<><div className="wr-columns">{cols.map(c=>{
      const total=c.segments.reduce((n,p)=>n+p.value,0);
      return <div key={c.date} className="wr-col" role="img" aria-label={[formatDate(c.date),money(total),...c.segments.map(p=>p.label+' '+money(p.value))].join(', ')}>
       <b>{usdK(total)}</b><div style={{height:total/top*73+'%'}}>{c.segments.map(p=><i key={p.key} style={{flex:p.value,background:p.color}}/>)}</div>
       <span>{formatDate(c.date).replace(/ 20(\d\d)$/,' ’$1')}</span></div>;
    })}</div><div className="wr-legend">{kinds(fam).filter(t=>cols.some(c=>c.segments.some(x=>x.key===t.k))).map(t=><span key={t.k}><i style={{background:t.c}}/>{t.name}</span>)}</div></>:<p>Asset mix history unavailable for this selection.</p>}
-   {z&&<div className="wr-net"><span>Net additions <b>{money(z.deposits-z.withdrawals)}</b></span><span>{z.gain<0?'Loss':'Gain'} <b>{money(z.gain)}</b></span></div>}
+   <ExistingBalances sources={funds}/>
+   {funds&&<div className="wr-net"><span>Net additions <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{funds.gain<0?'Loss':'Gain'} <b>{money(funds.gain)}</b></span></div>}
   </section>
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':w.annualized?'a year':'for the period'}</small></div>
+   {w.current&&<p className="wr-note">Returns and balances below through {formatDate(w.end,'day')}. Wealth includes updates through {formatDate(w.current.end,'day')}.</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
    {!!excluded.length&&<p className="wr-note">Excludes {excluded.join(' and ')}.</p>}
    <p>{driver?.gain?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'} · </>:null}
