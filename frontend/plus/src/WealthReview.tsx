@@ -29,6 +29,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const chosen=classes.find(c=>c.k===picked),z=w.sources;
  const delta=z?w.value-z.opening:null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
+ const excluded=[w.by_class?.re?.adjustment?'rent saved':'',w.by_class?.biz?.adjustment?'forgone pay':''].filter(Boolean);
  const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
   .sort((a,b)=>Math.abs(b.gain)-Math.abs(a.gain))[0];
  function economic(c:typeof classes[number]){
@@ -56,6 +57,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':w.annualized?'a year':'for the period'}</small></div>
+   {!!excluded.length&&<p className="wr-note">Excludes {excluded.join(' and ')}.</p>}
    <p>{driver?.gain?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'} · </>:null}
     <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>
    <div className="wr-bars">
@@ -70,7 +72,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
    {chosen&&<div className="wr-details"><div className="wr-line"><strong>{chosen.name}</strong><b>{money(chosen.value)}</b></div>
     <div className="wr-item"><span>Holding</span><span>{w.annualized?'Annualized return':'Period return'}</span><span>Balance</span></div>
     {chosen.parts.map((i,index)=>{const p=z?.parts?.[i];return p&&<div className="wr-item" key={i}><span>{p.label}</span><span>{percent(chosen.part_returns?.[index])}</span><b>{money(p.value)}</b></div>})}
-    {chosen.k==='re'&&<p>Property equity is net of loans. The economic return also counts estimated rent saved.</p>}
+    {chosen.economic_irr!=null&&<p>Economic return including {chosen.k==='re'?'estimated rent saved':'forgone pay'} <b>{percent(chosen.economic_irr)}{w.annualized?' a year':' for the period'}</b></p>}
     {chosen.irr==null&&<p>{chosen.k==='cash'?'Bank balances have no interest history.':'Insufficient history for a return.'}</p>}</div>}
    <p className="wr-note">{!classes.length?'Class returns unavailable. ':''}Estimated · {formatDate(w.months[0],'day')} – {formatDate(w.end,'day')}{classes.some(c=>c.irr==null||c.part_returns?.includes(null))?' · — means unavailable':''}</p>
   </section>

@@ -117,11 +117,11 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
   {setSel&&fam.people.length>1?<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>:<span className="review-kicker">{fam.people[0]?.sub||ownLabel}</span>}
   <PeriodSelector value={period} onChange={onPeriod}/>
  </div>
- <WealthReview key={scope} compare={()=>{
+ <WealthReview key={'wealth-'+scope} compare={()=>{
    const panel=document.getElementById('overview-spot')?.closest('details');
    if(panel){panel.open=true;panel.querySelector('summary')?.focus({preventScroll:true});panel.scrollIntoView?.({block:'start'});}
  }} w={review} years={years??[]} fam={fam}/>
- <Findings key={scope} data={data} sel={sel} navigate={onNavigate}/>
+ <Findings key={'findings-'+scope} data={data} sel={sel} navigate={onNavigate}/>
  <Disclosure title="What if we’d invested in an index?">{exhibit}</Disclosure>
  {since&&<Disclosure title="Did changing the portfolio help? · Separate sample"><SinceStartCard since={since} sampleExpanded/></Disclosure>}
  <Disclosure title="Explore the family balance sheet"><MoneyMapCard className="overview-map" data={fam} sel={sel}/></Disclosure>
