@@ -1,3 +1,4 @@
+import {DollarPlot,Insight} from './ui/Evidence';
 import {useState} from 'react';
 import {Card,CheckRow,Disclosure,MetricPair,NumberField,SelectField,SliderField,StatusMessage,Takeaway} from './ui/components';
 import {Info} from './ui/definitions';
@@ -56,8 +57,11 @@ function Conversion({data,account,rate,inv}:Props&{account:PretaxAccount}){
   {!inv&&<CheckRow title="Use my income and gains estimates below" detail="Investment history is incomplete. Review the assumptions before comparing." checked={confirmed} onChange={setConfirmed}/>}
   {confirmed&&amount>0?<>
    <div aria-live="polite"><Takeaway>{verdict(result,end)}</Takeaway></div>
-   <MetricPair left={{label:'Convert · after tax',value:money(result.convertValue)}} right={{label:'Keep · after tax',value:money(result.keepValue),tone:'benchmark'}}/>
-   <div className="rc-bars" aria-hidden="true">{[result.convertValue,result.keepValue].map((value,i)=><div key={i}><i style={{width:100*value/Math.max(1,result.convertValue,result.keepValue)+'%'}}/></div>)}</div>
+   <DollarPlot label={`After tax in ${end}`} rows={[
+    {name:'Convert',value:result.convertValue,role:'proposal'},
+    {name:'Keep',value:result.keepValue,role:'portfolio'}
+   ]}/>
+   <Insight>{breakEvenLine(result)} Compare withdrawal rates under Edit assumptions and verify IRA basis before deciding.</Insight>
    <p className="ui-caption">At {percent(growth/100)} growth for {years} years and {percent(withdraw/100)} tax at withdrawal. {outside?'Keeping includes the invested tax savings.':'Tax comes out of the conversion. Any early withdrawal penalty is excluded.'}</p>
    <div><strong>{money(tax)} estimated tax in {THIS_YEAR}</strong> · {percent(now.effective)} of the conversion</div>
    <div className="rc-stack" role="img" aria-label={chart.alt}>{chart.segments.map(s=><span key={s.key} style={{left:s.left+'%',width:s.width+'%',background:s.key==='other'?'var(--line)':'var(--accent)',opacity:s.key==='other'?1:Math.min(1,.72+.05*(s.step??0))}}>{s.showLabel?s.label:''}</span>)}</div>
@@ -65,7 +69,7 @@ function Conversion({data,account,rate,inv}:Props&{account:PretaxAccount}){
    <Disclosure title="Balances and tax details">
     <MetricPair left={{label:'Remaining in account',value:money(account.balance-amount)}} right={{label:existing==null?'Added to Roth':'Roth balance after',value:money((existing??0)+amount-(outside?0:tax))}}/>
     <p>{money(input.taxed)} taxable · {money(now.extra)} federal · {money(now.stateTax)} state</p>
-    <p>{breakEvenLine(result)}</p>
+
    </Disclosure>
   </>:confirmed?<p>Choose an amount above zero to compare.</p>:null}
   <Disclosure title="Edit assumptions" defaultOpen={!inv}>

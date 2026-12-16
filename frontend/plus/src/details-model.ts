@@ -62,3 +62,25 @@ export function mixLine(byClass: Record<string, number> | undefined | null): str
 }
 /** What each benchmark fund is made of, for the line beside the benchmark. Only funds whose mix is a fact of the fund; others show nothing. */
 export const BENCHMARK_MIX: Record<string, string> = { SPY: '100% US stocks', VTI: '100% US stocks', QQQ: '100% US stocks', VT: '100% world stocks', AOR: '60% stocks · 40% bonds' };
+
+/** Dollar contributions use the same dated flows and owner scope as Overview. */
+export function earnings(w:import('./types').OverviewWindow|undefined,family:boolean){
+ const sources=w?.sources, investments=w?.by_class?.pub;
+ if(!sources||!w||family&&!investments)return null;
+ const parts=investments?investments.parts.map(i=>sources.parts?.[i]):sources.parts??[];
+ if(parts.some(p=>!p||!Number.isFinite(p.gain))||investments&&!parts.length)return null;
+ const sorted=parts.filter(p=>!!p).sort((a,b)=>b.gain-a.gain);
+ const gain=investments?sorted.reduce((n,p)=>n+p.gain,0):sources.gain;
+ const best=sorted[0],worst=sorted.at(-1);
+ return {gain,value:investments?.value??w.value,irr:investments?investments.irr:w.irr,
+  best:best?.gain>0?best:null,worst:worst&&worst.gain<0?worst:null,annual:w.annualized};
+}
+
+/** Overlapping periods are evidence across horizons, never a count of losing years. */
+export function trailsAcrossWindows(e:Entity,benchmark:string,base:string){
+ if(e.unreconciled||e.history_incomplete||e.error||e.stale)return false;
+ return ['1y','3y','5y'].every(k=>{
+  const s=selectedStats(e,k,benchmark,base);
+  return s?.excess!=null&&s.excess<-.0005&&s.irr!=null&&s.bench_irr!=null;
+ });
+}

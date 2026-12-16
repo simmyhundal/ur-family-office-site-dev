@@ -85,7 +85,9 @@ function DecisionChoice({title,assets,dest,explore,primary}:{
  if(!asset)return null;
  const owner=(a:WhatIfAsset)=>a.owner&&a.owner!=='You'?a.owner:primary;
  return <div className="review-choice">
+  <span className="evidence-label">{dest===HOME?'Housing':dest===RES?'Rental income':asset.kind==='account'?'Portfolio mix':'Free up equity'}</span>
   <h3>{title}</h3>
+  <p className="ui-caption">{dest===HOME?'Compare a down payment with investing while you rent.':dest===RES?'Weigh rent and borrowing costs against tying up equity in a property.':asset.kind==='account'?'Compare the same starting dollars after a change in holdings.':'Compare keeping the income stream with investing the sale proceeds.'}</p>
   <SelectField label={asset.kind==='account'?'Investment account':'Starting asset'} value={asset.id} onChange={setId}
    options={assets.map(a=>({value:a.id,label:[a.name,owner(a)].filter(Boolean).join(' · ')}))}/>
   <p className="ui-caption">{money(asset.value-asset.loan)} {asset.loan?'in equity':'current value'}</p>
@@ -102,6 +104,7 @@ export function Decisions({data,sel,benchmark,explore}:{data:ReviewData;sel?:Sel
   {title:'Keep the property or buy a rental?',assets:assets.filter(a=>['commercial','rental','home'].includes(a.kind)),dest:RES},
   {title:'Keep the current mix or switch to '+fund+'?',assets:assets.filter(a=>a.kind==='account'),dest:market?.key},
   {title:'Sell a property or business and invest in '+fund+'?',assets:assets.filter(a=>!a.buy&&a.kind!=='account'&&a.kind!=='cash'),dest:market?.key},
+  {title:'Move invested money into a rental?',assets:assets.filter(a=>a.kind==='account'&&!a.sheltered&&!a.growth.startsWith('stock:')),dest:RES},
  ].filter(group=>group.assets.length&&group.dest);
  return <Card className="family-review review-decisions">
   <h2>Which decision are you weighing?</h2>

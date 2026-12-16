@@ -142,10 +142,6 @@ svg [data-def]{outline:none}
 .plus-ui .tax2 .roth-check{
  display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
  & .rc-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:15px;margin:12px 0}
- & .rc-bars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
- & .rc-bars div{background:var(--surface-2);border-radius:6px;overflow:hidden}
- & .rc-bars i{display:block;height:10px;background:var(--accent)}
- & .rc-bars div+div i{background:var(--tx-lt)}
  & .rc-stack{position:relative;overflow:hidden;border-radius:6px;height:32px;background:var(--surface-2)}
  & .rc-stack span{position:absolute;inset-block:0;border-right:1px solid var(--surface);text-align:center;color:var(--surface);line-height:32px;font-size:12px;font-weight:700}
  & .rc-snaps{display:flex;gap:8px;flex-wrap:wrap}
@@ -154,3 +150,5 @@ svg [data-def]{outline:none}
  & .ui-disclosure{margin:0}
  & .ui-metric{min-width:0;overflow-wrap:anywhere}
 }
+:root:root .plus-ui .tax2 section.ui-card[data-label]::before{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+:root:root .plus-ui .tax2 section.ui-card[data-label]{border-top:1px solid var(--line);padding-top:18px;min-width:0}

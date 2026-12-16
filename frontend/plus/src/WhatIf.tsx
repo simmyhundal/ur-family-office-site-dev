@@ -1,3 +1,4 @@
+import {DollarPlot,Insight} from './ui/Evidence';
 // WHAT IF ANALYSIS (issue 463): pick one asset to sell and where the money goes (the page's one portfolio dropdown, plus
 // residential real estate); keeping it is the baseline. "Looking ahead" runs today's figures forward 5, 10 or 15 years as
 // ranges, with levers and stress tests; "Looking back" replays the same choice from 5 or 10 years ago on what actually
@@ -132,7 +133,7 @@ export function WhatIf({sampleRate,initialAsset,data,mixes,dest:pick,onDest,mode
  const toggle=<SegmentedControl label="Looking back or ahead" options={[['back','Looking back'],['ahead','Looking ahead']]} value={mode} onChange={v=>onMode(v as 'back'|'ahead')}/>;
  // The Cash flow section (issue 494) is drawn into the page's one Fine print (`flowSlot`), from the same inputs as the results.
  let outcome:JSX=null;
- const layout=(outputs:JSX,assumptions?:JSX,ready=shown,flow?:JSX)=><><Card className="ui-whatif" aria-labelledby="whatif-title">{initialAsset&&outcome?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title">{asset.name} · After tax · {horizon} {horizon===1?"year":"years"}</h2>{outcome}</div>:title}
+ const layout=(outputs:JSX,assumptions?:JSX,ready=shown,flow?:JSX)=><><Card className="ui-whatif" aria-labelledby="whatif-title">{initialAsset&&outcome?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title">{asset.name} · {asset.owner||"Household"} · After tax · {horizon} {horizon===1?"year":"years"}</h2>{outcome}</div>:title}
   <InputsPanel heading={initialAsset?"Compare choices":"Inputs"} level={3}>{toggle}{controls()}{initialAsset&&assumptions?<Disclosure title="Adjust growth, costs and taxes">{assumptions}</Disclosure>:assumptions}
    {!ready&&<button type="button" className="ui-panel-go" onClick={show}>Show results</button>}</InputsPanel>
   <OutputsSection heading={initialAsset?(mode==="ahead"?"Projected outcomes":"Historical comparison"):"Outputs"} level={3} ready={ready}>{outputs}</OutputsSection>
@@ -303,10 +304,23 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
    </div>
   </Disclosure>
  </>;
+ const alternative=live&&!keepingHome?'Rent and invest':label[vs];
+ const reverse=(['lo','hi'] as const).find(c=>(paths.dest[c][horizon]-paths[vs].mid[horizon])*gap<0);
  outcome=<>{cash>0&&<Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(live?HOME:dest,asset,gap,horizon,mix)}</Takeaway>}
  <p className="ui-caption">{cash>0&&live&&!keepingHome?`At your ${money(rentMonth)} rent, buying ends ${Math.abs(gap)<500?'about even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} renting and investing; middle case, after tax.`:line}</p>{shelterNote}
+ {cash>0&&<>
+  <DollarPlot label="After tax · middle and range" rows={(['dest',vs] as Key[]).map(k=>({
+   name:k===vs?alternative:label[k],role:ROLE[k],value:paths[k].mid[horizon],range:[at(k).lo,at(k).hi]
+  }))}/>
+  <Insight><strong>When to revisit</strong> · {reverse?
+   `At ${pct(growth.dest[reverse])} annual growth for ${label.dest}, the lead switches to ${gap>0?alternative:label.dest} by ${money(Math.abs(paths.dest[reverse][horizon]-paths[vs].mid[horizon]))}. ${alternative} stays at its middle case.`:
+   `Check again if your ${horizon}-year horizon changes. ${gap===0?'The middle cases are tied.':'Neither displayed growth endpoint for '+label.dest+' reverses the result against '+alternative+' at its middle case.'}`}
+  </Insight>
+ </>}
+ <Disclosure title="History, rates and assumptions">
  <p className="ui-caption">Shared history · {first} to {last}. Rolling 10-year returns. Losses can exceed the worst result in this period. The crash test uses separate 2008–09 data.</p>{taxNote}
  {keepingHome&&<p className="ui-caption">Renting is the baseline. Keeping saves {money(inp.asset.income/12)} a month, with {pct(inp.asset.runCost??0)} yearly running costs. Adjust both under Advanced assumptions. Each choice uses the same budget and invests spare cash at the middle S&amp;P 500 rate. Moving to a rental excludes deposits and insurance.</p>}
+ </Disclosure>
  </>;
  return layout(<>
  {!initialAsset&&outcome}
@@ -314,9 +328,11 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  {!live&&<p className="ui-caption">All endings are cash in the bank after tax.</p>}
  <DataTable label={`After-tax value in ${endYear}`}><thead><tr><th>In {endYear}, after tax</th><th>Low</th><th>Middle</th><th>High</th></tr></thead>
   <tbody>{keys.map(k=><tr key={k} data-tone={ROLE[k]} aria-current={k==='dest'||undefined}><th>{label[k]}{holds(k)}</th><td>{money(paths[k].lo[horizon])}</td><td><b>{money(paths[k].mid[horizon])}</b></td><td>{money(paths[k].hi[horizon])}</td></tr>)}</tbody></DataTable>
+ <Disclosure title="How the middle cases add up">
  <DataTable label={`How each middle case adds up by ${endYear}`}><thead><tr><th>Middle case, {endYear}</th>{keys.map(k=><th key={k} data-tone={ROLE[k]}>{label[k]}{holds(k)}</th>)}</tr></thead>
   <tbody>{WHY_SHOWN.map(([text,f])=><tr key={f}><th>{text}</th>{why.map(w=><td key={w.k}>{cellOf(w,f)}</td>)}</tr>)}
   <tr><th>Cash after sale</th>{why.map(w=><td key={w.k}><b>{money(w.end)}</b></td>)}</tr></tbody></DataTable>
+ </Disclosure>
  {seg&&(()=>{const yr1=cashflow(inp,'res',growth.dest.mid)[1],carried=lossUse==='carry'&&(yr1?.carried??0)>0;
   return <p className="ui-caption">Cost segregation: {money(yr1?.depreciation??0)} of depreciation in year one, which lowers tax on rent early. {carried?'Rental losses carries the extra deduction forward to later rent and the sale, so it earns no Return on cash until then; Use each year takes it as cash now.':'The tax saved is cash that earns Return on cash.'} The short-life part is taxed back as ordinary income when the property is sold, so Tax on sale in the residential column is higher.</p>;})()}
  {exchange&&<p className="ui-caption">1031 exchange: no tax on today’s sale ({money(deferred)} deferred), so Tax on sale in the residential column is higher: it includes that gain and depreciation recaptured from both properties.</p>}

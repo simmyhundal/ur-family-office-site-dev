@@ -129,3 +129,19 @@ test('ROI per account shows the account\'s asset mix and the benchmark\'s, one s
  assert.ok(!h(mk()).includes('ui-mix'));
  assert.ok(!h(mk({us_stock:1}),'IDX').includes('<b>IDX</b>'),'a benchmark with no known mix shows no line');
 });
+
+import {earnings,trailsAcrossWindows} from '../src/details-model';
+test('earnings exclude property, separate winners and losses and require the selected scope',()=>{
+ const w={sources:{parts:[{gain:600},{gain:-8},{gain:20}]},by_class:{pub:{parts:[1,2],value:212,irr:null}}} as unknown as import('../src/types').OverviewWindow;
+ const a=earnings(w,true)!;
+ assert.equal(a.gain,12);assert.equal(a.best?.gain,20);assert.equal(a.worst?.gain,-8);assert.equal(a.irr,null);
+ assert.equal(earnings({...w,by_class:undefined},true),null);
+ assert.equal(earnings(undefined,true),null);
+});
+test('repeated underperformance requires all three selected benchmark windows',()=>{
+ const loss={...stats,irr:.05,excess:-.03};
+ const e={...entity,windows:{'1y':loss,'3y':loss,'5y':loss}};
+ assert.ok(trailsAcrossWindows(e,'IDX','IDX'));
+ assert.ok(!trailsAcrossWindows(e,'ALT','IDX'));
+ assert.ok(!trailsAcrossWindows({...e,unreconciled:true},'IDX','IDX'));
+});

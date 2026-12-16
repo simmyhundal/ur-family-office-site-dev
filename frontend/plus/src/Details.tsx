@@ -1,14 +1,15 @@
+import {DollarPlot,Insight} from './ui/Evidence';
 import {useMemo,useState,type ReactNode} from 'react';
 import {accountMatch,marketFor,ReviewLink,type Explore,type ReviewData} from './FamilyReview';
 import {IrrInfo,BenchmarkInfo,Info} from './ui/definitions';
-import {selectedRisk,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
+import {earnings,trailsAcrossWindows,selectedRisk,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
 import {shareLine} from './company-stock-model';
 import {RefreshBalances} from './Balances';
 import {isPublicDemo} from './ui/demo';
 import {freshnessFor,STALE_DAYS} from './balances-model';
-import {hasFamily,type FamilyAsset,type Selection} from './family-model';
+import {viewKey,hasFamily,type FamilyAsset,type Selection} from './family-model';
 import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,InlineBar,Takeaway,SourceLine,compareWords} from './ui/components';
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {RoiExhibit,RoiCard,BenchmarkSelect,type RoiChart} from './ui/roi';
@@ -80,11 +81,32 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
   const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?'Not enough history for this period':'',f=fresh(e.label);
   return [problem,f&&`${f.source} · as of ${asOfWords(f.asOf,f.today)}`].filter(Boolean).join(' · ');
  };
+ const key=period==='all'?'inception':period;
+ const familyScope=!!(explore&&fam&&sel);
+ const windowData=familyScope?fam?.views?.[viewKey(sel!.on)]?.windows[key]:data.overview?.windows?.[key];
+ const earned=earnings(windowData,familyScope);
+ const behind=accounts.filter(e=>!fresh(e.label)?.stale&&trailsAcrossWindows(e,benchmark,data.benchmark));
  return <CardStack className="details">
  <PageHeader title={explore?'Investments':'Details'}/>
  {explore&&fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
  {!accounts.length&&<Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card>}
- <Card className="details-table">{compared>0&&<Takeaway>{`${ahead} of ${compared} ${compared===1?'account':'accounts'} ${ahead===1?'is':'are'} ahead of ${benchmark} ${periodWords(period)}`}</Takeaway>}<CardHeader title="Account performance" action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/><PeriodSelector value={period} onChange={onPeriod}/>{(period==='inception'||period==='all')&&<p className="ui-caption">Each account from its own first record</p>}
+ <Card className="details-table"><span className="evidence-label">Investment results · {periodWords(period)}</span>
+ {earned&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
+ <CardHeader title="Account performance" action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/><PeriodSelector value={period} onChange={onPeriod}/>
+ {earned?<div className="investment-report">
+  <div>
+   <p className="evidence-label">Ending balance</p>
+   <strong>{money(earned.value)}</strong>
+   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}</p>
+   <p className="ui-caption">Before tax · {formatDate(windowData?.months[0])} to {formatDate(windowData?.end)}. {windowData?.estimated.some(Boolean)&&'Includes estimates.'} {familyScope&&'Investment accounts and vested shares only.'}</p>
+  </div>
+  {earned.best||earned.worst?<DollarPlot label="Largest contributions in dollars" rows={[
+   ...(earned.best?[{name:'Gain · '+earned.best.label,value:earned.best.gain,role:'portfolio' as const}]:[]),
+   ...(earned.worst?[{name:'Loss · '+earned.worst.label,value:earned.worst.gain,role:'portfolio' as const}]:[])
+  ]}/>:<p className="ui-caption">No individual gain or loss to show.</p>}
+ </div>:<p className="ui-caption">Dollar earnings unavailable for this selection.</p>}
+ {behind.length>0&&<Insight><b>Behind {benchmark} over 1, 3 and 5 years</b> · {behind.map(e=>e.label).join(', ')}. These periods overlap. Compare risk and holdings below before drawing conclusions.</Insight>}
+ {compared>0&&<Takeaway>{`${ahead} of ${compared} ${compared===1?'account':'accounts'} ${ahead===1?'is':'are'} ahead of ${benchmark} ${periodWords(period)}`}</Takeaway>}{(period==='inception'||period==='all')&&<p className="ui-caption">Each account from its own first record</p>}
  <DataTable label="Account performance"><thead><tr><th>Account</th><th>Value</th><th>IRR<IrrInfo/></th><th className="benchmark-value">{benchmark} IRR</th><th>Excess</th></tr></thead><tbody>{rows.map(({entity:e,stats:s})=><tr key={e.label}><th scope="row"><button type="button" className="ui-account-link account-name" aria-pressed={entity===e} onClick={()=>{setSelected(e.label);document.getElementById('solo-account-analysis')?.scrollIntoView?.({behavior:explore?'auto':'smooth',block:'start'});}}>{e.label}</button>{fresh(e.label)?.stale&&<> <DataQualityBadge>Stale</DataQualityBadge><Info title="Stale">{`A balance older than ${STALE_DAYS} days.`}</Info></>}{caption(e,s)&&<p className="ui-caption">{caption(e,s)}</p>}</th><td className="own-value">{money(s?.value??latestValue(e))}</td><td className="own-value">{percent(s?.irr,true)}</td><td className="benchmark-value">{percent(s?.bench_irr,true)}</td><td className={comparisonTone(s?.excess)}><InlineBar value={s?.excess} scale={excessScale}/></td></tr>)}</tbody></DataTable>
  {benchmark!==data.benchmark&&rows.some(r=>r.stats?.bench_irr==null)&&<StatusMessage kind="missing">Some accounts lack this comparison.</StatusMessage>}<SourceLine>your account histories and statements; {benchmark} month-end prices. Excess is IRR minus {benchmark} IRR with the same payments.</SourceLine>{data.balances&&data.balances.rows.length>0&&!isPublicDemo(data)&&<RefreshBalances data={data.balances} onRefresh={onRefresh}/>}</Card>
  {primary&&<>{relatives.length>0&&<p className="ui-caption">Risk versus return covers {fam?.people[0]?.sub||'primary household'} accounts only.</p>}<RiskChart data={data} period={period} benchmark={benchmark}/></>}

@@ -1,10 +1,11 @@
+import {DollarPlot,Insight} from './ui/Evidence';
 import {RothCheck} from './Roth';
 // Tax tab (layout mock v5, docs/mocks/tax-tab-v5.html): a rate picker first, then what depends on it. Information, not tax advice.
 // Read-only: nothing is sold or proposed. A figure the exports cannot give is shown as not available, never guessed.
 import {useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {ChoiceGate} from './ui/ChoiceGate';
 import {useDefinitions,Info,Term} from './ui/definitions';
-import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
+import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,federalRates,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,buildChecklist,incomeOf,parseRate,
@@ -89,10 +90,10 @@ function WhatIf({r,inv,lots,year}:{r:Rate;inv:Income;lots:LossLot[]|null;year:st
  const cuts=lots.map(l=>lotCut(r,inv,TOTAL,l)),Y=TOTAL-scenario(r.status,r.pay,inv,sumLoss(lots,'st'),sumLoss(lots,'lt')).tax;
  const ticked=lots.filter(l=>on.has(l.lotId)),sc=scenario(r.status,r.pay,inv,sumLoss(ticked,'st'),sumLoss(ticked,'lt')),cut=TOTAL-sc.tax,after=sc.tax;
  const n=ticked.filter(l=>!l.wash).length,w=ticked.some(l=>l.wash),base=Math.max(TOTAL,1);
- const head=lots.length===0?'You have no holdings at a loss to sell':Y>=0.5?`Selling these could cut it by about ${dollars(Y)}`:'Selling these would not lower this year’s tax';
- const delta=cut>=0.5?`${dollars(cut)} less, from ${n} sale${n>1?'s':''}`+(sc.carry>0.5?`; ${dollars(sc.carry)} of loss carries to next year`:''):(w?'A wash sale changes nothing this year':'Nothing ticked yet');
+ const head=lots.length===0?'You have no holdings at a loss to sell':Y>=0.5?`Selling eligible lots could reduce federal tax by about ${dollars(Y)}`:'Selling these would not lower this year’s tax';
+ const delta=cut>=0.5?`${dollars(cut)} less, from ${n} sale${n>1?'s':''}`+(sc.carry>0.5?`; ${dollars(sc.carry)} of loss carries to next year`:''):(w?'A wash sale changes nothing this year':n?'No estimated reduction this year':'Nothing ticked yet');
  return <Card data-label="If you sold at a loss"><Takeaway>{head}</Takeaway>
-  {lots.length>0&&<><p className="ui-caption">Tick a holding to see the new estimate.</p>
+  {lots.length>0&&<><Insight>Compare individual lots against this year’s gains. Check replacement purchases and automatic reinvestments before counting a loss. The broker checklist below has its own selection.</Insight>
   <div className="wi"><div className="wi-list" role="group" aria-label="Holdings at a loss">
    <div className="wi-hd" aria-hidden="true"><span/><span>Holding</span><span>Loss</span><span>Tax saved</span></div>
    {lots.map((l,i)=><label className="ui-check-row" data-tone="portfolio" key={l.lotId}>
@@ -187,12 +188,13 @@ function HarvestSection({h,r,inv,persist}:{h?:Harvest|null;r:Rate|null;inv:Incom
 
 type Row={symbol:string;value:number;gain:number;short:number};
 function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
+ const [symbol,setSymbol]=useState('');
  const by=new Map<string,Row>();const missing=new Set<string>();
  for(const a of data.gains.accounts)for(const h of a.holdings){
   if(h.basis==null||h.gain==null){missing.add(h.symbol);continue;}
   const x=by.get(h.symbol)??{symbol:h.symbol,value:0,gain:0,short:0};x.value+=h.value;x.gain+=h.gain;x.short+=h.shortGain??0;by.set(h.symbol,x);}
  const rows=[...by.values()].sort((a,b)=>b.value-a.value);
- if(!rows.length)return <Card data-label="Selling everything"><Takeaway>No gains or losses to show yet</Takeaway><StatusMessage kind="missing">No taxable account with cost basis in a positions file.</StatusMessage></Card>;
+ if(!rows.length)return <Card data-label="Selling everything"><Takeaway>No gains or losses to show yet</Takeaway><StatusMessage kind="missing">No taxable account with cost basis in a positions file. {missing.size>0&&'Check basis for '+[...missing].join(', ')+'.'}</StatusMessage></Card>;
  const G=rows.reduce((a,x)=>a+x.gain,0),V=rows.reduce((a,x)=>a+x.value,0);
  // Vested company shares (issue 683) are taxed lot by lot: the part of the gain from lots held a year or less is short-term, the rest long-term; funds are taken as long-term.
  const S=rows.reduce((a,x)=>a+x.short,0),L=G-S,base=inv?compute(r,inv).total:0;
@@ -200,13 +202,28 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  const head=extra==null?`Your unrealized ${G>=0?'gains':'losses'} come to about ${dollars(Math.abs(G))}`:extra>=0.5?`Selling everything today would add about ${dollars(extra)} of tax`:'Selling everything today would add no federal tax';
  const cell=(x:Row)=>extra==null||longOnly==null||G===0?'—':dollars((L===0?0:longOnly*(x.gain-x.short)/L)+(S===0?0:(extra-longOnly)*x.short/S));
  const shortRows=rows.filter(x=>x.short>0).map(x=>x.symbol).join(', ');
- return <Card data-label="Selling everything"><Takeaway>{head}</Takeaway>
+ const chosen=rows.find(x=>x.symbol===symbol);
+ const change=inv&&chosen?scenario(r.status,r.pay,inv,0,0,chosen.gain-chosen.short,chosen.short).tax-base:extra;
+ return <Card data-label="Selling everything"><Takeaway>{missing.size?head.replace('Selling everything','Selling holdings with known basis'):head}</Takeaway>
   {missing.size>0&&<p className="ui-caption">{`Left out: ${[...missing].join(', ')} (no cost basis).`}</p>}
   {S!==0&&<p className="ui-caption">{`${dollars(S)} of the ${shortRows} gain is from shares vested within the last year. A sale today taxes that part at your ordinary rate, the rest at the long-term rate.`}</p>}
+  {change!=null&&<>
+   <SelectField label="Model a sale" value={chosen?.symbol??''} onChange={setSymbol}
+    options={[{value:'',label:'All holdings with known basis'},...rows.map(x=>({value:x.symbol,label:x.symbol}))]}/>
+   <div aria-live="polite">
+    <DollarPlot label="Estimated federal investment tax" rows={[
+     {name:'Before sale',value:base,role:'portfolio'},
+     {name:'After selling '+(chosen?.symbol??'included holdings'),value:base+change,role:'proposal'}
+    ]}/>
+    <Insight><strong>{Math.abs(change)<.5?'No estimated change':dollars(Math.abs(change))+(change>0?' more':' less')} this year</strong> · {dollars(chosen?.value??V)} in proceeds before costs. Verify basis and holding dates, especially shares nearing long-term treatment. Funds assume long-term gains. This scenario excludes other experiments above.</Insight>
+   </div>
+  </>}
+  <Disclosure title="All holdings and allocated tax">
+  <p className="ui-caption">The table splits the combined tax change across holdings. Selling one alone can produce a different result.</p>
   <div className="ui-table-scroll" role="region" aria-label="Unrealized gains" tabIndex={0}>
    <table className="ui-table gains"><thead><tr><th>Holding</th><th>Value</th><th>Gain or loss</th><th>{S!==0?<Def k="cgt">Capital gains tax</Def>:<Def k="ltcg">Long-term capital gains tax</Def>}</th></tr></thead>
     <tbody>{rows.map(x=><tr key={x.symbol}><th scope="row">{x.symbol}</th><td>{dollars(x.value)}</td><td data-direction={x.gain<0?'down':'up'}>{`${x.gain<0?'':'+'}${dollars(x.gain)}`}</td><td>{cell(x)}</td></tr>)}</tbody>
-    <tfoot><tr><th scope="row">Total</th><td>{dollars(V)}</td><td>{`${G<0?'':'+'}${dollars(G)}`}</td><td>{extra==null?'—':dollars(extra)}</td></tr></tfoot></table></div></Card>;
+    <tfoot><tr><th scope="row">Total</th><td>{dollars(V)}</td><td>{`${G<0?'':'+'}${dollars(G)}`}</td><td>{extra==null?'—':dollars(extra)}</td></tr></tfoot></table></div></Disclosure></Card>;
 }
 
 const shares=(q:number)=>String(+q.toFixed(4));
@@ -308,7 +325,8 @@ export function Tax({data,initialRate,blank,samplePreview}:{samplePreview?:boole
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   {inv?<WhatIf r={r} inv={inv} lots={data.investment?.lots??null} year={yearOf(data.investment)}/>:<NotAvailable label="If you sold at a loss">{why}</NotAvailable>}
   <HarvestSection h={data.investment?.harvest} r={fine?r:null} inv={inv} persist={!blank}/>
-  <div className="demoted"><SellAll r={r} inv={inv} data={data}/><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
+  <SellAll r={r} inv={inv} data={data}/>
+  <div className="demoted"><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
   <FinePrint r={fine?r:null} data={data}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.
  const bracket=rate?pct(ordRateAt(rate.status,inv?compute(rate,inv).base.ordTop:Math.max(0,rate.pay-STD[rate.status]))):'';
