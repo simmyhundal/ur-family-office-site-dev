@@ -29,7 +29,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const chosen=classes.find(c=>c.k===picked),z=w.sources;
  const delta=z?w.value-z.opening:null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
- const excluded=[w.by_class?.re?.adjustment?'rent saved':'',w.by_class?.biz?.adjustment?'forgone pay':''].filter(Boolean);
+ const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
  const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
   .sort((a,b)=>Math.abs(b.gain)-Math.abs(a.gain))[0];
  function economic(c:typeof classes[number]){
@@ -39,7 +39,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   const result=c.economic_irr==null?'Economic return unavailable.':'Economic return: '+percent(c.economic_irr)+basis+'.';
   const note=home?'The main return includes changes in equity, mortgage payments, property taxes and net rents received.':'The main return uses estimated business values, cash invested and distributions.';
   const adjustment=home?'Including '+amount+' of estimated rent saved by living in family homes.':'Counting '+amount+' of forgone pay as an additional investment.';
-  return <Info title={c.name+' economic return'}>{c.adjustment?result+' '+adjustment+' '+note:note+' No separate '+(home?'rent saved':'forgone pay')+' estimate for this period.'}</Info>;
+  return <Info title={c.name+' economic return'}>{c.adjustment||c.prior_labor?result+' '+(c.prior_labor?'Opening cost includes '+money(c.prior_labor)+' of earlier forgone pay. ':'')+adjustment+' '+note:note+' No separate '+(home?'rent saved':'forgone pay')+' estimate for this period.'}</Info>;
  }
  return <div className="wr-pair">
   <section>
@@ -57,6 +57,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':w.annualized?'a year':'for the period'}</small></div>
+   {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
    {!!excluded.length&&<p className="wr-note">Excludes {excluded.join(' and ')}.</p>}
    <p>{driver?.gain?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'} · </>:null}
     <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>
