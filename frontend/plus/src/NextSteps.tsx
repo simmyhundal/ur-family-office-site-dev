@@ -122,14 +122,14 @@ export function NextSteps({data,benchmark,initial,blank,scenario,onReset}:{scena
  const n=data.nextSteps,list=portfolios(n),accounts=n?.accounts??[];
  const start=initial??(blank?null:remembered),ok=start&&list.some(m=>m.key===start.pick)?start:null;
  const [pick,setPick]=useState(scenario?.dest??ok?.pick??''),[chosen,setChosen]=useState<string[]>(ok?.chosen.filter(id=>accounts.some(a=>a.id===id))??[]),[confirmed,setConfirmed]=useState(!!ok);
- const whatif=(data as NextData&{whatif?:WhatIfData}).whatif;
+ const {whatif,tax}=data as NextData&{whatif?:WhatIfData;tax?:import("./tax-model").TaxData};
  // WHAT IF ANALYSIS (issue 463): one destination dropdown for the page (`pick`: a portfolio, or residential real estate),
  // and one toggle. Looking back shows the history replay below; looking ahead shows the forward ranges and stress tests.
  const [mode,setMode]=useState<'back'|'ahead'>('ahead'),[shown,setShown]=useState(!!scenario);
  // The Fine print's Cash flow (issue 494) is drawn by the What if card into this slot.
  const [flowSlot,setFlowSlot]=useState<HTMLElement|null>(null);
  const onAsset=(a:WhatIfAsset)=>{if(a.kind==='account'){const acct=a.id.replace(/^account-/,'');if(accounts.some(x=>x.id===acct))setChosen([acct]);}};
- const card=whatif?<WhatIf initialAsset={scenario?.id} data={whatif} mixes={isPublicDemo(data)?demoWhatIfMixes(list):list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot} bench={data}/>:null;
+ const card=whatif?<WhatIf sampleRate={tax?.sampleRate} initialAsset={scenario?.id} data={whatif} mixes={isPublicDemo(data)?demoWhatIfMixes(list):list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot} bench={data}/>:null;
  // Looking ahead's Fine print is part of its outputs: hidden until "Show results" (issue 495).
  const fine=!whatif||mode==='back'||shown;
  if(!n&&!whatif)return null;

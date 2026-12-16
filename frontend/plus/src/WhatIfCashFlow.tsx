@@ -6,7 +6,7 @@ import {Term} from './ui/definitions';
 import {money,percent} from './ui/format';
 import {PMI_TOLERANCE,type CashRow,type LossUse} from './whatif-model';
 
-export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** The first-home story's fair renter (issue 774). */fair?:boolean;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean;/** A home with PMI: the yearly premium in dollars and the loan balance at which it stops (`pmi` 0 or missing: none). */pmi?:number;pmiBelow?:number};
+export type FlowSpec={key:string;label:string;role:Role;rows:CashRow[];property:boolean;growth:number;closing?:number;deferred?:number;/** The first-home story's fair renter (issue 774). */fair?:boolean;housing?:boolean;/** A home you live in: the rent is rent you stop paying, and is not taxed. */home?:boolean;/** A home with PMI: the yearly premium in dollars and the loan balance at which it stops (`pmi` 0 or missing: none). */pmi?:number;pmiBelow?:number};
 type Ctx={year:(i:number)=>number|string;rentGrowth:number;rentRate:number;lossUse?:LossUse};
 
 const signed=(v:number)=>Math.round(v)>0?'+'+money(v):Math.round(v)<0?'−'+money(-v):money(0);
@@ -52,7 +52,7 @@ export function flowNotes(s:Pick<FlowSpec,'rows'|'property'|'growth'|'closing'|'
 
 function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
  const {rows,property}=s,sum=(f:(r:CashRow)=>number)=>rows.reduce((t,r)=>t+f(r),0),last=rows.at(-1)!;
- const carries=property&&rows.some(r=>r.carried>0),earns=property&&rows.some(r=>r.earned!==0),name=s.label,divs=!property&&rows.some(r=>r.divTax>0),sells=property&&rows.some(r=>r.sellCost>0);
+ const carries=property&&rows.some(r=>r.carried>0),earns=(property||s.housing)&&rows.some(r=>r.earned!==0),name=s.label,divs=!property&&rows.some(r=>r.divTax>0),sells=property&&rows.some(r=>r.sellCost>0);
  const head=(text:string,body:string)=><th><T title={`${name}: ${text.toLowerCase()}`} body={body}>{text}</T></th>;
  return <>
   <DataTable label={`Cash flow each year: ${name}`}>
@@ -61,8 +61,10 @@ function FlowTable({s,first,c}:{s:FlowSpec;first:string;c:Ctx}){
      {head(s.home?'Running costs, PMI and moving':'Running costs',s.home?'Property tax, insurance and upkeep: a share of the home’s value at the start of the year; PMI while the loan is above 80% of the purchase price; and, in the first row, the moving costs paid today.':'Property tax, insurance, repairs, management and HOA: a share of the property’s value at the start of the year, taken off the rent before tax.')}
      {head('Loan payments','Everything paid on the loan in the year, interest and principal.')}
      {head(s.home?'Mortgage-interest tax saved':'Tax on rent',s.home?'Loan interest plus property tax (capped), less the standard deduction, at your federal bracket: income tax you do not pay, shown as a plus. Nothing in years they do not beat the standard deduction.':c.lossUse==='now'?'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss lowers other tax by the same rate, shown as a plus.':'Rent less that year’s running costs, loan interest and depreciation, taxed at the rate for rent. A loss is not taxed and is carried forward; it is used up against later rent first.')}
-     {head('Kept so far','Rent less running costs, loan payments and tax on rent, added up from the start with no interest; what it earns is in the next column when there is any.')}
-     {earns&&head('Return on cash','What the cash kept so far has earned, after tax: each year’s balance earns the Return on cash set under Advanced assumptions, taxed at the rate for rent, and it compounds.')}
+    </>}
+    {(property||s.housing)&&<>
+     {head('Kept so far',s.housing?'Unused housing budget invested so far, including any rent saved or received after costs.':'Rent less running costs, loan payments and tax on rent, added up from the start with no interest; what it earns is in the next column when there is any.')}
+     {earns&&head('Return on cash',s.housing?'After-tax earnings on unused budget invested at the middle S&P 500 rate.':'What the cash kept so far has earned, after tax: each year’s balance earns the Return on cash set under Advanced assumptions, taxed at the rate for rent, and it compounds.')}
      {carries&&head('Loss carried','The rental loss carried forward at the end of the year: what is left after offsetting rent. If sold, it lowers Tax on sale.')}</>}
     {divs&&head('Dividend tax','Tax paid this year on the dividends (a share of the value at the start of the year, part of its growth), at the long-term rate plus NIIT plus state. The rest is reinvested and raises what the portfolio cost, so it is not taxed again at sale.')}
     {head('Sale proceeds','If sold at the end of the year: the property’s value less the loan left. For a portfolio, its value.')}

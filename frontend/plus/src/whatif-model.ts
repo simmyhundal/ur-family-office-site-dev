@@ -8,7 +8,7 @@ export type WhatIfAsset={id:string;name:string;kind:string;owner?:string;value:n
 export type PastStart={back:number;year:number;value:number;loan:number;basis:number;depreciation:number;income:number;actual:number;deprYear?:number;deprLeft?:number};
 /** A residential purchase: `loan` on top of the cash the sale leaves (cash down), `income` the rent a year in dollars, before running costs (issue 513); `runCost` the yearly running costs as a share of its value (issue 560); `closing` the closing costs paid on buying, a share of the price, out of the cash the sale leaves (issue 515); `sellCost` the selling costs when it is sold (issue 564); `exchange` a 1031 exchange (issue 562): the sale today pays no tax, the gain is deferred into the new property's basis and its depreciation carries over; `costSeg` (issue 561) the share of the building taken as short-life parts, 0 or missing for none, `bonus` the share of those parts deducted in year 1 (default `BONUS_RATE`). */
 export type ResLevers={loan:number;rate:number;term:number;income:number;building?:number;life?:number;runCost?:number;sellCost?:number;closing?:number;exchange?:boolean;costSeg?:number;bonus?:number;/** A home you live in: `income` is the rent you stop paying, a saving that is not taxed; no depreciation, recapture, exchange or cost segregation; up to `exclusion` of gain is not taxed on the sale (default `HOME_EXCLUSION_SINGLE`). */primary?:boolean;exclusion?:number;/** A home you live in, each off when absent (the page always sets them): `std` the standard deduction for the filing status (itemizing saves tax only above it; the saving is at `tax.ordinary`), `propTax` the property-tax share of the value (part of `runCost`), `pmi` a yearly share of the original loan while it is above `PMI_STOP_LTV` of the price, `moving` dollars paid at purchase. */std?:number;propTax?:number;pmi?:number;moving?:number;/** The renter in the first-home story (issue 774): `renterIns` renter's insurance in dollars a year, which owning also saves (it rises with rent); `deposit` the security deposit in months of rent, paid today and returned at the end with no return. */renterIns?:number;deposit?:number};
-export type Inputs={asset:Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi;/** A fair renter (issue 774; a home you live in only; `withRenter` sets it): the S&P 500's growth, which the owner's yearly surplus over renting earns; `adds` what renting leaves to invest, from the home's middle case (adds[0] the moving costs less the deposit, today; adds[t] year t's cost of owning above rent, invested at its end); `deposit` the security deposit in dollars, returned at the end. */fair?:Fair};
+export type Inputs={housing?:{budget:number[];spy:Growth};asset:{kind?:string;std?:number;propTax?:number}&Pick<WhatIfAsset,'value'|'loan'|'rate'|'payment'|'basis'|'depreciation'|'income'|'runCost'|'sellCost'|'deprYear'|'deprLeft'|'sheltered'|'shortGain'>;horizon:number;tax:Tax;res:ResLevers;rentGrowth:number;dividend?:number;lossUse?:LossUse;cashReturn?:number;refi?:Refi;/** A fair renter (issue 774; a home you live in only; `withRenter` sets it): the S&P 500's growth, which the owner's yearly surplus over renting earns; `adds` what renting leaves to invest, from the home's middle case (adds[0] the moving costs less the deposit, today; adds[t] year t's cost of owning above rent, invested at its end); `deposit` the security deposit in dollars, returned at the end. */fair?:Fair};
 /** See `Inputs.fair`. */
 export type Fair={spy:Growth;adds:number[];deposit:number};
 export type WhatIfData={asof:string;assets:WhatIfAsset[];growth:Record<string,Range&{label:string}>;defaults:{tax:Tax;res:{rate:number;term:number;yield:number;loanShare:number;building:number;life:number;costSegShare?:number;bonus?:number;pmi?:number;moving?:number;propTax?:number};rentGrowth:number;runCost?:number;dividend?:number;cashReturn?:number;sellCost?:number;closeCost?:number;horizons:number[]}};
@@ -110,10 +110,36 @@ export const deferredGain=(a:Inputs['asset'])=>Math.max(a.value*(1-(a.sellCost??
 export const deferredTax=(a:Inputs['asset'],tax:Tax)=>proceeds(a,tax,true)-proceeds(a,tax);
 /** After-tax value at each year end 0..horizon for one option; g is its asset's growth, one rate or one a year.
  * 'keep' the asset, 'res' sell and buy residential real estate, 'market' sell and buy a market portfolio. */
+export function withHousing(inp:Inputs,keep:Growth,spy:Growth,purchase?:Growth):Inputs{
+ const raw={...inp,cashReturn:0,fair:undefined,housing:undefined};
+ const budget=Array(Math.round(inp.horizon)+1).fill(0) as number[];
+ for(const [option,g] of [['keep',keep],['res',purchase]] as const){
+  if(g===undefined)continue;
+  cashflow(raw,option,g).forEach((r,t,rows)=>{budget[t]=Math.max(budget[t],(rows[t-1]?.kept??0)-r.kept);});
+ }
+ return {...raw,housing:{budget,spy}};
+}
+
+function keptHome({asset:a,tax}:Inputs):Own|undefined{
+ return a.kind==='home'?{rate:tax.ordinary,std:a.std,propTax:a.propTax??PROPERTY_TAX,pmi:0,pmiBelow:0,moving:0,debt:a.loan>0?Math.min(1,MORTGAGE_DEBT_CAP/a.loan):1}:undefined;
+}
+
 export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdown>,rows?:CashRow[]):number[]{
  const a=inp.asset,tax=shelteredTax(a,inp.tax),h=Math.round(inp.horizon),refi=inp.refi;
+ if(inp.housing){
+  const {budget,spy}=inp.housing,flows=rows??[];
+  const out=project({...inp,housing:undefined},option,g,parts,flows);
+  const adds=flows.map((r,t)=>budget[t]+r.kept-(flows[t-1]?.kept??0));
+  const p=invest(adds[0],adds,spy,h,inp.dividend??0,gainRate(tax));
+  flows.forEach((r,t)=>{
+   out[t]+=p.out[t]-r.kept;
+   Object.assign(r,{kept:p.puts[t],earned:p.out[t]-p.puts[t],cash:out[t]});
+  });
+  if(parts)Object.assign(parts,{budget:budget.reduce((a,b)=>a+b,0),cashReturn:flows[h].earned,end:out[h]});
+  return out;
+ }
  if(option==='keep'){
-  const out=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
+  const out=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn,keptHome(inp));
   const extra=shortTermExtra(a,tax); // today's row only (issue 681): later year ends have no short-term lots left
   if(extra){out[0]-=extra;if(rows?.length){rows[0].saleTax+=extra;rows[0].cash=out[0];}}
   if(inp.fair&&inp.res.primary){ // a fair renter (issue 774): keeping the cash means renting too, so what renting leaves goes in at the kept asset's own growth
@@ -147,8 +173,9 @@ export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const par
 /** The keep line as drawn (issue 493): value less the loan, plus rent kept (net of loan payments), while held, before tax; at the
  * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
 export function held(inp:Inputs,g:Growth):number[]{
+ if(inp.housing)return cashflow(inp,'keep',g).map((r,t,rows)=>t===rows.length-1?r.cash:r.value-r.loan+r.kept+r.earned);
  const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
- const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,shelteredTax(a,inp.tax),inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn);
+ const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,shelteredTax(a,inp.tax),inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn,keptHome(inp));
  return [...unsold.slice(0,h),sold.at(-1)!];
 }
 export type Paths={lo:number[];mid:number[];hi:number[]};

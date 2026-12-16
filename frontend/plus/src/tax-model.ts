@@ -66,13 +66,14 @@ export const STATUSES:readonly {value:Status;label:string;words:string}[]=[
  {value:'mfj',label:'Married filing jointly',words:'married filing jointly'},
  {value:'single',label:'Single',words:'single'},
  {value:'hoh',label:'Head of household',words:'head of household'}];
-export const ORD:Record<Status,[number,number][]>={
- mfj:[[24800,.10],[100800,.12],[211400,.22],[403550,.24],[512450,.32],[768700,.35],[Infinity,.37]],
- single:[[12400,.10],[50400,.12],[105700,.22],[201775,.24],[256225,.32],[640600,.35],[Infinity,.37]],
- hoh:[[17700,.10],[67450,.12],[105700,.22],[201750,.24],[256200,.32],[640600,.35],[Infinity,.37]]};
-/** Taxable income where long-term gains start paying 15%, then 20%. */
-export const LTT:Record<Status,[number,number]>={mfj:[98900,613700],single:[49450,545500],hoh:[66200,579600]};
-export const STD:Record<Status,number>={mfj:32200,single:16100,hoh:24150};
+import tables from './federal_2026.json';
+export const ORD=Object.fromEntries(STATUSES.map(({value})=>[value,tables.ORD[value].map(([edge,r])=>[edge??Infinity,r])])) as Record<Status,[number,number][]>;
+export const LTT=tables.LTT as Record<Status,[number,number]>;
+export const STD=tables.STD;
+export function federalRates({status,pay}:Rate){
+ const taxable=Math.max(0,pay-STD[status]),[low,high]=LTT[status];
+ return {ordinary:ordRateAt(status,taxable),federal:taxable < low ? 0 : taxable < high ? .15 : .20};
+}
 export const LOSS_CAP=3000;
 export type Slice=[rate:number,amount:number];
 export type Income={shortTerm:number;ordinaryDividends:number;longTerm:number;qualifiedDividends:number};

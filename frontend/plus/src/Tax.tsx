@@ -7,7 +7,7 @@ import {useDefinitions,Info,Term} from './ui/definitions';
 import {Card,CardStack,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
-import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,buildChecklist,incomeOf,parseRate,
+import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,federalRates,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,buildChecklist,incomeOf,parseRate,
  type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest,type Checklist} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
@@ -29,16 +29,16 @@ const statusWords=(s:Status)=>STATUSES.find(x=>x.value===s)!.words;
 const yearOf=(i?:Investment)=>i?.asof?i.asof.slice(0,4):'';
 
 // ---- The rate picker: the choice every exhibit depends on. The gate itself is the shared ChoiceGate (issue 417). ----
-function RateFields({status,digits,onStatus,onDigits,onEnter}:{status:Status|null;digits:string;onStatus(s:Status):void;onDigits(d:string):void;onEnter():void}){
+export function RateFields({status,digits,onStatus,onDigits,onEnter,id='tax-pay'}:{id?:string;status:Status|null;digits:string;onStatus(s:Status):void;onDigits(d:string):void;onEnter():void}){
  const pay=digits?+digits:null,ok=!!status&&!!pay&&pay>0;
  return <div className="tax-pick">
   <fieldset><legend>Filing status</legend>
    <div className="seg">{STATUSES.map(s=><button type="button" key={s.value} aria-pressed={status===s.value} onClick={()=>onStatus(s.value)}>{s.label}</button>)}</div></fieldset>
-  <fieldset><label className="lab" htmlFor="tax-pay">Household pay, before tax</label>
-   <div className="money"><span>$</span><input id="tax-pay" inputMode="numeric" autoComplete="off" placeholder="180,000" value={digits?(+digits).toLocaleString('en-US'):''}
+  <fieldset><label className="lab" htmlFor={id}>Household pay, before tax</label>
+   <div className="money"><span>$</span><input id={id} inputMode="numeric" autoComplete="off" placeholder="180,000" value={digits?(+digits).toLocaleString('en-US'):''}
     onChange={e=>onDigits(e.target.value.replace(/\D/g,'').slice(0,8))} onKeyDown={e=>{if(e.key==='Enter'&&ok)onEnter();}}/></div>
    <p className="hint">Both of you, before investments. W-2 box 1 is fine.</p></fieldset>
-  <p className={`pick-res${ok?'':' wait'}`} aria-live="polite">{ok?`That puts you in the ${pct(ordRateAt(status!,Math.max(0,pay!-STD[status!])))} bracket before any investment income.`:'Pick both to see your rates.'}</p>
+  <p className={`pick-res${ok?'':' wait'}`} aria-live="polite">{ok?`That puts you in the ${pct(federalRates({status:status!,pay:pay!}).ordinary)} bracket before any investment income.`:'Pick both to see your rates.'}</p>
  </div>;
 }
 
