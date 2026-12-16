@@ -20,7 +20,7 @@ export function barScale(r:Result):number;
 export const TABLES: Record<TaxYear, { label: string; estimated: boolean; source: string }>;
 export const STATUSES: [FilingStatus, string][];
 export const THIS_YEAR: TaxYear, NEXT_YEAR: TaxYear;
-export const CHECKLIST: string[], METHOD: string[];
+export const CONSIDER: string[], CHECKLIST: string[], METHOD: string[];
 export const DISCLAIMER: string;
 export function convert(i: { year: TaxYear; status: FilingStatus; ordinary: number; gains?: number; amount: number; taxed?: number; state?: number }): Result;
 export function taxedPart(amount: number, picked: Pretax[], all: Pretax[], basis: number): number;

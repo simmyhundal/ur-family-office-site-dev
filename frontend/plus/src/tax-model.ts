@@ -89,7 +89,7 @@ export function ltSlices(st:Status,base:number,amt:number):Slice[]{
  return ([[0,Math.min(top,a)-base],[.15,Math.min(top,b)-Math.max(base,a)],[.20,top-Math.max(base,b)]] as Slice[]).filter(x=>x[1]>0.5);
 }
 export const taxOf=(sl:Slice[])=>sl.reduce((t,[r,x])=>t+r*x,0);
-export type Scenario={payT:number;ordBase:number;ordAmt:number;oS:Slice[];pref:number;lS:Slice[];tax:number;loss:number;ded:number;carry:number;ordTop:number;top:number};
+export type Scenario={ordInv:number;payT:number;ordBase:number;ordAmt:number;oS:Slice[];pref:number;lS:Slice[];tax:number;loss:number;ded:number;carry:number;ordTop:number;top:number};
 /** One tax-year estimate. stL/ltL: losses realized by sales; extraLT: extra long-term gains (selling everything).
  * Losses net short against long first; then at most $3,000 comes off other income and the rest carries forward. extraST (issue 683): extra short-term gains, taxed as ordinary income.
  * The investment tax is the tax with investments minus the tax on pay alone. */
@@ -102,7 +102,7 @@ export function scenario(st:Status,pay:number,inv:Income,stL=0,ltL=0,extraLT=0,e
  const ordInv=nST+inv.ordinaryDividends-ded,ordBase=Math.max(0,payT+Math.min(0,ordInv)),ordAmt=Math.max(0,ordInv);
  const oS=ordSlices(st,ordBase,ordAmt),pref=nLT+inv.qualifiedDividends,lS=ltSlices(st,ordBase+ordAmt,pref);
  const tax=taxOf(ordSlices(st,0,ordBase))-taxOf(ordSlices(st,0,payT))+taxOf(oS)+taxOf(lS);
- return {payT,ordBase,ordAmt,oS,pref,lS,tax,loss,ded,carry,ordTop:ordBase+ordAmt,top:ordBase+ordAmt+pref};
+ return {ordInv,payT,ordBase,ordAmt,oS,pref,lS,tax,loss,ded,carry,ordTop:ordBase+ordAmt,top:ordBase+ordAmt+pref};
 }
 export const ordRateAt=(st:Status,x:number)=>ORD[st].find(([t])=>x<t)![1];
 export const pct=(r:number)=>`${Math.round(r*100)}%`;
