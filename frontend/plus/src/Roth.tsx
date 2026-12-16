@@ -62,7 +62,7 @@ function Conversion({data,account,rate,inv}:Props&{account:PretaxAccount}){
     {name:'Keep',value:result.keepValue,role:'portfolio'}
    ]}/>
    <Insight>{breakEvenLine(result)} Compare withdrawal rates under Edit assumptions and verify IRA basis before deciding.</Insight>
-   <p className="ui-caption">At {percent(growth/100)} growth for {years} years and {percent(withdraw/100)} tax at withdrawal. {outside?'Keeping includes the invested tax savings.':'Tax comes out of the conversion. Any early withdrawal penalty is excluded.'}</p>
+   <p className="ui-caption">At {percent(growth/100)} growth for {years} years and {percent(withdraw/100)} tax at withdrawal. {outside?'Keeping includes the invested tax savings. No tax credit assumed on losses.':'Tax comes out of the conversion. Any early withdrawal penalty is excluded.'}</p>
    <div><strong>{money(tax)} estimated tax in {THIS_YEAR}</strong> · {percent(now.effective)} of the conversion</div>
    <div className="rc-stack" role="img" aria-label={chart.alt}>{chart.segments.map(s=><span key={s.key} style={{left:s.left+'%',width:s.width+'%',background:s.key==='other'?'var(--line)':'var(--accent)',opacity:s.key==='other'?1:Math.min(1,.72+.05*(s.step??0))}}>{s.showLabel?s.label:''}</span>)}</div>
    <p className="ui-caption">Other income in gray · Taxable conversion in purple. State rate {percent(state/100)}. {gainsLine(now)}</p>

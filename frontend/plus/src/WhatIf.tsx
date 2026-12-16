@@ -13,7 +13,7 @@ import {Info,Term,IRR,BenchmarkInfo} from './ui/definitions';
 import {CashFlow,type FlowSpec} from './WhatIfCashFlow';
 import {HOME_EXCLUSION_SINGLE,PMI_TOLERANCE,PMI_RATE,PMI_STOP_LTV,MOVING_COST,PROPERTY_TAX,SALT_CAP,MORTGAGE_DEBT_CAP,CASH_RETURN_MAX,capRateOf,SELLING_KINDS,EXCHANGE_KINDS,deferredTax,ranges,stress,proceeds,held,breakdown,cashflow,comparisonRanges,withHousing,withRenter,breakEvenRent,costTable,RENTER_INSURANCE,SECURITY_DEPOSIT,REFI_TEST,LOSS_USE,COST_SEG_SHARE,COST_SEG_MAX,BONUS_RATE,type LossUse,type Option,type WhatIfData,type WhatIfAsset,type Range,type Tax,type Inputs} from './whatif-model';
 import {RateFields} from './Tax';
-import {STD,federalRates,type Rate,type Status} from './tax-model';
+import {STD,NIIT_AT,NIIT_RATE,federalRates,type Rate,type Status} from './tax-model';
 import type {Mix} from './next-model';
 
 export const RES='res';
@@ -36,7 +36,7 @@ const short=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(a/1e6).toFixed(2
 const pct=(r:number)=>(r*100).toFixed(1)+'%';
 export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 /** 'the office condo', 'the studio' (never 'the the studio'). */
-const theName=(name:string)=>{const n=name.toLowerCase();return /^(the|your|my|our|his|her|their) /.test(n)?n:'the '+n;};
+const theName=(name:string)=>{return /^(the|your|my|our|his|her|their) /i.test(name)?name[0].toLowerCase()+name.slice(1):'the '+name;};
 const now=(asof:string)=>+asof.slice(0,4)+(+asof.slice(5,7)-1)/12;
 
 /** Where the money goes, in a few words: 'a rental property', 'the S&P 500', 'US large cap 60/40'. */
@@ -45,12 +45,12 @@ export function destWords(dest:string,mix?:Pick<Mix,'name'|'key'>){return dest==
 export function destOptions(mixes:Pick<Mix,'key'|'name'|'group'>[]):SelectOption[]{return [{value:RES,label:'Residential investment property',group:'Real estate'},{value:HOME,label:'Buy a home to live in',group:'Real estate'},...mixes.map(m=>({value:m.key,label:m.name,group:m.group??'Portfolios'}))];}
 
 /** The headline (16 words at most): the sale named first, then the dollar result against keeping, middle case. `when` is the horizon in years looking ahead ("leaves you $78K worse off in 10 years") or 'today' looking back ("Had you sold ..., you'd be $78K better off today"). Within $500 it says about even. */
-export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>,gap:number,when:number|'today',mix?:Pick<Mix,'name'|'key'>){
+export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>&{kind?:string},gap:number,when:number|'today',mix?:Pick<Mix,'name'|'key'>){
  const back=when==='today',evenish=Math.abs(gap)<500,off=gap>0?'better':'worse';
  const say=(d:string,k:string)=>back
   ?`Had you sold ${k} for ${d}, you'd be ${evenish?'about even':`${short(gap)} ${off} off`} today`
   :`Selling ${k} for ${d} ${evenish?'ends about even':`leaves you ${short(gap)} ${off} off`} in ${when} years`;
- let text=say(destWords(dest,mix),theName(asset.name));
+ let text=say(destWords(dest,mix),asset.kind==='account'?asset.name:theName(asset.name.toLowerCase()));
  if(words(text)>16)text=say(destWords(dest,mix),'it');
  if(words(text)>16)text=say('the portfolio','it');
  return text;
@@ -70,10 +70,10 @@ export function headlineBreakEven(be:{rent:number;kind:'cross'|'buy'|'rent'},yea
 /** True when two low–high ranges overlap. */
 export const overlaps=(a:{lo:number;hi:number},b:{lo:number;hi:number})=>a.lo<=b.hi&&b.lo<=a.hi;
 
-type Props={sampleRate?:Rate;initialAsset?:string;data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void;flowSlot?:HTMLElement|null;bench?:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>}};
+type Props={primaryOwner?:string;sampleRate?:Rate;initialAsset?:string;data?:WhatIfData;mixes:Mix[];dest:string;onDest(v:string):void;mode:'back'|'ahead';onMode(v:'back'|'ahead'):void;onAsset?(a:WhatIfAsset):void;shown?:boolean;onShow?():void;flowSlot?:HTMLElement|null;bench?:{benchmarks:[string,string][];benchmarkHolds?:Record<string,string>}};
 
-export function WhatIf({sampleRate,initialAsset,data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow,flowSlot,bench}:Props){
- const assets=data?.assets??[];
+export function WhatIf({primaryOwner,sampleRate,initialAsset,data,mixes,dest:pick,onDest,mode,onMode,onAsset,shown:held_,onShow,flowSlot,bench}:Props){
+ const assets=(data?.assets??[]).map(a=>primaryOwner&&(!a.owner||a.owner==='You')?{...a,owner:primaryOwner}:a);
  const [id,setId]=useState(initialAsset??assets[0]?.id??''),[back,setBack]=useState(''),[horizon,setHorizon]=useState(10);
  const [mids,setMids]=useState<Partial<Record<Key,number>>>({}),[married,setMarried]=useState(sampleRate?.status==='mfj');
  const [status,setStatus]=useState<Status|null>(sampleRate?.status??null);
@@ -96,12 +96,12 @@ export function WhatIf({sampleRate,initialAsset,data,mixes,dest:pick,onDest,mode
  const sell=sellIn??d.sellCost??0,closing=closeIn??d.closeCost??0,sellsAsset=SELLING_KINDS.includes(asset.kind);
  const base={...(past?{...asset,...past}:asset),sellCost:sellsAsset?sell:0},years0=past?past.year:now(data.asof);
  const keepingHome=asset.kind==='home';
- const profile=status&&+pay>0?{status,pay:+pay}:null;
+ const profile=status&&pay!==''?{status,pay:+pay}:null;
  const rates=profile?federalRates(profile):d.tax;
- const tax:Tax={federal:taxIn?.federal??rates.federal,ordinary:taxIn?.ordinary??rates.ordinary,niit:(taxIn?.niit??true)?d.tax.niit:0,state:taxIn?.state??d.tax.state,recapture:d.tax.recapture};
+ const tax:Tax={federal:taxIn?.federal??rates.federal,ordinary:taxIn?.ordinary??rates.ordinary,niit:(taxIn?.niit??(profile?profile.pay>=NIIT_AT[profile.status]:d.tax.niit>0))?NIIT_RATE:0,state:taxIn?.state??d.tax.state,recapture:d.tax.recapture};
  const taxNote=!sheltered&&<p className="ui-caption">
   {asset.owner||'Household'} · {taxIn?'Adjusted assumptions':profile?(sampleRate?.status===status&&sampleRate.pay===+pay?'Tax tab sample applied to this owner':'From the filing status and pay entered here'):'Assumed rates · set filing status and pay under Advanced assumptions when looking ahead'}.
-  {` Federal gains ${pct(tax.federal)}, ordinary income ${pct(tax.ordinary)} before investment income. Assumed NIIT ${pct(tax.niit)} and state ${pct(tax.state)}. Rates stay fixed even if a large sale would change brackets. Edits here apply only to this scenario.`}
+  {` Federal gains ${pct(tax.federal)}, ordinary income ${pct(tax.ordinary)} before investment income. Assumed NIIT ${pct(tax.niit)} and state ${pct(tax.state)}. Rates stay fixed even if a large sale would change brackets or trigger NIIT. Adjust rates under Advanced assumptions. Edits here apply only to this scenario.`}
  </p>;
  const taxNow={federal:tax.federal,ordinary:tax.ordinary,niit:tax.niit>0,state:tax.state};
  // 1031 exchange (issue 562): offered only when the asset sold is investment property and the purchase is residential; looking ahead only (looking back replays a plain sale).
@@ -205,7 +205,8 @@ export function WhatIf({sampleRate,initialAsset,data,mixes,dest:pick,onDest,mode
  const paths=ranges(inp,growth,k=>option[k as Key]),tests=stress(inp,growth,k=>option[k as Key]);
  const years=Array.from({length:horizon+1},(_,i)=>years0+i),endYear=Math.floor(years0+horizon);
  const at=(k:Key)=>({lo:paths[k].lo[horizon],hi:paths[k].hi[horizon]}),vs:Key=live&&!keepingHome?'spy':'keep',gap=paths.dest.mid[horizon]-paths[vs].mid[horizon];
- const line=cash<=0?'Selling today would not cover the loan and tax.':overlaps(at('dest'),at(vs))?'Middle case, all after tax. Ranges overlap: no clear winner.':'Middle case, all after tax. Ranges do not overlap.';
+ const shortHistory=!!(first&&last&&(+last.slice(0,4)*12 + +last.slice(5))-(+first.slice(0,4)*12 + +first.slice(5))<240);
+ const line=cash<=0?'Selling today would not cover the loan and tax.':shortHistory?'Middle case, after tax. Under two full 10-year periods.':overlaps(at('dest'),at(vs))?'Middle case, all after tax. Ranges overlap: no clear winner.':'Middle case, all after tax. Ranges do not overlap.';
  // The kept asset is drawn at its value less the loan, plus rent kept, until it is sold at the end; sell choices start at the cash left today.
  const drawn=live?paths:{...paths,keep:{lo:held(inp,growth.keep.lo),mid:held(inp,growth.keep.mid),hi:held(inp,growth.keep.hi)}};
 const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:Math.round(b.start),growth:Math.round(b.growth),rent:Math.round(b.rent),costs:Math.round(b.costs),closing:Math.round(b.closing),selling:Math.round(b.selling),rentTax:Math.round(b.rentTax),divTax:Math.round(b.divTax),cashReturn:Math.round(b.cashReturn),paydown:Math.round(b.paydown),budget:Math.round(b.budget??0),end:Math.round(b.end)};
@@ -293,7 +294,7 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
     </fieldset>}
     {!sheltered&&<fieldset className="ui-fieldset ui-whatif-group" data-tone="neutral"><legend><i className="ui-swatch" aria-hidden="true"/><span><small>The same for every choice</small>Tax and rent increase</span></legend>
      <SelectField label={live||keepingHome?'Federal tax bracket':'Federal rate on rent'} info={live||keepingHome?<Info title="Federal tax bracket">{`The federal rate on your last dollar of income. If the loan interest and property tax (property tax up to ${money(SALT_CAP)}, interest on the first ${money(MORTGAGE_DEBT_CAP)} of the loan) come to more than your standard deduction, the excess is taken off your income, so it saves this rate on it. Also the rate that cash you keep is taxed at. Adjust this rate to override the estimate.`}</Info>:<Info title="Federal rate on rent">Federal income tax on rent, in both property choices: each year’s rent less that year’s running costs, loan interest and depreciation. A loss is carried forward or credited, as Rental losses says. Adjust this rate to override the estimate.</Info>} value={String(tax.ordinary)} onChange={v=>setTax({...taxNow,ordinary:+v})} options={[{value:'0.1',label:'10%'},{value:'0.12',label:'12%'},{value:'0.22',label:'22%'},{value:'0.24',label:'24%'},{value:'0.32',label:'32%'},{value:'0.35',label:'35%'},{value:'0.37',label:'37%'}]}/>
-     {!live&&<p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${theName(asset.name)} so far, an estimate.`:`None taken on ${theName(asset.name)} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${seg?' With Cost segregation on, depreciation on the short-life parts is taxed as ordinary income at the rate on rent instead.':''}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>}
+     {!live&&<p className="ui-caption">Depreciation recapture {Math.round(tax.recapture*100)}%<Info title="Depreciation recapture">{`Federal rate on depreciation taken on investment property, paid when it is sold. ${base.depreciation?`${money(base.depreciation)} taken on ${asset.kind==='account'?asset.name:theName(asset.name.toLowerCase())} so far, an estimate.`:`None taken on ${asset.kind==='account'?asset.name:theName(asset.name.toLowerCase())} so far.`} Both property choices keep depreciating (80% of the price, straight-line over ${d.res.life} years residential, 39 commercial), which shelters rent and adds to this at sale.${seg?' With Cost segregation on, depreciation on the short-life parts is taxed as ordinary income at the rate on rent instead.':''}${asset.exclusion?` The first ${short(asset.exclusion)} of gain on a home you live in is not taxed.`:''}`}</Info></p>}
      {pctField('Rent increase a year',rentGrowth,setRentUp,[0,10,.1],'neutral',<Info title="Rent increase a year">Both rents rise by this much each year. A placeholder, not a forecast.</Info>)}
      {live&&!keepingHome&&<SliderField label="Renter’s insurance a month" tone="neutral" prefix="$" step={5} min={0} max={100} value={res.renterIns!/12} onChange={setIns} info={<Info title="Renter’s insurance">What renting a similar home costs on top of the rent, a month. Owning saves it too; it rises with the rent. A placeholder.</Info>}/>}
      {live&&!keepingHome&&<SliderField label="Security deposit" tone="neutral" unit="months" step={.5} min={0} max={3} value={res.deposit!} onChange={setDep} info={<Info title="Security deposit">Months of today’s rent paid to the landlord when you move in and returned when you leave, with no return on it, so renting gives up what it would have earned.</Info>}/>}
@@ -306,8 +307,9 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  </>;
  const alternative=live&&!keepingHome?'Rent and invest':label[vs];
  const reverse=(['lo','hi'] as const).find(c=>(paths.dest[c][horizon]-paths[vs].mid[horizon])*gap<0);
- outcome=<>{cash>0&&<Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(live?HOME:dest,asset,gap,horizon,mix)}</Takeaway>}
+ outcome=<>{cash>0&&first&&last&&<p className="ui-caption">{first}–{last} · Fund choice changes dates and can change both estimates.</p>}{cash>0&&<Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(live?HOME:dest,asset,gap,horizon,mix)}</Takeaway>}
  <p className="ui-caption">{cash>0&&live&&!keepingHome?`At your ${money(rentMonth)} rent, buying ends ${Math.abs(gap)<500?'about even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} renting and investing; middle case, after tax.`:line}</p>{shelterNote}
+ {!sheltered&&asset.growth.startsWith('own:')&&<p className="ui-caption">The account and market alternatives use the same assumed dividend yield of {pct(dividend)}.</p>}
  {cash>0&&<>
   <DollarPlot label="After tax · middle and range" rows={(['dest',vs] as Key[]).map(k=>({
    name:k===vs?alternative:label[k],role:ROLE[k],value:paths[k].mid[horizon],range:[at(k).lo,at(k).hi]

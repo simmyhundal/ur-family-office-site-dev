@@ -163,6 +163,12 @@ export function niitOf(st:Status,pay:number,inv:Income,stL=0,ltL=0):number{
  const nii=Math.max(0,Math.max(nST,0)+Math.max(nLT,0)+inv.ordinaryDividends+inv.qualifiedDividends-ded);
  return NIIT_RATE*Math.min(nii,Math.max(0,pay+nii-NIIT_AT[st]));
 }
+/** Incremental federal liability relative to pay alone, with sales included in investment income. */
+export function saleTaxEstimate(r:Rate,inv:Income,long=0,short=0){
+ const sold={...inv,longTerm:inv.longTerm+long,shortTerm:inv.shortTerm+short};
+ const niit=niitOf(r.status,r.pay,sold);
+ return {niit,total:scenario(r.status,r.pay,sold).tax+niit};
+}
 /** `saved` is the federal tax this year (ordinary and long-term brackets plus the 3.8% tax) that realizing `lots` would remove, on top of any loss carried over from earlier years;
  * `niit` is the part of it from the 3.8% tax. Lots a wash sale would disallow count for nothing. Losses cancel gains of the same term first, then the other term, then up to $3,000 of other income; the rest carries forward (no saving this year). */
 export type Saving={saved:number;niit:number;carryForward:number};

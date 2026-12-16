@@ -85,7 +85,7 @@ function DecisionChoice({title,assets,dest,explore,primary}:{
  if(!asset)return null;
  const owner=(a:WhatIfAsset)=>a.owner&&a.owner!=='You'?a.owner:primary;
  return <div className="review-choice">
-  <span className="evidence-label">{dest===HOME?'Housing':dest===RES?'Rental income':asset.kind==='account'?'Portfolio mix':'Free up equity'}</span>
+  <span className="evidence-label">{dest===HOME?'Housing':dest===RES?'Rental income':asset.kind==='account'?'Portfolio mix':'Unlock equity'}</span>
   <h3>{title}</h3>
   <p className="ui-caption">{dest===HOME?'Compare a down payment with investing while you rent.':dest===RES?'Weigh rent and borrowing costs against tying up equity in a property.':asset.kind==='account'?'Compare the same starting dollars after a change in holdings.':'Compare keeping the income stream with investing the sale proceeds.'}</p>
   <SelectField label={asset.kind==='account'?'Investment account':'Starting asset'} value={asset.id} onChange={setId}

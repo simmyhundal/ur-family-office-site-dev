@@ -159,7 +159,7 @@ export const gainsRateFor = (rate) => (rate <= 0.12 + 1e-9 ? 0 : rate < 0.37 - 1
 export function convertOrKeep({ amount, taxed = amount, tax, years = 20, growth = 0.06, withdrawRate, fromOutside = true, gainsRate }) {
   const f = Math.pow(1 + growth, Math.max(0, years));
   const fv = amount * f, fvTaxable = Math.max(0, fv - (amount - taxed));  // growth is taxable; only the after-tax money itself is not
-  const sideAt = (g) => (fromOutside ? tax * f - g * tax * (f - 1) : 0);  // the tax money, invested outside, after tax on its growth
+  const sideAt = (g) => (fromOutside ? tax * f - g * tax * Math.max(0, f - 1) : 0);  // outside savings after tax on positive gains, without assuming loss relief
   const gr = gainsRate ?? gainsRateFor(withdrawRate), side = sideAt(gr);
   const convertValue = fromOutside ? fv : (amount - tax) * f;
   const keepIra = fv - withdrawRate * fvTaxable, keepValue = keepIra + side;

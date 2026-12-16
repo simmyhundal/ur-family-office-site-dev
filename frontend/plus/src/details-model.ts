@@ -73,7 +73,7 @@ export function earnings(w:import('./types').OverviewWindow|undefined,family:boo
  const gain=investments?sorted.reduce((n,p)=>n+p.gain,0):sources.gain;
  const best=sorted[0],worst=sorted.at(-1);
  return {gain,value:investments?.value??w.value,irr:investments?investments.irr:w.irr,
-  best:best?.gain>0?best:null,worst:worst&&worst.gain<0?worst:null,annual:w.annualized};
+  best:best?.gain>0?best:null,worst:worst&&worst.gain<0?worst:null,start:investments?.start??w.months?.[0],annual:investments?.annualized??w.annualized};
 }
 
 /** Overlapping periods are evidence across horizons, never a count of losing years. */

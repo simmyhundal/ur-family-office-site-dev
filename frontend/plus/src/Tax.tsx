@@ -9,7 +9,7 @@ import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure}
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {FOOTER,STATUSES,STD,LTT,ORD,LOSS_CAP,RATE_KEY,dollars,pct,words2,federalRates,ordRateAt,scenario,compute,lotCut,sumLoss,harvestSaving,buildChecklist,incomeOf,parseRate,
- type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest,type Checklist} from './tax-model';
+ saleTaxEstimate,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot,type Harvest,type Checklist} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
  st:['Short-term gains','Profit on shares sold within a year of buying them. Taxed at your ordinary rate, like your pay.'],
@@ -197,13 +197,13 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  if(!rows.length)return <Card data-label="Selling everything"><Takeaway>No gains or losses to show yet</Takeaway><StatusMessage kind="missing">No taxable account with cost basis in a positions file. {missing.size>0&&'Check basis for '+[...missing].join(', ')+'.'}</StatusMessage></Card>;
  const G=rows.reduce((a,x)=>a+x.gain,0),V=rows.reduce((a,x)=>a+x.value,0);
  // Vested company shares (issue 683) are taxed lot by lot: the part of the gain from lots held a year or less is short-term, the rest long-term; funds are taken as long-term.
- const S=rows.reduce((a,x)=>a+x.short,0),L=G-S,base=inv?compute(r,inv).total:0;
- const extra=inv?scenario(r.status,r.pay,inv,0,0,L,S).tax-base:null,longOnly=inv?scenario(r.status,r.pay,inv,0,0,L,0).tax-base:null;
+ const S=rows.reduce((a,x)=>a+x.short,0),L=G-S,base=inv?saleTaxEstimate(r,inv).total:0;
+ const extra=inv?saleTaxEstimate(r,inv,L,S).total-base:null,longOnly=inv?saleTaxEstimate(r,inv,L).total-base:null;
  const head=extra==null?`Your unrealized ${G>=0?'gains':'losses'} come to about ${dollars(Math.abs(G))}`:extra>=0.5?`Selling everything today would add about ${dollars(extra)} of tax`:'Selling everything today would add no federal tax';
  const cell=(x:Row)=>extra==null||longOnly==null||G===0?'—':dollars((L===0?0:longOnly*(x.gain-x.short)/L)+(S===0?0:(extra-longOnly)*x.short/S));
  const shortRows=rows.filter(x=>x.short>0).map(x=>x.symbol).join(', ');
  const chosen=rows.find(x=>x.symbol===symbol);
- const change=inv&&chosen?scenario(r.status,r.pay,inv,0,0,chosen.gain-chosen.short,chosen.short).tax-base:extra;
+ const change=inv&&chosen?saleTaxEstimate(r,inv,chosen.gain-chosen.short,chosen.short).total-base:extra;
  return <Card data-label="Selling everything"><Takeaway>{missing.size?head.replace('Selling everything','Selling holdings with known basis'):head}</Takeaway>
   {missing.size>0&&<p className="ui-caption">{`Left out: ${[...missing].join(', ')} (no cost basis).`}</p>}
   {S!==0&&<p className="ui-caption">{`${dollars(S)} of the ${shortRows} gain is from shares vested within the last year. A sale today taxes that part at your ordinary rate, the rest at the long-term rate.`}</p>}
@@ -215,7 +215,7 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
      {name:'Before sale',value:base,role:'portfolio'},
      {name:'After selling '+(chosen?.symbol??'included holdings'),value:base+change,role:'proposal'}
     ]}/>
-    <Insight><strong>{Math.abs(change)<.5?'No estimated change':dollars(Math.abs(change))+(change>0?' more':' less')} this year</strong> · {dollars(chosen?.value??V)} in proceeds before costs. Verify basis and holding dates, especially shares nearing long-term treatment. Funds assume long-term gains. This scenario excludes other experiments above.</Insight>
+    <Insight><strong>{Math.abs(change)<.5?'No estimated change':dollars(Math.abs(change))+(change>0?' more':' less')} this year</strong> · {dollars(chosen?.value??V)} in proceeds before costs. Includes estimated 3.8% net investment income tax where applicable. Excludes state tax. Verify basis and holding dates, especially shares nearing long-term treatment. Funds assume long-term gains. This scenario excludes other experiments above.</Insight>
    </div>
   </>}
   <Disclosure title="All holdings and allocated tax">
@@ -268,7 +268,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    {r&&<li>{`Federal tax only. From your filing status and pay (${statusWords(r.status)}, about ${dollars(r.pay)}), less the 2026 standard deduction (${dollars(STD[r.status])}). This year's investment income is added on top: short-term gains and ordinary dividends at ordinary rates; long-term gains and qualified dividends at 0%, 15% or 20%, by the band they land in.`}</li>}
    <li>{`From this year's sales and payouts in your taxable accounts, ${span}.`}</li>
    {i?.status&&<li>{i.status}</li>}
-   <li>Leaves out state tax, deductions and the 3.8% surtax. An estimate, not your tax bill.</li>
+   <li>Excludes state tax. The sale and harvest estimates include the 3.8% surtax where applicable. Other bracket estimates exclude it. An estimate, not your tax bill.</li>
    <li>One rate per kind of income. If your income is near the top of a bracket, part of it may be taxed at the next rate. 2026 IRS brackets.</li>
    <li>In the chart, band width shows tax dollars, not income.</li></ul></li>
   <li><b>Room in your tax brackets</b><ul>

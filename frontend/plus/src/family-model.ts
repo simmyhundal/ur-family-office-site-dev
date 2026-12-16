@@ -60,7 +60,14 @@ export const pct=(r:number)=>(r<0?'−':'')+Math.abs(r*100).toFixed(1)+'%';
 export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 
 export function irr(fl:[number,number][]):number{
- const f=(r:number)=>fl.reduce((s,[t,a])=>s+a/Math.pow(1+r,t),0);let lo=-.99,hi=5;if(f(lo)*f(hi)>0)return NaN;
+ const daily=new Map<number,number>();
+ for(const [t,a] of fl)daily.set(t,(daily.get(t)??0)+a);
+ const flows=[...daily].filter(([,a])=>a!==0).sort(([a],[b])=>a-b);
+ if(!flows.some(([,a])=>a<0)||!flows.some(([,a])=>a>0))return NaN;
+ const f=(r:number)=>flows.reduce((s,[t,a])=>s+a*Math.pow(1+r,(r<0?flows.at(-1)![0]:flows[0][0])-t),0);
+ let lo=-.999999999,hi=1;
+ while(f(lo)*f(hi)>0&&hi<1e6)hi*=4;
+ if(f(lo)*f(hi)>0)return NaN;
  for(let i=0;i<200;i++){const m=(lo+hi)/2;if(f(lo)*f(m)<=0)hi=m;else lo=m;}return (lo+hi)/2;
 }
 export const homeVal=(h:Home)=>h.value??Math.round((h.price??0)*(h.idx??1)/100)*100;

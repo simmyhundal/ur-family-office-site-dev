@@ -98,8 +98,8 @@ function property(value:number,bal:number,rate:number,payment:number,income:numb
  return out;
 }
 /** A portfolio (issue 774's fair renter; the S&P 500 option): `start` today, then `adds[t]` put in at the end of year t; each year its dividend (`dy` of the value at the start of the year, part of the growth) is taxed at `rate` and the rest reinvested and added to the basis; `out` is its value after the tax on the gain, each year end. */
-function invest(start:number,adds:number[]|undefined,g:Growth,h:number,dy:number,rate:number){
- let v=start,basis=start,divSum=0,put=start;const out=[v-Math.max(v-basis,0)*rate],vs=[v],puts=[put],divs=[0];
+function invest(start:number,adds:number[]|undefined,g:Growth,h:number,dy:number,rate:number,initialBasis=start){
+ let v=start,basis=initialBasis,divSum=0,put=start;const out=[v-Math.max(v-basis,0)*rate],vs=[v],puts=[put],divs=[0];
  for(let t=0;t<h;t++){const div=v*dy,divTax=div*rate,c=adds?.[t+1]??0;v=v*(1+gAt(g,t))-divTax;basis+=div-divTax;divSum+=divTax;v+=c;basis+=c;put+=c;out.push(v-Math.max(v-basis,0)*rate);vs.push(v);puts.push(put);divs.push(divTax);}
  return {out,vs,puts,divs,divSum};
 }
@@ -139,7 +139,8 @@ export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdo
   if(parts)Object.assign(parts,{budget:budget.reduce((a,b)=>a+b,0),cashReturn:flows[h].earned,end:out[h]});
   return out;
  }
- if(option==='keep'){
+ const keepFund=option==='keep'&&a.kind==='account'&&!a.shortGain;
+ if(option==='keep'&&!keepFund){
   const out=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,tax,refi,undefined,parts,a.deprYear??0,a.deprLeft??0,rows,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn,keptHome(inp));
   const extra=shortTermExtra(a,tax); // today's row only (issue 681): later year ends have no short-term lots left
   if(extra){out[0]-=extra;if(rows?.length){rows[0].saleTax+=extra;rows[0].cash=out[0];}}
@@ -149,12 +150,12 @@ export function project(inp:Inputs,option:Option,g:Growth,parts?:Partial<Breakdo
    if(parts){parts.budget=p.puts[h]+f.deposit;parts.cashReturn=(parts.cashReturn??0)+p.out[h]-p.puts[h];parts.end=out[h];}}
   return out;}
  if(option==='res'&&a.sheltered)throw new Error('money cannot leave a retirement account to buy residential property here: taking money out of the account is not modelled');
- const own=option==='res'&&!!inp.res.primary,ex=option==='res'&&!!inp.res.exchange&&!own,cash=proceeds(a,tax,ex);
+ const own=option==='res'&&!!inp.res.primary,ex=option==='res'&&!!inp.res.exchange&&!own,cash=keepFund?a.value:proceeds(a,tax,ex);
  const fair=inp.fair&&inp.res.primary?inp.fair:undefined,dep=fair?.deposit??0;
- if(option==='market'){
+ if(option==='market'||keepFund){
   // The S&P 500 (issue 558): its dividend (a share of the value, part of the total return) is taxed each year at the gain rate; what is left is reinvested and added to the basis.
   // A fair renter (issue 774): what renting leaves to invest goes in too (`fair.adds`), and the security deposit comes back at the end.
-  const rate=gainRate(tax),p=invest(cash+(fair?.adds[0]??0),fair?.adds,g,h,inp.dividend??0,rate),out=p.out.map(x=>x+dep);
+  const rate=gainRate(tax),p=invest(cash+(fair?.adds[0]??0),fair?.adds,g,h,inp.dividend??0,rate,keepFund?a.basis:undefined),out=p.out.map(x=>x+dep);
   p.vs.forEach((v,t)=>rows?.push({year:t,rent:0,costs:0,payments:0,interest:0,depreciation:0,rentTax:0,kept:0,value:v+dep,loan:0,sellCost:0,saleTax:v+dep-out[t],cash:out[t],divTax:p.divs[t],carried:0,earned:0}));
   const v=p.vs[h],put=p.puts[h]-cash;
   if(parts)Object.assign(parts,{start:cash,growth:v-cash-put+p.divSum,paydown:0,rent:0,costs:0,rentTax:0,divTax:p.divSum,cashReturn:0,closing:0,selling:0,tax:v+dep-out[h],end:out[h],...(fair?{budget:put+dep}:{})});return out;}
@@ -174,7 +175,7 @@ export function breakdown(inp:Inputs,option:Option,g:Growth):Breakdown{const par
 /** The keep line as drawn (issue 493): value less the loan, plus rent kept (net of loan payments), while held, before tax; at the
  * horizon the cash left after selling. Display only; the tables use `project`. Mirrors src/ufo/whatif_forward.py held. */
 export function held(inp:Inputs,g:Growth):number[]{
- if(inp.housing)return cashflow(inp,'keep',g).map((r,t,rows)=>t===rows.length-1?r.cash:r.value-r.loan+r.kept+r.earned);
+ if(inp.housing||inp.asset.kind==='account')return cashflow(inp,'keep',g).map((r,t,rows)=>t===rows.length-1?r.cash:r.value-r.loan+r.kept+r.earned);
  const a=inp.asset,h=Math.round(inp.horizon),unsold:number[]=[];
  const sold=property(a.value,a.loan,a.rate,a.payment,a.income,inp.rentGrowth,g,a.basis,a.depreciation,h,shelteredTax(a,inp.tax),inp.refi,unsold,undefined,a.deprYear??0,a.deprLeft??0,undefined,a.runCost??0,a.sellCost??0,0,inp.lossUse,undefined,inp.cashReturn,keptHome(inp));
  return [...unsold.slice(0,h),sold.at(-1)!];
