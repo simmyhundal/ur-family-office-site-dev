@@ -3,7 +3,7 @@ import {COPY} from './copy';
 import {formatDate} from './ui/format';
 
 /** Why a household return is not shown, in words. */
-export const withheldNote=(w:OverviewWindow)=>w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,complete:g.through>=g.balance,through:formatDate(g.through,'day'),balance:formatDate(g.balance,'day')}))):COPY.returns.withheld(w.withheld_for??[]);
+export const withheldNote=(w:OverviewWindow)=>w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,on:g.missing_on&&formatDate(g.missing_on,'day'),complete:g.through>=g.balance,through:formatDate(g.through,'day'),balance:formatDate(g.balance,'day')}))):COPY.returns.withheld(w.withheld_for??[]);
 
 export type ChartData = { months: string[]; values: number[]; bench: number[]; estimated?: boolean[] };
 export type Stats = {

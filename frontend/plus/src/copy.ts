@@ -9,7 +9,7 @@ export const COPY={
  returns:{
   stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
   withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
-  missing:(gaps:{label:string;through:string;balance:string;complete?:boolean}[])=>`No return yet: ${gaps.map(g=>g.through===g.balance||g.complete?`${g.label}’s activity does not add up to its balance on ${g.balance}`:`${g.label} has a balance from ${g.balance} but activity only to ${g.through}, and that leaves money unexplained`).join('; ')}. Download all activity, with no filter, through the balance date and add it.`,
+  missing:(gaps:{label:string;through:string;balance:string;complete?:boolean;on?:string}[])=>`No return yet: ${gaps.map(g=>g.on?`${g.label}’s activity is missing rows around ${g.on}, where its cash changes and no row says why`:g.through===g.balance||g.complete?`${g.label}’s activity does not add up to its balance on ${g.balance}`:`${g.label} has a balance from ${g.balance} but activity only to ${g.through}, and that leaves money unexplained`).join('; ')}. Download all activity, with no filter, ${gaps.every(g=>g.on)?"for those dates":"through the balance date"} and add it.`,
   unknownGain:'Gain, or money not recorded',
   byHand:'No return for this period: entered by hand, with no balance from when it began',
   covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,
