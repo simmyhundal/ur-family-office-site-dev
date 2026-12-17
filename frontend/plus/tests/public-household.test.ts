@@ -54,7 +54,7 @@ test('public household runs all three shared tabs and changes benchmark, period 
   const plan=[...account.options].find(o=>/^Acme stock plan · Fidelity Stock Plan Services$/.test(o.textContent!))!;
   account.value=plan.value;account.dispatchEvent(new w.Event('change',{bubbles:true}));
   await until(()=>/Acme Corp is \d+\.\d% of Alex & Sam’s money, on top of the paycheck from it/.test(details.querySelector('.details-solo')!.textContent!));
-  assert.match(details.querySelector('.details-solo')!.textContent!,/same cash flows/);
+  assert.doesNotMatch(details.querySelector('.details-solo')!.textContent!,/same cash flows/);
   w.UFOBridge.navigate('next');const next=w.document.getElementById('react-next')!;
   await until(()=>!next.hidden);
   // What if… opens looking ahead (issue 463); the history replay and its portfolio picker are under Looking back.
@@ -101,6 +101,8 @@ test('dev review opens the actual published page with the family selection intac
  try{
   const doc=dom.window.document;
   await until(()=>!!doc.querySelector('.wr-bar'));
+  doc.querySelectorAll<HTMLButtonElement>('.review-top .pt')[1].click();
+  await until(()=>/Real estate/.test(doc.querySelector('.wr-bars')?.textContent??''));
   const classes=data.family.views['par+you'].windows['5y'].by_class;
   assert.equal(doc.querySelectorAll('.wr-bar').length,Object.keys(classes).length);
   assert.match(doc.querySelector('.wr-bar')!.textContent!,/Real estate/);
@@ -110,9 +112,9 @@ test('dev review opens the actual published page with the family selection intac
   doc.querySelector<HTMLButtonElement>('.review-top .pt')!.click();
   await until(()=>!doc.querySelector('.wr-find')?.textContent?.includes('Employer stock'));
   dom.window.UFOBridge.navigate('details');
-  await until(()=>!!doc.querySelector('#react-details .account-name'));
-  assert.deepEqual([...doc.querySelectorAll('#react-details .account-name')].map(b=>b.textContent),['Mom & Dad’s investment accounts']);
-  assert.match(doc.querySelector('#react-details .details-solo')!.textContent!,/Mom & Dad/);
+  await until(()=>!!doc.querySelector('#react-details .details-table')?.textContent?.includes('Group total'));
+  assert.equal(doc.querySelector('#react-details .account-name'),null);
+  assert.match(doc.querySelector('#react-details .details-table')!.textContent!,/Mom & Dad’s investment accounts/);
   dom.window.UFOBridge.navigate('next');
   await until(()=>!!doc.querySelector('#react-next .review-choice'));
  }finally{dom.window.close();}

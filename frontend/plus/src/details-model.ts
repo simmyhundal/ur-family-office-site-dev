@@ -84,3 +84,20 @@ export function trailsAcrossWindows(e:Entity,benchmark:string,base:string){
   return s?.excess!=null&&s.excess<-.0005&&s.irr!=null&&s.bench_irr!=null;
  });
 }
+
+/** The risk payload describes the primary household. Never substitute its total for another selection. */
+export function scopedRisk(data:DetailsData,period:PeriodKey,benchmark:string,selected:Entity[],primary:boolean,missingOwners:string[]){
+ const raw=selectedRisk(data,period,benchmark);
+ const valid=(p:RiskPoint|null):p is RiskPoint=>!!p&&Number.isFinite(p.vol)&&Number.isFinite(p.ret)&&p.vol>=0;
+ const primaryRows=(data.entities??[]).filter(e=>e.kind==='account');
+ const labels=new Set(selected.filter(e=>primaryRows.includes(e)&&!e.unreconciled&&!e.history_incomplete&&!e.error).map(e=>e.label));
+ const accounts=raw.accounts.filter(p=>labels.has(p.label)&&valid(p));
+ const missing=[...missingOwners,...selected.filter(e=>!accounts.some(p=>p.label===e.label)).map(e=>e.label)];
+ const excluded=raw.excluded.filter(q=>q[2]==='account'&&labels.has(q[0]));
+ const total=data.entities?.find(e=>e.groupKind==='all');
+ const complete=primary&&selected.length>0&&!missing.length&&!excluded.length&&!total?.excluded?.length&&
+  selected.length===primaryRows.length&&(raw.portfolio?.accounts==null||raw.portfolio.accounts===selected.length);
+ const portfolio=complete&&valid(raw.portfolio)?raw.portfolio:null;
+ const reference=(accounts.length||portfolio)&&valid(raw.benchmark)?raw.benchmark:null;
+ return {accounts,portfolio,benchmark:reference,excluded,missing};
+}

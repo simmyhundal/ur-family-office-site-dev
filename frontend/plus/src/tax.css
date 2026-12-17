@@ -46,9 +46,6 @@ svg [data-def]{outline:none}
 .wi-ba span{color:var(--ink-3);font-weight:400;font-size:.7em}
 .wi-ba b{color:var(--tx-ord);font-weight:700}
 .wi-delta{font-size:14px;color:var(--up);font-weight:650}
-.wi-bar{position:relative;height:10px;background:var(--surface-2);margin:12px 0 6px}
-.wi-bar i{position:absolute;left:0;top:0;bottom:0;background:var(--tx-ord);transition:width .25s}
-.wi-bar u{position:absolute;top:0;bottom:0;background:repeating-linear-gradient(135deg,var(--up) 0 3px,transparent 3px 6px);transition:left .25s,width .25s}
 .wi-list{border-top:1px solid var(--ink)}
 .wi-list .wi-hd{display:grid;grid-template-columns:32px minmax(0,1fr) 92px 92px;gap:8px;padding:8px 0;border-bottom:1px solid var(--ink);font-size:11.5px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}
 .wi-list .wi-hd span:nth-child(n+3){text-align:right}
@@ -58,7 +55,6 @@ svg [data-def]{outline:none}
 .wi-list .num.save{color:var(--up)}
 .wi-list .num.zero{color:var(--ink-3);font-weight:500;font-size:13px}
 .wi-list .wi-nm{display:block;font-weight:650}
-.plus-ui .wi-warn{grid-column:2/-1;margin:2px 0 0;font-size:13px;padding:8px 10px}
 @media (max-width:560px){
  .wi-list .wi-hd{grid-template-columns:28px minmax(0,1fr) 84px}
  .wi-list .wi-hd span:nth-child(3){display:none}
@@ -83,8 +79,6 @@ svg [data-def]{outline:none}
 .sw-pale{box-shadow:inset 0 0 0 1px var(--tx-lt)}
 .plus-ui .gains th:nth-child(n+2),.plus-ui .gains td:nth-child(n+2){text-align:right}
 .plus-ui .gains thead th{white-space:normal}
-.plus-ui .hv-save{margin:8px 0}
-.plus-ui .gains .hv-keep{display:block;text-align:left;font-weight:400;font-size:13px;line-height:1.35;color:var(--ink-3);margin-top:3px;white-space:normal}
 .plus-ui .gains thead th:last-child{min-width:96px}
 @media (max-width:560px){.plus-ui .gains th:nth-child(2),.plus-ui .gains td:nth-child(2){display:none}.plus-ui .gains thead th:last-child{min-width:0}}
 .plus-ui .gains tfoot td,.plus-ui .gains tfoot th{font-weight:700;border-top:1px solid var(--ink);border-bottom:0}
@@ -115,29 +109,12 @@ svg [data-def]{outline:none}
 .room-mk span.r{left:auto;right:6px}
 .room-mk.up span{top:-18px}.room-mk.down span{bottom:-18px}
 .room-key{margin-top:4px}
-.plus-ui .room-warn{font-size:14px}.plus-ui .room-warn b{color:var(--warn)}
 
 .tax2 .ui-gate{display:grid;grid-template-columns:minmax(0,1fr);gap:56px}
 /* Overview money map: a kind in the middle column opens its breakdown (issue 550). No tooltip; pointer, underline and focus ring show it is clickable. */
 .sk .sk-kind{cursor:pointer;outline:none}.sk .sk-kind .sk-hit{fill:transparent}
 .sk .sk-kind:hover .sk-name{text-decoration:underline}
 .sk .sk-kind:focus-visible .sk-hit{stroke:var(--accent);stroke-width:2;rx:6}
-
-/* Issue 762: the broker checklist. The tick column is narrow; printing shows only the checklist, plain black on white. */
-.plus-ui .gains .hv-tick{width:44px;text-align:center}
-.plus-ui .gains .hv-tick input{width:20px;height:20px;accent-color:var(--accent)}
-.plus-ui .hv-checklist .hv-acct{margin-top:14px}
-.plus-ui .hv-checklist .hv-acct-h{font-size:15px;font-weight:700;margin:0 0 6px}
-.plus-ui .hv-checklist .hv-acct-h small{display:block;font-weight:400;font-size:13px;color:var(--ink-3)}
-.plus-ui .hv-checklist .hv-stops{margin-top:14px}
-.plus-ui .hv-checklist .hv-stops ul{margin:0;padding-left:20px;font-size:14px;line-height:1.5}
-.plus-ui .hv-checklist .hv-print{margin-top:12px}
-@media print{
- body.print-checklist *{visibility:hidden}
- body.print-checklist .hv-checklist,body.print-checklist .hv-checklist *{visibility:visible;color:#000;background:#fff;box-shadow:none}
- body.print-checklist .hv-checklist{position:absolute;left:0;top:0;width:100%;border:0}
- body.print-checklist .hv-checklist .hv-print{display:none}
-}
 
 .plus-ui .tax2 .roth-check{
  display:grid;gap:14px;grid-template-columns:minmax(0,1fr);

@@ -30,3 +30,4 @@ export function headline(r: Result): string;
 export function line(a: Result, b?: Result): string;
 export function compare(a: Result, b: Result): string;
 export function money(x: number): string;
+export function lineSeries(c: Projection): { points: { t: number; convert: number; keep: number }[]; paid: string; convertEnd: number; keepBeforeTax: number; keepEnd: number; alt: string };

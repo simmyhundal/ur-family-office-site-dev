@@ -55,7 +55,7 @@ export function familyOf(d:unknown):FamilyData|undefined{
 
 export const usd=(n:number)=>(n<0?'−':'')+'$'+Math.abs(Math.round(n)).toLocaleString('en-US');
 export const usdM=(n:number)=>Math.abs(n)>=1e6?'$'+(n/1e6).toFixed(2)+' million':usd(n);
-export const usdK=(n:number)=>{const a=Math.abs(n);return a>=1e6?'$'+(n/1e6).toFixed(2)+'M':a>=1e3?'$'+Math.round(n/1e3)+'K':usd(n);};
+export const usdK=(n:number)=>{const a=Math.abs(n);return a>=999500?'$'+(n/1e6).toFixed(2)+'M':a>=1e3?'$'+Math.round(n/1e3)+'K':usd(n);};
 export const pct=(r:number)=>(r<0?'−':'')+Math.abs(r*100).toFixed(1)+'%';
 export const words=(s:string)=>s.trim().split(/\s+/).filter(Boolean).length;
 

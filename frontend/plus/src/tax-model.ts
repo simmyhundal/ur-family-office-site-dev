@@ -39,7 +39,6 @@ export type TaxData={
  disclaimer:string;
 };
 export const MISSING_BASIS='cost basis not in your export';
-export const FOOTER='Estimates from your exports. Information, not tax advice. UFO never sells anything.';
 /** "+$1,200" / "−$300" / "—" for a missing figure. Whole dollars. */
 export function signedMoney(v:number|null|undefined){
  if(v==null||!Number.isFinite(v))return '—';
@@ -72,11 +71,21 @@ export const LTT=tables.LTT as Record<Status,[number,number]>;
 export const STD=tables.STD;
 export function federalRates({status,pay}:Rate){
  const taxable=Math.max(0,pay-STD[status]),[low,high]=LTT[status];
- return {ordinary:ordRateAt(status,taxable),federal:taxable < low ? 0 : taxable < high ? .15 : .20};
+ return {ordinary:pay>STD[status]?ordRateAt(status,taxable):0,federal:taxable < low ? 0 : taxable < high ? .15 : .20};
+}
+/** What a sale needs beyond the rates on pay: the year's brackets and the room left before the 3.8% tax, so the sale's own gain counts. */
+export function saleRoom({status,pay}:Rate){
+ const [low,high]=LTT[status];
+ return {niitRoom:Math.max(0,NIIT_AT[status]-pay),brackets:{base:pay-STD[status],ord:tables.ORD[status] as [number|null,number][],low,high}};
+}
+/** The same for a sale today, on top of this year's other investment income, so Decisions and Taxes agree. */
+export function saleRoomToday(r:Rate,inv:Income){
+ const B=scenario(r.status,r.pay,inv),{niitRoom,brackets}=saleRoom(r);
+ return {niitRoom:Math.max(0,niitRoom-(B.ordInv+B.pref)),brackets:{...brackets,base:brackets.base+inv.ordinaryDividends,year:{short:inv.shortTerm,long:inv.longTerm,carried:inv.longCarried??0,qualified:inv.qualifiedDividends}}};
 }
 export const LOSS_CAP=3000;
 export type Slice=[rate:number,amount:number];
-export type Income={shortTerm:number;ordinaryDividends:number;longTerm:number;qualifiedDividends:number};
+export type Income={shortTerm:number;ordinaryDividends:number;longTerm:number;qualifiedDividends:number;/** The part of `longTerm` that is a loss carried in from earlier years, when there is one. */longCarried?:number};
 
 /** Ordinary income fills the brackets from $0: the slices of `amt` that sit on top of `base`. */
 export function ordSlices(st:Status,base:number,amt:number):Slice[]{
@@ -90,7 +99,7 @@ export function ltSlices(st:Status,base:number,amt:number):Slice[]{
  return ([[0,Math.min(top,a)-base],[.15,Math.min(top,b)-Math.max(base,a)],[.20,top-Math.max(base,b)]] as Slice[]).filter(x=>x[1]>0.5);
 }
 export const taxOf=(sl:Slice[])=>sl.reduce((t,[r,x])=>t+r*x,0);
-export type Scenario={ordInv:number;payT:number;ordBase:number;ordAmt:number;oS:Slice[];pref:number;lS:Slice[];tax:number;loss:number;ded:number;carry:number;ordTop:number;top:number};
+export type Scenario={ordInv:number;payT:number;ordBase:number;ordAmt:number;oS:Slice[];pref:number;lS:Slice[];regularTax:number;niit:number;tax:number;loss:number;ded:number;carry:number;ordTop:number;top:number;/** Standard deduction pay did not use: what it covered of ordinary and long-term income, and what is still left. */freeOrd:number;freePref:number;left:number};
 /** One tax-year estimate. stL/ltL: losses realized by sales; extraLT: extra long-term gains (selling everything).
  * Losses net short against long first; then at most $3,000 comes off other income and the rest carries forward. extraST (issue 683): extra short-term gains, taxed as ordinary income.
  * The investment tax is the tax with investments minus the tax on pay alone. */
@@ -100,10 +109,13 @@ export function scenario(st:Status,pay:number,inv:Income,stL=0,ltL=0,extraLT=0,e
  if(nST<0&&nLT>0){nLT+=nST;nST=0;}else if(nLT<0&&nST>0){nST+=nLT;nLT=0;}
  if(nST<0){loss-=nST;nST=0;} if(nLT<0){loss-=nLT;nLT=0;}
  const ded=Math.min(loss,LOSS_CAP),carry=loss-ded;
- const ordInv=nST+inv.ordinaryDividends-ded,ordBase=Math.max(0,payT+Math.min(0,ordInv)),ordAmt=Math.max(0,ordInv);
- const oS=ordSlices(st,ordBase,ordAmt),pref=nLT+inv.qualifiedDividends,lS=ltSlices(st,ordBase+ordAmt,pref);
- const tax=taxOf(ordSlices(st,0,ordBase))-taxOf(ordSlices(st,0,payT))+taxOf(oS)+taxOf(lS);
- return {ordInv,payT,ordBase,ordAmt,oS,pref,lS,tax,loss,ded,carry,ordTop:ordBase+ordAmt,top:ordBase+ordAmt+pref};
+ // `net` is pay less the standard deduction. Below zero, the unused deduction covers ordinary investment income first, then long-term.
+ const net=pay-STD[st],ordInv=nST+inv.ordinaryDividends-ded,ordBase=Math.max(0,net+Math.min(0,ordInv)),ordTop=Math.max(0,net+ordInv),ordAmt=Math.max(0,ordTop-ordBase);
+ const pref=nLT+inv.qualifiedDividends,top=Math.max(0,net+ordInv+pref),freeOrd=Math.max(0,ordInv)-ordAmt,freePref=pref-(top-ordTop),left=Math.max(0,-(net+ordInv+pref));
+ const oS=ordSlices(st,ordBase,ordAmt),lS=ltSlices(st,ordTop,top-ordTop);
+ const regularTax=taxOf(ordSlices(st,0,ordBase))-taxOf(ordSlices(st,0,payT))+taxOf(oS)+taxOf(lS);
+ const niit=niitOf(st,pay,inv,stL-extraST,ltL-extraLT);
+ return {ordInv,payT,ordBase,ordAmt,oS,pref,lS,regularTax,niit,tax:regularTax+niit,loss,ded,carry,ordTop,top,freeOrd,freePref,left};
 }
 export const ordRateAt=(st:Status,x:number)=>ORD[st].find(([t])=>x<t)![1];
 export const pct=(r:number)=>`${Math.round(r*100)}%`;
@@ -112,14 +124,15 @@ export const words2=(sl:Slice[])=>[...new Set(sl.map(x=>pct(x[0])))].join(' to '
 /** The four income kinds when all are available; null when any is missing. */
 export function incomeOf(i?:Investment):Income|null{
  if(!i||i.shortTerm==null||i.ordinaryDividends==null||i.longTerm==null||i.qualifiedDividends==null)return null;
- return {shortTerm:i.shortTerm,ordinaryDividends:i.ordinaryDividends,longTerm:i.longTerm,qualifiedDividends:i.qualifiedDividends};
+ const carry=i.harvest?.carryover??i.carryover;
+ return {shortTerm:i.shortTerm-(carry?.shortTerm??0),ordinaryDividends:i.ordinaryDividends,longTerm:i.longTerm-(carry?.longTerm??0),qualifiedDividends:i.qualifiedDividends,...(carry?.longTerm?{longCarried:carry.longTerm}:{})};
 }
 
 export type Rate={status:Status;pay:number};
 export const RATE_KEY='ufo.plus.tax.rate';
 export function parseRate(raw:string|null|undefined):Rate|null{
  if(!raw)return null;
- try{const r=JSON.parse(raw);if(STATUSES.some(s=>s.value===r?.status)&&Number.isFinite(r?.pay)&&r.pay>0)return {status:r.status,pay:Math.round(r.pay)};}catch{/* ignore */}
+ try{const r=JSON.parse(raw);if(STATUSES.some(s=>s.value===r?.status)&&Number.isFinite(r?.pay)&&r.pay>=0)return {status:r.status,pay:Math.round(r.pay)};}catch{/* ignore */}
  return null;
 }
 
@@ -130,14 +143,15 @@ export type Flow={group:Group;income:number;tax:number};
 export type Source={k:SrcKey;name:string;kind:Kind;income:number;tax:number;sub:string;flows:Flow[]};
 const SRC:{k:SrcKey;name:string;kind:Kind}[]=[{k:'st',name:'Short-term gains',kind:'ord'},{k:'od',name:'Ordinary dividends',kind:'ord'},{k:'lt',name:'Long-term gains',kind:'lt'},{k:'qd',name:'Qualified dividends',kind:'lt'}];
 export type Computed={base:Scenario;total:number;groups:Group[];sources:Source[]};
-/** Splits the base scenario into tax-by-source-by-rate (the Sankey). Band width is tax dollars, so sources add up to the total. */
+/** Splits the base scenario into tax-by-source-by-rate (the Sankey). Bands show regular tax. The surtax is calculated once on net investment income. */
 export function compute(r:Rate,inv:Income):Computed{
  const B=scenario(r.status,r.pay,inv),total=B.tax;
  const groups:Group[]=[...B.oS.map(([rate,x],n)=>({g:`o${n}`,kind:'ord' as Kind,rate,income:x,tax:0,label:`${pct(rate)} ordinary rate`})),
-  ...B.lS.map(([rate,x],n)=>({g:`l${n}`,kind:'lt' as Kind,rate,income:x,tax:0,label:`${pct(rate)} long-term rate`}))];
+  ...B.lS.map(([rate,x],n)=>({g:`l${n}`,kind:'lt' as Kind,rate,income:x,tax:0,label:`${pct(rate)} long-term rate`})),
+  ...([['o','ord',B.freeOrd],['l','lt',B.freePref]] as [string,Kind,number][]).filter(x=>x[2]>.5).map(([k,kind,income])=>({g:`${k}free`,kind,rate:0,income,tax:0,label:'Standard deduction'}))];
  const amount={st:inv.shortTerm,od:inv.ordinaryDividends,lt:inv.longTerm,qd:inv.qualifiedDividends};
  const sources=SRC.map(s=>{
-  const income=amount[s.k],pool=s.kind==='ord'?B.ordAmt:B.pref,flows:Flow[]=[];
+  const income=amount[s.k],pool=s.kind==='ord'?B.ordAmt+B.freeOrd:B.pref,flows:Flow[]=[];
   groups.filter(G=>G.kind===s.kind).forEach(G=>{const x=pool>0?G.income*income/pool:0,t=x*G.rate;flows.push({group:G,income:x,tax:t});G.tax+=t;});
   const tax=flows.reduce((a,f)=>a+f.tax,0);
   const sub=flows.length===1?`${dollars(income)} × ${pct(flows[0].group.rate)}`:flows.length?`${dollars(income)} at ${flows.map(f=>pct(f.group.rate)).join(' and ')}`:dollars(income);
@@ -165,9 +179,8 @@ export function niitOf(st:Status,pay:number,inv:Income,stL=0,ltL=0):number{
 }
 /** Incremental federal liability relative to pay alone, with sales included in investment income. */
 export function saleTaxEstimate(r:Rate,inv:Income,long=0,short=0){
- const sold={...inv,longTerm:inv.longTerm+long,shortTerm:inv.shortTerm+short};
- const niit=niitOf(r.status,r.pay,sold);
- return {niit,total:scenario(r.status,r.pay,sold).tax+niit};
+ const {niit,tax}=scenario(r.status,r.pay,inv,0,0,long,short);
+ return {niit,total:tax};
 }
 /** `saved` is the federal tax this year (ordinary and long-term brackets plus the 3.8% tax) that realizing `lots` would remove, on top of any loss carried over from earlier years;
  * `niit` is the part of it from the 3.8% tax. Lots a wash sale would disallow count for nothing. Losses cancel gains of the same term first, then the other term, then up to $3,000 of other income; the rest carries forward (no saving this year). */
@@ -175,8 +188,7 @@ export type Saving={saved:number;niit:number;carryForward:number};
 export function harvestSaving(r:Rate,inv:Income,lots:LossLot[],carry?:{shortTerm:number;longTerm:number}|null):Saving{
  const cs=carry?.shortTerm??0,cl=carry?.longTerm??0,ls=cs+sumLoss(lots,'st'),ll=cl+sumLoss(lots,'lt');
  const a=scenario(r.status,r.pay,inv,cs,cl),b=scenario(r.status,r.pay,inv,ls,ll);
- const na=niitOf(r.status,r.pay,inv,cs,cl),nb=niitOf(r.status,r.pay,inv,ls,ll);
- return {saved:Math.max(0,a.tax+na-b.tax-nb),niit:Math.max(0,na-nb),carryForward:Math.max(0,b.carry-a.carry)};
+ return {saved:Math.max(0,a.tax-b.tax),niit:Math.max(0,a.niit-b.niit),carryForward:Math.max(0,b.carry-a.carry)};
 }
 
 // ---- Take-to-your-broker checklist (issue 762): the lots the member ticked, per account, with the trade-date deadline and the do-not-buy dates. Read-only: no orders. ----

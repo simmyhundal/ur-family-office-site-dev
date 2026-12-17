@@ -77,10 +77,11 @@ test('no numbered "Exhibit N" labels anywhere in the Plus styles',async()=>{
 });
 
 // First-visit confusions (issue 547) on Details. Invented figures.
-test('Details: benchmark (i) and IRR (i); no covered-dates line',()=>{
+test('Details: explain IRR once beside the account exhibit and retain the benchmark definition',()=>{
  const html=renderToStaticMarkup(React.createElement(Details,{data:{...base,benchmarkHolds:{IDX:'About 3,600 invented companies.'},overview:{value:200,irr:.1,accounts:1,as_of:'2026-11-14',months:['2020-01-01','2026-11-14'],values:[100,200],estimated:[false,false],missing:[],statements:[],benchmarks:{}},entities:[{...entity,windows:{...entity.windows,'1y':{...stats,open:'2025-11-14',thru:'2026-11-14'}}}]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
  assert.match(html,/data-def-title="Index"[^>]*data-def-body="About 3,600 invented companies\."/);
- assert.ok((html.match(/data-def-body="Your yearly return, counting when money went in and out\./g)??[]).length>=2,'IRR (i) on the table header and the account exhibit');
+ assert.equal((html.match(/data-def-body="Your yearly return, counting when money went in and out\./g)??[]).length,1);
+ assert.match(html,/Excess IRR .*same cash flows/);
  assert.doesNotMatch(html,/Covers /,'no "Covers" dates: the chart axis shows the range (issue 678)');
  assert.doesNotMatch(renderToStaticMarkup(React.createElement(Details,{data:{...base,overview:null,entities:[entity]} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop})),/invented companies/);
 });
@@ -88,11 +89,13 @@ test('Details: benchmark (i) and IRR (i); no covered-dates line',()=>{
 // Chart text polish (issue 678): fewer words on the page, the detail in Fine print.
 test('Details risk chart: short axis title, source and estimated said once in Fine print, no "Covers" on the table',()=>{
  const pt={label:'IDX',kind:'benchmark',vol:.1,ret:.08,sharpe:.5};
- const data={...base,entities:[entity],risk:{'1y':{points:[{...pt,label:'Example account',kind:'account'}],left_off:[],bm:{IDX:pt}}},estimatedPortfolioRisk:{'1y':{point:{label:'Your portfolio',kind:'all',vol:.2,ret:.1,sharpe:.4,estimated:true,accounts:2},benchmarks:{IDX:{...pt,sharpe:.6}}}}};
+ const data={...base,entities:[entity],risk:{'1y':{points:[{...pt,label:'Example account',kind:'account'}],left_off:[],bm:{IDX:pt}}},estimatedPortfolioRisk:{'1y':{point:{label:'Your portfolio',kind:'all',vol:.2,ret:.1,sharpe:.4,estimated:true,accounts:1},benchmarks:{IDX:{...pt,sharpe:.6}}}}};
  const render=(period:string)=>renderToStaticMarkup(React.createElement(Details,{data:data as never,benchmark:'IDX',period,onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
  const h=render('1y');
  assert.match(h,/<text class="ui-axis-title"[^>]*text-anchor="middle"[^>]*>Return \/ year<\/text>/);assert.doesNotMatch(h,/Time-weighted return \/ year/);
  assert.match(h,/<h3>Portfolio Sharpe<\/h3>/);assert.doesNotMatch(h,/Portfolio Sharpe · estimated|Interpolated balances can understate/);
+ assert.match(h,/Your Sharpe ratio was 0.2 lower than IDX’s/);
+ assert.match(h,/role="button" aria-label="Example account: return .*volatility .*Sharpe 0.50"/);
  const fine=h.slice(h.indexOf('Fine print'));
  assert.match(fine,/Source: <\/span>monthly values rebuilt from your account histories; IDX month-end prices\./);
  assert.match(fine,/Estimated: .*interpolated balances can understate risk/);
@@ -144,4 +147,28 @@ test('repeated underperformance requires all three selected benchmark windows',(
  assert.ok(trailsAcrossWindows(e,'IDX','IDX'));
  assert.ok(!trailsAcrossWindows(e,'ALT','IDX'));
  assert.ok(!trailsAcrossWindows({...e,unreconciled:true},'IDX','IDX'));
+});
+
+test('Investments withholds incomplete risk, respects owner selection and exposes every overlapping point',()=>{
+ const point={label:entity.label,kind:'account',vol:.1,ret:.08,sharpe:.5};
+ const family={...fam,assets:[],people:[fam.people[0],{...fam.people[1],accts:3}],
+  investment_accounts:[{...entity,type:'fund',owner:'par',label:'Family funds'}]};
+ const render=(you:boolean,par:boolean,sharpe:number|null=.5,count=1)=>{
+  const data={...base,family,entities:[entity],risk:{'1y':{points:[point,{...point,label:'Combined',kind:'all',sharpe,accounts:count}],left_off:[],bm:{IDX:{...point,label:'IDX',kind:'benchmark'}}}}};
+  return renderToStaticMarkup(React.createElement(Details,{data:data as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop,sel:{on:{you,par}},setSel:noop}));
+ };
+ const both=render(true,true);
+ assert.match(both,/Missing comparable monthly history for Family funds/);
+ assert.doesNotMatch(both,/Portfolio Sharpe|Your Sharpe ratio|value="Family funds"/);
+ const parents=render(false,true);
+ assert.match(parents,/Group total/);
+ assert.match(parents,/Whose money to show/);
+ assert.doesNotMatch(parents,/Example account|data-point=|Portfolio Sharpe|account-name/);
+ const primary=render(true,false);
+ assert.doesNotMatch(primary,/Family funds/);
+ assert.match(primary,/Your Sharpe ratio matched IDX’s/);
+ assert.equal(primary.match(/ui-point-readout/g)?.length,3);
+ assert.match(render(true,false,.65),/0.15 higher than IDX’s/);
+ assert.match(render(true,false,null),/Sharpe comparison unavailable/);
+ assert.match(render(true,false,.7,2),/Combined risk is unavailable/);
 });

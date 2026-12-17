@@ -1,10 +1,12 @@
-import {DollarPlot,Insight} from './ui/Evidence';
+import {Insight} from './ui/Evidence';
+import {BandChart,type Band} from './ui/charts';
+import {COPY} from './copy';
 import {useState} from 'react';
 import {Card,CheckRow,Disclosure,MetricPair,NumberField,SelectField,SliderField,StatusMessage,Takeaway} from './ui/components';
 import {Info} from './ui/definitions';
 import {money,percent} from './ui/format';
 import {scenario,type Income,type Rate,type TaxData,type PretaxAccount} from './tax-model';
-import {barLayout,barScale,breakEvenLine,convert,convertOrKeep,compare,gainsLine,snapPoints,taxedPart,verdict,
+import {barLayout,barScale,breakEvenLine,convert,convertOrKeep,compare,gainsLine,snapPoints,taxedPart,verdict,lineSeries,
  BASIS_TIP,EXAMPLE_WITHDRAW_RATE,NEXT_YEAR,THIS_YEAR,WITHDRAW_TIP,CONSIDER,CHECKLIST} from '../../../site/js/roth-model.mjs';
 
 type Accounts=NonNullable<TaxData['roth']>;
@@ -47,6 +49,9 @@ function Conversion({data,account,rate,inv}:Props&{account:PretaxAccount}){
  const result=convertOrKeep({amount,taxed:input.taxed,tax,years,growth:growth/100,withdrawRate:withdraw/100,fromOutside:outside});
  const chart=barLayout(now,barScale(convert({...input,amount:max,taxed:max*share,year:THIS_YEAR,ordinary:income})));
  const end=Number(THIS_YEAR)+years;
+ // The public Roth tool's own lines (C11), on the shared chart: a tax bill is a vertical step at its date, as on every sale chart.
+ const line=lineSeries(result),flat=(v:number)=>({lo:v,mid:v,hi:v}),path=(k:'convert'|'keep')=>line.points.map((p,i,all)=>i<all.length-1?p[k]:k==='keep'?line.keepEnd:line.convertEnd);
+ const band=(key:'convert'|'keep',label:string,role:Band['role'],before:NonNullable<Band['before']>):Band=>({key,label,role,lo:path(key),mid:path(key),hi:path(key),before});
  return <>
   {account.kind==='401k'&&<p className="ui-caption">Assumes a fully pre-tax plan that allows a rollover. Check eligibility with your plan.</p>}
   {!owner&&<p className="ui-caption">Owner unknown. Only this account is included in the IRA estimate.</p>}
@@ -57,10 +62,11 @@ function Conversion({data,account,rate,inv}:Props&{account:PretaxAccount}){
   {!inv&&<CheckRow title="Use my income and gains estimates below" detail="Investment history is incomplete. Review the assumptions before comparing." checked={confirmed} onChange={setConfirmed}/>}
   {confirmed&&amount>0?<>
    <div aria-live="polite"><Takeaway>{verdict(result,end)}</Takeaway></div>
-   <DollarPlot label={`After tax in ${end}`} rows={[
-    {name:'Convert',value:result.convertValue,role:'proposal'},
-    {name:'Keep',value:result.keepValue,role:'portfolio'}
+   <BandChart years={line.points.map(p=>Number(THIS_YEAR)+p.t)} highlight="convert" label={line.alt} bands={[
+    band('convert','Convert','proposal',outside||tax<1?{}:{0:flat(amount)}),
+    band('keep','Keep','portfolio',line.keepBeforeTax-line.keepEnd<1?{}:{[line.points.length-1]:flat(line.keepBeforeTax)})
    ]}/>
+   <p className="ui-caption">{COPY.roth.events(tax,outside,line.keepBeforeTax-line.keepEnd,end)}</p>
    <Insight>{breakEvenLine(result)} Compare withdrawal rates under Edit assumptions and verify IRA basis before deciding.</Insight>
    <p className="ui-caption">At {percent(growth/100)} growth for {years} years and {percent(withdraw/100)} tax at withdrawal. {outside?'Keeping includes the invested tax savings. No tax credit assumed on losses.':'Tax comes out of the conversion. Any early withdrawal penalty is excluded.'}</p>
    <div><strong>{money(tax)} estimated tax in {THIS_YEAR}</strong> · {percent(now.effective)} of the conversion</div>

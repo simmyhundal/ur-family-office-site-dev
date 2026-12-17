@@ -21,8 +21,9 @@ declare global {interface Window {
 function Pilot(){
   const [state,setState]=useState(()=>window.UFOBridge.snapshot());
   // Whose money to show (issues 332, 462): one selection for Overview and Details; default the whole family.
-  const [sel,setSel]=useState<Selection>(()=>({on:Object.fromEntries(((state.data as unknown as {family?:FamilyData}).family?.people??[]).map(p=>[p.id,true]))}));
   const review=document.documentElement.hasAttribute('data-family-review');
+  // In the family layout the first visit shows the primary household alone; relatives opt in (A01).
+  const [sel,setSel]=useState<Selection>(()=>({on:Object.fromEntries(((state.data as unknown as {family?:FamilyData}).family?.people??[]).map((p,i)=>[p.id,!review||i===0]))}));
   const [choice,setChoice]=useState<Scenario>();
   const explore=(scenario:Scenario)=>{setChoice(scenario);if(state.tab!=='next')window.UFOBridge.navigate('next');};
   const taxData=(state.data as ReviewData).tax;
@@ -55,11 +56,11 @@ function Pilot(){
     {tip&&createPortal(tip,document.body)}
     <Overview {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
     {family&&familyData&&createPortal(<Family data={familyData} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}
-    {tax&&createPortal(<Tax key={visits.tax??0} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>,tax)}
+    {tax&&createPortal(<Tax key={visits.tax??0} owner={(state.data as {family?:{people?:{sub?:string}[]}}|undefined)?.family?.people?.[0]?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>,tax)}
     {details&&createPortal(<Details {...props} explore={review?explore:undefined}/>,details)}
     {next&&createPortal(decisionPage
-      ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} explore={explore}/>
-      :<NextSteps scenario={choice} onReset={()=>setChoice(undefined)} key={visits.next??0} blank data={state.data}
+      ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} setSel={setSel} explore={explore}/>
+      :<NextSteps sel={review?sel:undefined} scenario={choice} onReset={()=>setChoice(undefined)} key={visits.next??0} blank data={state.data}
         benchmark={state.benchmark} onBenchmark={props.onBenchmark} onNavigate={props.onNavigate}/>,next)}
   </>;
 }

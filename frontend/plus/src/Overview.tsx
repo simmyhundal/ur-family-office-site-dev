@@ -12,6 +12,7 @@ import {MoneyMapCard} from './Family';
 import {money,percent,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
 import type {Sources} from './types';
+import {COPY} from './copy';
 import {SinceStartCard} from './SinceStart';
 import {doNothingLine,startInView,clampToStart,lastValue,oldHolds,OLD_KEY} from './since-model';
 type Names={family:string;plus:string};
@@ -127,7 +128,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  }} w={review} years={years??[]} fam={fam}/>
  <Findings key={'findings-'+scope} data={data} sel={sel} navigate={onNavigate}/>
  <Disclosure title="What if we’d invested in an index?">{exhibit}</Disclosure>
- {since&&<Disclosure title={example?'Did changing the portfolio help? · Separate sample':'How has your portfolio done since you started using UFO?'}><SinceStartCard since={since} sampleExpanded={example}/></Disclosure>}
+ {since&&<Disclosure title={example?COPY.overview.sinceExample:COPY.overview.since}>{example&&<p className="ui-caption">{COPY.overview.sinceExampleNote}</p>}<SinceStartCard since={since} sampleExpanded={example}/></Disclosure>}
  <Disclosure title="Explore the family balance sheet"><MoneyMapCard className="overview-map" data={fam} sel={sel}/></Disclosure>
  </>:<>
  {explore&&<FamilyReview data={data} sel={sel} period={sharedPeriod} benchmark={benchmark} explore={explore} navigate={onNavigate}/>}
@@ -140,7 +141,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  {view.sources&&review&&<Disclosure title="Where your money came from"><SourcesRows s={review.current?.sources??view.sources}/></Disclosure>}
  {view.sources&&!review&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage><SourcesRows s={view.sources}/></Card>}
  <Disclosure variant="card" title="Fine print">{explore&&<><p>Historical returns are before tax unless labeled otherwise. Transfers between your own accounts net out in combined performance.</p>
-  <p>Returns and net additions exclude rent saved and forgone pay. The information buttons show their economic effect. Additions include vested stock at vesting value. The largest gain or loss is measured in dollars after net additions.</p>
+  <p>Returns and net additions exclude rent saved and forgone pay. The information buttons show their economic effect. Additions include vested stock at vesting value. The largest gain or loss is measured in dollars after net additions. {COPY.overview.stockFine}</p>
   <p>The index comparison uses the same opening balance and payments for all selected assets, including home equity where applicable. Risk and housing needs can differ. The gap is the difference between the two return rates in percentage points. Results include estimates.</p></>}<p>Periods under a year are cumulative; longer ones are annualized. {!explore&&'The benchmark gets the same opening balance and payments.'} IRR {old||view.annualized?'a year':'for the period'}. Short purple dashes: estimated or reconstructed history.</p><SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {old?`${since!.label}: your holdings on ${formatDate(since!.started_on,'day')} kept as they were`:`${benchmark} month-end prices with dividends reinvested`}.</SourceLine>{sharpe!=null&&<p>Sharpe: from {wholeLine?'the line’s':'the investment accounts’'} monthly values against 3-month Treasury bills; it needs at least 12 months.{wholeLine&&' The business is drawn as straight lines between year ends, so its swings are understated and the Sharpe looks better than it would with real prices.'}</p>}{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{since?.short_history&&since.note&&<p>{since.note}</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. {fam?.invented===false?'Each bank balance, home and business counts from the first date it is known, never earlier, as money put in that day; the comparison gets the same money on the same dates.':'Bank balances have no history, so each is held flat (0% return).'}</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
  </CardStack>;
 }

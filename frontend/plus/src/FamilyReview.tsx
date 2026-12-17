@@ -1,11 +1,11 @@
 import {useState} from 'react';
-import {Card,SelectField} from './ui/components';
-import {comparisonTone,formatDate,money,periodWords} from './ui/format';
+import {Card,CardStack,PageHeader,PeopleToggles,SelectField} from './ui/components';
+import {comparisonTone,money,periodWords} from './ui/format';
 import {selectedStats,type DetailsData} from './details-model';
 import {familyOf,amounts,people,sum,type Selection} from './family-model';
 import {portfolios,type NextData} from './next-model';
-import {compute,incomeOf,type TaxData} from './tax-model';
-import type {WhatIfData,WhatIfAsset} from './whatif-model';
+import {type TaxData} from './tax-model';
+import type {WhatIfData} from './whatif-model';
 import {HOME,RES,demoWhatIfMixes} from './WhatIf';
 import {isPublicDemo} from './ui/demo';
 
@@ -25,9 +25,9 @@ export function marketFor(data:ReviewData,benchmark:string){
  return available.find(m=>m.key==='fixed:'+benchmark+'-100')??available.find(m=>m.key==='fixed:SPY-100');
 }
 
-export function ReviewLink({title,detail,action,onClick}:{title:string;detail:string;action:string;onClick():void}){
+export function ReviewLink({title,detail,action,onClick}:{title:string;detail?:string;action:string;onClick():void}){
  return <button className="review-link" type="button" onClick={onClick}>
-  <strong>{title}</strong><span>{detail}</span><b>{action} <span aria-hidden="true">→</span></b>
+  <strong>{title}</strong>{detail&&<span>{detail}</span>}<b>{action} <span aria-hidden="true">→</span></b>
  </button>;
 }
 
@@ -54,8 +54,7 @@ export function FamilyReview({data,sel,benchmark,period,explore,navigate}:{
  const total=totals.reduce((n,x)=>n+sum(x),0),property=totals.reduce((n,x)=>n+x.re,0);
  const assets=reviewAssets(data,sel);
  const real=assets.find(a=>a.buy||a.kind==='commercial'||a.kind==='rental')??assets.find(a=>a.kind==='home'||a.kind==='business');
- const tax=data.tax,inv=incomeOf(tax?.investment);
- const estimate=tax?.sampleRate&&inv?compute(tax.sampleRate,inv).total:null;
+ const tax=data.tax;
  const showAccounts=include&&accounts.length>0;
  const showDecision=real&&data.nextSteps;
  const suggested=real?.buy?HOME:real?.kind==='home'||real?.kind==='business'?marketFor(data,benchmark)?.key??RES:RES;
@@ -70,47 +69,45 @@ export function FamilyReview({data,sel,benchmark,period,explore,navigate}:{
    {showDecision&&<ReviewLink title={real.buy?'Rent or buy a first home?':real.kind!=='business'&&total>0&&property>0?Math.round(100*property/total)+'% of assets in real estate':'Keep or sell '+real.name+'?'}
     detail={[real.owner,real.name].filter(Boolean).join(' · ')}
     action={real.buy?'Compare housing costs':'Compare keeping vs. selling'} onClick={()=>explore({id:real.id,dest:suggested})}/>}
-   {showTax&&<ReviewLink title={estimate!=null?money(estimate)+' in estimated investment tax':'Review investment taxes'}
-    detail={owner+' · '+(estimate!=null?'Federal · sample income':'Taxable accounts')}
+   {showTax&&<ReviewLink title="Review investment taxes" detail={owner}
     action="Explore tax scenarios" onClick={()=>navigate('tax')}/>}
   </div>
  </Card>;
 }
 
-function DecisionChoice({title,assets,dest,explore,primary}:{
- title:string;assets:WhatIfAsset[];dest:string;explore:Explore;primary?:string;
-}){
- const [id,setId]=useState('');
- const asset=assets.find(a=>a.id===id)??assets[0];
- if(!asset)return null;
- const owner=(a:WhatIfAsset)=>a.owner&&a.owner!=='You'?a.owner:primary;
- return <div className="review-choice">
-  <span className="evidence-label">{dest===HOME?'Housing':dest===RES?'Rental income':asset.kind==='account'?'Portfolio mix':'Unlock equity'}</span>
-  <h3>{title}</h3>
-  <p className="ui-caption">{dest===HOME?'Compare a down payment with investing while you rent.':dest===RES?'Weigh rent and borrowing costs against tying up equity in a property.':asset.kind==='account'?'Compare the same starting dollars after a change in holdings.':'Compare keeping the income stream with investing the sale proceeds.'}</p>
-  <SelectField label={asset.kind==='account'?'Investment account':'Starting asset'} value={asset.id} onChange={setId}
-   options={assets.map(a=>({value:a.id,label:[a.name,owner(a)].filter(Boolean).join(' · ')}))}/>
-  <p className="ui-caption">{money(asset.value-asset.loan)} {asset.loan?'in equity':'current value'}</p>
-  <button type="button" className="review-link" aria-label={'Compare outcomes for '+asset.name+' · '+title}
-   onClick={()=>explore({id:asset.id,dest})}>Compare outcomes <span aria-hidden="true">→</span></button>
- </div>;
-}
+const startingPoints=[
+ {key:'liquid',title:'Stocks & funds',example:'Brokerage and retirement accounts',icon:'M3 20h18M4 15l6-6 4 4 7-9M15 4h6v6'},
+ {key:'property',title:'Property & businesses',example:'Homes, rentals and private companies',icon:'M2 11L12 3l10 8M5 9v12h14V9M10 21v-7h4v7'},
+] as const;
 
-export function Decisions({data,sel,benchmark,explore}:{data:ReviewData;sel?:Selection;benchmark:string;explore:Explore}){
+export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;sel?:Selection;setSel?(f:(s:Selection)=>Selection):void;benchmark:string;explore:Explore}){
  const market=marketFor(data,benchmark),assets=reviewAssets(data,sel);
- const fund=market&&Object.keys(market.weights)[0];
- const groups=[
-  {title:'Would renting or buying cost less?',assets:assets.filter(a=>a.buy),dest:HOME},
-  {title:'Keep the property or buy a rental?',assets:assets.filter(a=>['commercial','rental','home'].includes(a.kind)),dest:RES},
-  {title:'Keep the current mix or switch to '+fund+'?',assets:assets.filter(a=>a.kind==='account'),dest:market?.key},
-  {title:'Sell a property or business and invest in '+fund+'?',assets:assets.filter(a=>!a.buy&&a.kind!=='account'&&a.kind!=='cash'),dest:market?.key},
-  {title:'Move invested money into a rental?',assets:assets.filter(a=>a.kind==='account'&&!a.sheltered&&!a.growth.startsWith('stock:')),dest:RES},
- ].filter(group=>group.assets.length&&group.dest);
- return <Card className="family-review review-decisions">
-  <h2>Which decision are you weighing?</h2>
-  <p className="ui-caption">Compare estimated after-tax outcomes from {formatDate(data.overview?.as_of,'day')}. Change the time horizon, growth rates or costs to see what matters.</p>
-  {groups.length?<div className="review-grid">{groups.map(group=><DecisionChoice key={group.title}
-    title={group.title} assets={group.assets} dest={group.dest!} primary={familyOf(data)?.people[0]?.sub} explore={explore}/>)}</div>
-   :<p>No scenarios for this selection. Change who’s included on Overview.</p>}
- </Card>;
+ const [group,setGroup]=useState(''),[id,setId]=useState(''),[choice,setChoice]=useState('');
+ const eligible=(key:string)=>assets.filter(a=>key==='liquid'?a.kind==='account'&&!a.buy:a.buy||!['cash','account'].includes(a.kind));
+ const items=eligible(group),asset=items.find(a=>a.id===id)??items[0];
+ const owner=familyOf(data)?.people[0]?.sub;
+ const options=asset?.buy?[{value:HOME,label:'Rent or buy a home'}]:[
+  ...(market?[{value:market.key,label:'Invest in '+Object.keys(market.weights)[0]}]:[]),
+  ...(!asset?.sheltered&&!asset?.growth.startsWith('stock:')&&asset?.kind!=='business'?[{value:RES,label:'Buy a rental property'}]:[]),
+ ];
+ const dest=options.find(o=>o.value===choice)?.value??options[0]?.value;
+ const available=startingPoints.filter(x=>eligible(x.key).length);
+ const fam=familyOf(data),toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
+ return <CardStack><PageHeader title="Decisions"/>
+ {fam&&sel&&setSel&&fam.people.length>1&&<div className="review-top"><PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/></div>}
+ <Card className="family-review review-decisions">
+  <h2>What are you considering changing?</h2>
+  {available.length?<div className="review-grid">{available.map(x=>
+   <button type="button" key={x.key} className="review-choice" aria-pressed={x.key===group} onClick={()=>{setGroup(x.key);setId('');setChoice('');}}>
+    <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={x.icon}/></svg>
+    <strong>{x.title}</strong><span>{x.example}</span>
+   </button>)}</div>:<p>No scenarios for this selection. Add someone above.</p>}
+  {group&&asset&&<div className="review-config">
+   <SelectField label={group==='liquid'?'Investment account':'Starting asset'} value={asset.id} onChange={v=>{setId(v);setChoice('');}}
+     options={items.map(a=>({value:a.id,label:[a.name,a.owner&&a.owner!=='You'?a.owner:owner].filter(Boolean).join(' · ')}))}/>
+   <p className="ui-caption">{money(asset.value-asset.loan)} {asset.loan?'in equity':'current value'}</p>
+   {dest?<><SelectField label="Compare with" options={options} value={dest} onChange={setChoice}/>
+   <button type="button" className="review-link" onClick={()=>explore({id:asset.id,dest})}>Review assumptions <span aria-hidden="true">→</span></button></>:<p>No comparable alternative available.</p>}
+  </div>}
+ </Card></CardStack>;
 }

@@ -4,6 +4,8 @@ import {useState} from 'react';
 import {AdoptionTracking} from './AdoptionTracking';
 import {WhatIf,WHATIF_FINE_PRINT,demoWhatIfMixes} from './WhatIf';
 import {isPublicDemo} from './ui/demo';
+import {reviewAssets,type ReviewData} from './FamilyReview';
+import type {Selection} from './family-model';
 import type {WhatIfData,WhatIfAsset} from './whatif-model';
 import {ChoiceGate,GhostOutput} from './ui/ChoiceGate';
 import {Card,CardHeader,CardStack,PageHeader,SplitLayout,SelectField,CheckRow,Disclosure,StatusMessage,DataTable,AllocationBreakdown,Metric,MetricPair,ComparisonSummary,DataCoverage} from './ui/components';
@@ -118,18 +120,20 @@ function Replay({n,mix,chosen,accounts}:{n:NextPayload;mix?:Mix;chosen:string[];
 // Last confirmed choice, kept for this session only (module memory; never saved to disk).
 let remembered:{pick:string;chosen:string[]}|null=null;
 
-export function NextSteps({data,benchmark,initial,blank,scenario,onReset}:{scenario?:import('./FamilyReview').Scenario;onReset?():void;data:NextData;initial?:{pick:string;chosen:string[]};blank?:boolean;onNavigate?(tab:string):void;benchmark?:string;onBenchmark?(symbol:string):void}){
+export function NextSteps({data,benchmark,initial,blank,scenario,onReset,sel}:{sel?:Selection;scenario?:import('./FamilyReview').Scenario;onReset?():void;data:NextData;initial?:{pick:string;chosen:string[]};blank?:boolean;onNavigate?(tab:string):void;benchmark?:string;onBenchmark?(symbol:string):void}){
  const n=data.nextSteps,list=portfolios(n),accounts=n?.accounts??[];
  const start=initial??(blank?null:remembered),ok=start&&list.some(m=>m.key===start.pick)?start:null;
  const [pick,setPick]=useState(scenario?.dest??ok?.pick??''),[chosen,setChosen]=useState<string[]>(ok?.chosen.filter(id=>accounts.some(a=>a.id===id))??[]),[confirmed,setConfirmed]=useState(!!ok);
- const {whatif,tax}=data as NextData&{whatif?:WhatIfData;tax?:import("./tax-model").TaxData};
+ const {whatif:all,tax}=data as NextData&{whatif?:WhatIfData;tax?:import("./tax-model").TaxData};
+ // Only what the selected people own can be sold here; the asset the decision opened with always stays.
+ const mine=all&&sel?reviewAssets(data as ReviewData,sel):all?.assets,whatif=all&&mine?{...all,assets:all.assets.filter(a=>mine.includes(a)||a.id===scenario?.id)}:all;
  // WHAT IF ANALYSIS (issue 463): one destination dropdown for the page (`pick`: a portfolio, or residential real estate),
  // and one toggle. Looking back shows the history replay below; looking ahead shows the forward ranges and stress tests.
- const [mode,setMode]=useState<'back'|'ahead'>('ahead'),[shown,setShown]=useState(!!scenario);
+ const [mode,setMode]=useState<'back'|'ahead'>('ahead'),[shown,setShown]=useState(false);
  // The Fine print's Cash flow (issue 494) is drawn by the What if card into this slot.
  const [flowSlot,setFlowSlot]=useState<HTMLElement|null>(null);
  const onAsset=(a:WhatIfAsset)=>{if(a.kind==='account'){const acct=a.id.replace(/^account-/,'');if(accounts.some(x=>x.id===acct))setChosen([acct]);}};
- const card=whatif?<WhatIf primaryOwner={(data as {family?:{people?:{sub?:string}[]}}).family?.people?.[0]?.sub} sampleRate={tax?.sampleRate} initialAsset={scenario?.id} data={whatif} mixes={isPublicDemo(data)?demoWhatIfMixes(list):list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} flowSlot={flowSlot} bench={data}/>:null;
+ const card=whatif?<WhatIf primaryOwner={(data as {family?:{people?:{sub?:string}[]}}).family?.people?.[0]?.sub} sampleRate={tax?.sampleRate} investment={tax?.investment} initialAsset={scenario?.id} data={whatif} mixes={isPublicDemo(data)?demoWhatIfMixes(list):list} dest={pick} onDest={v=>{setPick(v);setConfirmed(false);}} mode={mode} onMode={setMode} onAsset={onAsset} shown={shown} onShow={()=>setShown(true)} onStale={()=>setShown(false)} flowSlot={flowSlot} bench={data}/>:null;
  // Looking ahead's Fine print is part of its outputs: hidden until "Show results" (issue 495).
  const fine=!whatif||mode==='back'||shown;
  if(!n&&!whatif)return null;
