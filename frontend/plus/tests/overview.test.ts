@@ -219,21 +219,16 @@ test('an account under a year old shows its return so far, never a yearly rate',
  const old={label:'IRA',kind:'account',start:'2024-04-01',as_of:'2026-11-30',windows:{inception:stats}} as never;
  assert.equal(selectedStats(old,'all','SPY','SPY')!.irr,.343);
 });
-test('a return withheld for missing activity names the account and both dates',async()=>{
+test('a return withheld for missing activity names the account and the dates to download',async()=>{
  const {withheldNote}=await import('../src/details-model');
- const note=withheldNote({withheld:true,activity_gap:[{label:'Joint brokerage',through:'2026-11-24',balance:'2026-12-14'}]} as never);
- assert.match(note,/Joint brokerage has a balance from .*14.* but activity only to .*24/);
+ const note=withheldNote({withheld:true,activity_gap:[{label:'Joint brokerage',between:[['2026-11-24','2026-12-14'],['2026-12-15','2026-12-15']]}]} as never);
+ assert.match(note,/Joint brokerage: .*24.* to .*14.*, .*15/);assert.match(note,/Download all activity for those dates, with no filter/);
 });
 
 test('money the activity does not explain is never shown as a gain',()=>{
  const s={opening:1000,deposits:100,withdrawals:0,gain:5050,value:6150,parts:[]};
  const w={...({start:'2025-12-14',end:'2026-12-14',annualized:true,irr:null,value:6150,months:['2025-12-14','2026-12-14'],values:[1000,6150],estimated:[true,true],benchmarks:{}}),sources:s,withheld:true,
-  activity_gap:[{label:'Rollover IRA',through:'2026-11-24',balance:'2026-12-14'}]} as never;
+  activity_gap:[{label:'Rollover IRA',between:[['2026-11-24','2026-12-14']]}]} as never;
  const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:()=>{}}));
- assert.doesNotMatch(html,/5,050/);assert.match(html,/Recorded additions/);assert.match(html,/Rollover IRA has a balance from/);assert.doesNotMatch(html,/still shows the return/);
-});
-test('activity that runs to the balance date but does not add up says so',async()=>{
- const {withheldNote}=await import('../src/details-model');
- const note=withheldNote({withheld:true,activity_gap:[{label:'Rollover IRA',through:'2026-12-14',balance:'2026-12-14'}]} as never);
- assert.match(note,/Rollover IRA’s activity does not add up to its balance/);assert.doesNotMatch(note,/only to/);
+ assert.doesNotMatch(html,/5,050/);assert.match(html,/Recorded additions/);assert.match(html,/Rollover IRA: /);assert.doesNotMatch(html,/still shows the return/);
 });
