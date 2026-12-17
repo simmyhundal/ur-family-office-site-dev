@@ -4,7 +4,7 @@
 export type PretaxAccount={id:string;label:string;owner?:string|null;balance:number;kind:'ira'|'401k'|'annuity'};
 export type TaxAccount={id:string;label:string;value:number;nonMarket:boolean};
 export type TaxGroup={key:'taxable'|'deferred'|'free';label:string;meaning:string;value:number;share:number;accounts:TaxAccount[]};
-/** `shortGain` (issue 683; vested company shares only): the part of `gain` from lots held a year or less, which a sale today taxes at the ordinary rate. Missing for a fund, whose lots are taken as held over a year. */
+/** `shortGain` (issue 683): the part of `gain` from lots held a year or less, which a sale today taxes at the ordinary rate. Missing when every lot is long-term or its purchase date is unknown. */
 /** One open lot (issue 757), rebuilt from the activity history; a null date or cost means the history does not say (never guessed). `term` is as of today. */
 export type OpenLot={acquired:string|null;quantity:number;cost:number|null;value:number|null;gain:number|null;term:'st'|'lt'|'unknown'};
 /** `term` is 'st', 'lt', 'mixed' or 'unknown'. `lots` are estimated from the activity history (or the broker's closed lots); `lotsNote` says what is missing. */

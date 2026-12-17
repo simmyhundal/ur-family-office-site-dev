@@ -1,3 +1,4 @@
+import {withheldNote} from './details-model';
 import {COPY} from './copy';
 import {Info} from './ui/definitions';
 import {useState,type ReactNode} from 'react';
@@ -70,7 +71,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':(w.annualized?'a year':'for the period')+(w.current?', to '+formatDate(w.end,'day'):'')}</small></div>
    {w.current&&!w.withheld&&<p>{COPY.returns.stopped(formatDate(w.end,'day'),formatDate(w.current.end,'day'),w.current.waiting_for??[])}</p>}
-   {w.withheld&&<p>{COPY.returns.withheld(w.withheld_for??[])}</p>}
+   {w.withheld&&<p>{withheldNote(w)}</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
    <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}
     <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>

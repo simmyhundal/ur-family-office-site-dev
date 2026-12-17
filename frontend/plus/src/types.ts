@@ -21,6 +21,8 @@ export type OverviewWindow = {
   withheld?: boolean;
   /** The accounts without that value. */
   withheld_for?: string[];
+  /** Why it is withheld, when a balance is newer than the activity and the activity does not explain it. */
+  activity_gap?: {label:string;through:string;balance:string}[];
   /** Sharpe of the whole line, only on a real household's family views (src/ufo/family.py window_sharpe); null when the window is too short. */
   sharpe?: number | null;
   months: string[]; values: number[]; estimated: boolean[];

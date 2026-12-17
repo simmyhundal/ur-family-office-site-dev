@@ -1,4 +1,9 @@
-import type { DashboardData, PeriodKey } from './types';
+import type { DashboardData, OverviewWindow, PeriodKey } from './types';
+import {COPY} from './copy';
+import {formatDate} from './ui/format';
+
+/** Why a household return is not shown, in words. */
+export const withheldNote=(w:OverviewWindow)=>w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,through:formatDate(g.through,'day'),balance:formatDate(g.balance,'day')}))):COPY.returns.withheld(w.withheld_for??[]);
 
 export type ChartData = { months: string[]; values: number[]; bench: number[]; estimated?: boolean[] };
 export type Stats = {
@@ -31,8 +36,16 @@ export function selectedStats(entity: Entity, period: PeriodKey, benchmark: stri
   const raw=entity.windows?.[key];
   const base=raw&&entity.unreconciled?{...raw,chart:undefined}:raw&&key==='inception'&&!raw.chart&&entity.months&&entity.values?{...raw,chart:{months:entity.months,values:entity.values,bench:entity.bench??[],estimated:entity.estimated}}:raw;
   if (!base) return null;
+  const days=key==='inception'&&!base.cum&&entity.start&&entity.as_of?(Date.parse(entity.as_of)-Date.parse(entity.start))/864e5:365;
+  const picked=againstBenchmark(base,entity,key,benchmark,defaultBenchmark);
+  if(days>=365||days<=0)return picked;
+  // An account under a year old shows its return so far, never a yearly rate (decision 0011).
+  const soFar=(r:number|null)=>r==null||r<=-1?r:(1+r)**(days/365)-1,irr=soFar(picked.irr),bench=soFar(picked.bench_irr);
+  return {...picked,irr,bench_irr:bench,excess:irr!=null&&bench!=null?irr-bench:null,twr:picked.twr==null?picked.twr:soFar(picked.twr),cum:true};
+}
+function againstBenchmark(base:Stats,entity:Entity,key:string,benchmark:string,defaultBenchmark:string):Stats{
   if (benchmark === defaultBenchmark) return base;
-  const alt = entity.bm?.[benchmark]?.[period === 'all' ? 'inception' : period];
+  const alt = entity.bm?.[benchmark]?.[key as PeriodKey];
   // Missing alternate figures remain unavailable; never reuse the default comparison.
   return alt ? { ...base, bench_irr: alt.bench_irr, excess: alt.excess, bench_end: alt.bench_end,
     chart: base.chart ? { ...base.chart, bench: alt.bench } : base.chart } :

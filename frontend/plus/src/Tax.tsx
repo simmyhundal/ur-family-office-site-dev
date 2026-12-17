@@ -19,7 +19,7 @@ const DEFS:Record<string,[string,string]>={
  qd:['Qualified dividends','Most stock-fund dividends, if you held the shares more than 60 days around the payout. Taxed at the lower long-term rate.'],
  wash:['Wash sale','A purchase of substantially identical securities within 30 days before or after a loss sale can disallow the loss. Check other accounts, including a spouse’s accounts, IRAs and reinvested dividends. The model excludes the entire flagged lot.'],
  ltcg:['Long-term capital gains tax','What you’d owe if you sold today and every lot had been held over a year, with the gains added on top of this year’s income. A loss lowers it.'],
- cgt:['Capital gains tax','What you’d owe if you sold today, with the gains added on top of this year’s income. Funds are taken as held over a year. Company shares are taxed lot by lot: held a year or less at your ordinary rate, longer at the long-term rate. A loss lowers it.'],
+ cgt:['Capital gains tax','What you’d owe if you sold today, with the gains added on top of this year’s income. Shares held a year or less are taxed at your ordinary rate, longer at the long-term rate. Shares with no purchase date in your files count as long-term. A loss lowers it.'],
  taxable:['Taxable','Brokerage accounts. Gains, dividends and interest are taxed the year they happen.'],
  deferred:['Tax-deferred','Traditional IRAs and 401(k)s. No yearly tax; withdrawals are taxed as income.'],
  free:['Tax-free','Roth accounts. No yearly tax, and qualified withdrawals are not taxed.'],
@@ -140,7 +140,7 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  const rows=[...by.values()].sort((a,b)=>b.value-a.value);
  if(!rows.length)return <Card data-label="Selling everything"><Takeaway>No gains or losses to show yet</Takeaway><StatusMessage kind="missing">No taxable account with cost basis in a positions file. {missing.size>0&&'Check basis for '+[...missing].join(', ')+'.'}</StatusMessage></Card>;
  const G=rows.reduce((a,x)=>a+x.gain,0),V=rows.reduce((a,x)=>a+x.value,0);
- // Vested company shares (issue 683) are taxed lot by lot: the part of the gain from lots held a year or less is short-term, the rest long-term; funds are taken as long-term.
+ // Vested company shares (issue 683) are taxed lot by lot: the part of the gain from lots held a year or less is short-term, the rest long-term. Funds too, where the files give purchase dates.
  const S=rows.reduce((a,x)=>a+x.short,0),L=G-S,base=inv?saleTaxEstimate(r,inv).total:0;
  const extra=inv?saleTaxEstimate(r,inv,L,S).total-base:null,longOnly=inv?saleTaxEstimate(r,inv,L).total-base:null;
  const head=extra==null?`Your unrealized ${G>=0?'gains':'losses'} come to about ${dollars(Math.abs(G))}`:extra>=0.5?`Selling everything today would add about ${dollars(extra)} of tax`:'Selling everything today would add no federal tax';
@@ -150,7 +150,7 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
  const change=inv&&chosen?saleTaxEstimate(r,inv,chosen.gain-chosen.short,chosen.short).total-base:extra;
  return <Card data-label="Selling everything"><Takeaway>{missing.size?head.replace('Selling everything','Selling holdings with known basis'):head}</Takeaway>
   {missing.size>0&&<p className="ui-caption">{`Left out: ${[...missing].join(', ')} (no cost basis).`}</p>}
-  {S!==0&&<p className="ui-caption">{`${dollars(S)} of the ${shortRows} gain is from shares vested within the last year. A sale today taxes that part at your ordinary rate, the rest at the long-term rate.`}</p>}
+  {S>0&&<p className="ui-caption">{`${dollars(S)} of the gain (${shortRows}) is on shares held a year or less. A sale today taxes that part at your ordinary rate, the rest at the long-term rate.`}</p>}
   {change!=null&&<>
    <SelectField label="Model a sale" value={chosen?.symbol??''} onChange={setSymbol}
     options={[{value:'',label:'All holdings with known basis'},...rows.map(x=>({value:x.symbol,label:x.symbol}))]}/>
@@ -159,7 +159,7 @@ function SellAll({r,inv,data}:{r:Rate;inv:Income|null;data:TaxData}){
      {name:'Before sale',value:base,role:'portfolio'},
      {name:'After selling '+(chosen?.symbol??'included holdings'),value:base+change,role:'proposal'}
     ]}/>
-    <Insight><strong>{Math.abs(change)<.5?'No estimated change':dollars(Math.abs(change))+(change>0?' more':' less')} this year</strong> · {dollars(chosen?.value??V)} in proceeds before costs. Verify basis and holding dates, especially shares nearing long-term treatment. Funds assume long-term gains. This sale is modeled separately from selected losses.</Insight>
+    <Insight><strong>{Math.abs(change)<.5?'No estimated change':dollars(Math.abs(change))+(change>0?' more':' less')} this year</strong> · {dollars(chosen?.value??V)} in proceeds before costs. Verify basis and holding dates, especially shares nearing long-term treatment. Shares with no purchase date in your files count as long-term. This sale is modeled separately from selected losses.</Insight>
    </div>
   </>}
   <Disclosure title="All holdings and allocated tax">
@@ -226,7 +226,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
   <li><b>Selling everything</b><ul>
    <li>{`Cost basis from your latest Positions export${pos?`, ${formatDate(pos,'day')}`:''}. A holding with no basis is left out, never guessed.`}</li>
    <li>The tax column assumes every fund lot was held over a year, with the gains added on top of this year's income.</li>
-   {data.gains.accounts.some(a=>a.holdings.some(h=>h.shortGain!=null))&&<li>Vested company shares: each lot's cost is its value when it vested, already taxed as pay, so only the rise since is a gain. Lots held a year or less are taxed at your ordinary rate, the rest at the long-term rate. The same figures as the Company stock card.</li>}
+   {data.gains.accounts.some(a=>a.holdings.some(h=>h.shortGain!=null&&!h.lots))&&<li>Vested company shares: each lot's cost is its value when it vested, already taxed as pay, so only the rise since is a gain. Lots held a year or less are taxed at your ordinary rate, the rest at the long-term rate. The same figures as the Company stock card.</li>}
    <li>Nothing is taxed until you sell.</li></ul></li>
   <li><b>Realized gains and lots</b><ul>
    <li>A sale counts as Fidelity’s own closed lot when its Realized Gain/Loss download is in your history folder. Otherwise it is rebuilt first in first out from your activity history, which may not match the lots you chose to sell.</li>

@@ -2,7 +2,7 @@ import {DollarPlot,Insight} from './ui/Evidence';
 import {useState,type ReactNode} from 'react';
 import {accountMatch,marketFor,ReviewLink,type Explore,type ReviewData} from './FamilyReview';
 import {BenchmarkInfo,Info} from './ui/definitions';
-import {earnings,trailsAcrossWindows,scopedRisk,type Entity,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
+import {withheldNote,earnings,trailsAcrossWindows,scopedRisk,type Entity,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
 import {COPY} from './copy';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
@@ -113,7 +113,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
    <strong>{money(earned.value)}</strong>
    <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData?.current&&', to '+formatDate(windowData.end,'day')}</p>
    {windowData?.current&&!windowData.withheld&&<p>{COPY.returns.stopped(formatDate(windowData.end,'day'),formatDate(windowData.current.end,'day'),windowData.current.waiting_for??[])}</p>}
-   {windowData?.withheld&&<p>{COPY.returns.withheld(windowData.withheld_for??[])}</p>}
+   {windowData?.withheld&&<p>{withheldNote(windowData)}</p>}
    <p className="ui-caption">Before tax · {formatDate(earned.start)} to {formatDate(windowData?.end)}. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
   </div>
   {earned.best&&earned.worst?<DollarPlot label="Largest gains and losses" rows={[

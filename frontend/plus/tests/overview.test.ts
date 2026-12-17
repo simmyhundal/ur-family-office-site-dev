@@ -209,3 +209,18 @@ test('a withheld period names the account, and returns that stop early carry the
  const none=show({...w,irr:null,withheld:true,withheld_for:['Typed 401(k)']});
  assert.match(none,/Typed 401\(k\) has no reliable balance/);assert.doesNotMatch(none,/Investments earned|Returns stop/);
 });
+
+test('an account under a year old shows its return so far, never a yearly rate',async()=>{
+ const {selectedStats}=await import('../src/details-model');
+ const stats={value:1,irr:.343,bench_irr:.063,excess:.28,bench_end:1,twr:null,sharpe:null,dd:null};
+ const young={label:'401(k)',kind:'account',start:'2026-04-01',as_of:'2026-11-30',windows:{inception:stats}} as never;
+ const shown=selectedStats(young,'inception','SPY','SPY')!,part=243/365;
+ assert.equal(shown.cum,true);assert.ok(Math.abs(shown.irr!-(1.343**part-1))<1e-9);assert.ok(Math.abs(shown.excess!-(1.343**part-1.063**part))<1e-9);
+ const old={label:'IRA',kind:'account',start:'2024-04-01',as_of:'2026-11-30',windows:{inception:stats}} as never;
+ assert.equal(selectedStats(old,'all','SPY','SPY')!.irr,.343);
+});
+test('a return withheld for missing activity names the account and both dates',async()=>{
+ const {withheldNote}=await import('../src/details-model');
+ const note=withheldNote({withheld:true,activity_gap:[{label:'Joint brokerage',through:'2026-11-24',balance:'2026-12-14'}]} as never);
+ assert.match(note,/Joint brokerage has a balance from .*14.* but activity only to .*24/);
+});

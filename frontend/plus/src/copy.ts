@@ -9,6 +9,7 @@ export const COPY={
  returns:{
   stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
   withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
+  missing:(gaps:{label:string;through:string;balance:string}[])=>`No return yet: ${gaps.map(g=>`${g.label} has a balance from ${g.balance} but activity only to ${g.through}`).join('; ')}, and that leaves money unexplained. Download the activity again through the balance date and add it.`,
   byHand:'No return for this period: entered by hand, with no balance from when it began',
   covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,
  },
