@@ -88,7 +88,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  // Freshness sits beside each account's name (a quiet caption: where the value came from and its date; a Stale tag past 35 days).
  const fresh=(label:string)=>freshnessFor(data.balances,label);
  const caption=(e:Entity,s:ReturnType<typeof selectedStats>)=>{
-  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.by_hand?COPY.returns.byHand:'Not enough history for this period'):e.stale&&period!=='inception'&&period!=='all'&&s.open&&s.thru?COPY.returns.covers(formatDate(s.open,'day'),formatDate(s.thru,'day')):'',f=fresh(e.label);
+  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.no_opening?.includes(period)?COPY.returns.byHand:'Not enough history for this period'):e.stale&&period!=='inception'&&period!=='all'&&s.open&&s.thru?COPY.returns.covers(formatDate(s.open,'day'),formatDate(s.thru,'day')):'',f=fresh(e.label);
   return [problem,f&&`${f.source} · as of ${asOfWords(f.asOf,f.today)}`].filter(Boolean).join(' · ');
  };
  const key=period==='all'?'inception':period;

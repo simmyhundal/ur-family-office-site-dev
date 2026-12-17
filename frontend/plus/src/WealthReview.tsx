@@ -72,7 +72,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
    {w.current&&!w.withheld&&<p>{COPY.returns.stopped(formatDate(w.end,'day'),formatDate(w.current.end,'day'),w.current.waiting_for??[])}</p>}
    {w.withheld&&<p>{COPY.returns.withheld(w.withheld_for??[])}</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
-   <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'} · </>:null}
+   <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}
     <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>
    <div className="wr-bars">
     <div className="wr-bar-head" aria-hidden="true"><span>Asset class</span><span>Balance</span><span>Return</span></div>
