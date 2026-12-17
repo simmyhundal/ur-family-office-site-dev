@@ -62,6 +62,8 @@ export function infoTip(id, text) {
   const btn = el("button", { type: "button", class: "rt-info", "aria-describedby": `tip-${id}`, "aria-expanded": "false", "aria-label": "What is this?" }, "i");
   const tip = el("span", { class: "rt-tip", id: `tip-${id}`, role: "tooltip" }, text);
   btn.addEventListener("click", () => { const open = btn.getAttribute("aria-expanded") !== "true"; btn.setAttribute("aria-expanded", String(open)); tip.classList.toggle("open", open); });
+  // the note floats over the page, so a tap anywhere else puts it away
+  document.addEventListener("pointerdown", (e) => { if (tip.classList.contains("open") && e.target !== btn && !tip.contains(e.target)) { btn.setAttribute("aria-expanded", "false"); tip.classList.remove("open"); } });
   btn.addEventListener("keydown", (e) => { if (e.key === "Escape") { btn.setAttribute("aria-expanded", "false"); tip.classList.remove("open"); } });
   return [btn, tip];
 }

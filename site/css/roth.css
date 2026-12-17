@@ -2,7 +2,8 @@
 .roth .wrap > * + * { margin-top: 20px; }
 .rh-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 8px; padding: 18px clamp(16px, 3vw, 24px); }
 .rh-form > .field, .rh-fields > .field { grid-column: auto; }  /* style.css makes a .field span 2 columns */
-.rh-form > .field:first-child, .rh-form > p { grid-column: 1 / -1; }
+.rh-form > .field:first-child, .rh-form > .rh-wide, .rh-form > p { grid-column: 1 / -1; }
+:root { --later: #0b7285; } @media (prefers-color-scheme: dark) { :root { --later: #4cc3e0; } }  /* the third choice: converting in a later year */
 .rh-form > p { margin: 0; }
 @media (max-width: 559px) { .rh-form { grid-template-columns: minmax(0, 1fr); } }
 .rh-form .seg { flex-wrap: wrap; }
@@ -99,16 +100,21 @@
 .ml-end.convert, .ml-steplab.convert { fill: var(--mix); } .ml-end.keep, .ml-steplab.keep { fill: var(--bench); }
 .ml-ring { fill: var(--bg); stroke-width: 2.5; } .ml-ring.convert { stroke: var(--mix); }
 .ml-step.convert { stroke: var(--mix); }
+.ml-line.wait, .ml-dot.wait, .ml-ring.wait { stroke: var(--later); } .ml-dot.wait, .ml-end.wait, .ml-steplab.wait { fill: var(--later); }
+.rh-legend i.sv-wait { background: var(--later); }
+.ml-line.split, .ml-dot.split, .ml-ring.split { stroke: var(--good); } .ml-dot.split, .ml-end.split, .ml-steplab.split { fill: var(--good); }
+.rh-legend .rt-tip { right: auto; width: max-content; max-width: min(420px, calc(100vw - 48px)); }
+.rh-legend i.sv-split { background: var(--good); }
+.rh-later { margin-top: 22px; }
+#keep-h:has(+ #wait-line:not([hidden])) { margin-bottom: 6px; } #wait-line { margin: 0 0 16px; }
 .ml-steplab { font-size: 12px; font-weight: 650; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 .roth .field .lbl label { display: inline; }
 
 /* Legend under the line chart, one line per piece. The slider sits in the results and is never blurred. */
 .rh-legend { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; }
 .rh-legend i { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; vertical-align: -1px; }
-.rh-legend .rt-tip { margin-top: 6px; }
 .rh-block.blur, .rh-adjust.blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; }
 .rh-amount.rh-block { margin-top: 28px; }
-#f-out .rt-tip { margin-top: 8px; }
 .sv-keep, .rh-legend i.sv-keep { background: var(--bench); }
 .rh-cta .btn { display: inline-block; padding-top: 12px; padding-bottom: 12px; }
 
