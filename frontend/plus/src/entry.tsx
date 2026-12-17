@@ -8,6 +8,9 @@ import {Details} from './Details';
 import {NextSteps} from './NextSteps';
 import {Overview} from './Overview';
 import {Tax} from './Tax';
+import {COPY} from './copy';
+import {PeopleToggles,toggleName,StatusMessage} from './ui/components';
+import {toggleOwner} from './family-model';
 import {Family} from './Family';
 import {useDefinitions} from './ui/definitions';
 import {familyOf,type FamilyData,type Selection} from './family-model';
@@ -20,7 +23,7 @@ declare global {interface Window {
 }}
 function Pilot(){
   const [state,setState]=useState(()=>window.UFOBridge.snapshot());
-  // Whose money to show (issues 332, 462): one selection for Overview and Details; default the whole family.
+  // One household selection for every tab.
   const review=document.documentElement.hasAttribute('data-family-review');
   // In the family layout the first visit shows the primary household alone; relatives opt in (A01).
   const [sel,setSel]=useState<Selection>(()=>({on:Object.fromEntries(((state.data as unknown as {family?:FamilyData}).family?.people??[]).map((p,i)=>[p.id,!review||i===0]))}));
@@ -52,11 +55,19 @@ function Pilot(){
   const next=document.getElementById('react-next'),tax=document.getElementById('react-tax'),family=document.getElementById('react-family');
   const decisionPage=review&&!choice&&!!(state.data as ReviewData).whatif;
   const familyData=familyOf(state.data);
+  const people=familyData?.people??[],primary=people[0];
+  const taxOwner=primary?toggleName(primary):undefined;
+  const multi=people.length>1;
+  const taxSupported=!multi||people.every((person,i)=>!!sel.on[person.id]===(i===0));
   return <>
     {tip&&createPortal(tip,document.body)}
     <Overview {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
     {family&&familyData&&createPortal(<Family data={familyData} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}
-    {tax&&createPortal(<Tax key={visits.tax??0} owner={(state.data as {family?:{people?:{sub?:string}[]}}|undefined)?.family?.people?.[0]?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>,tax)}
+    {tax&&createPortal(<>
+      {multi&&<div className="review-top"><PeopleToggles people={people} on={sel.on} onToggle={id=>setSel(s=>toggleOwner(s,id))}/></div>}
+      {!taxSupported&&primary&&taxOwner?<StatusMessage kind="missing">
+        {COPY.tax.scope(taxOwner)} <button type="button" className="review-link" onClick={()=>setSel({on:Object.fromEntries(people.map(p=>[p.id,p.id===primary.id]))})}>{COPY.tax.switchTo(taxOwner)}</button>
+      </StatusMessage>:<Tax key={visits.tax??0} owner={primary?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>}</>,tax)}
     {details&&createPortal(<Details {...props} explore={review?explore:undefined}/>,details)}
     {next&&createPortal(decisionPage
       ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} setSel={setSel} explore={explore}/>

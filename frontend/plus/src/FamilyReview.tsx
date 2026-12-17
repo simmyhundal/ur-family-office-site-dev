@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Card,CardStack,PageHeader,PeopleToggles,SelectField} from './ui/components';
 import {comparisonTone,money,periodWords} from './ui/format';
 import {selectedStats,type DetailsData} from './details-model';
-import {familyOf,amounts,people,sum,type Selection} from './family-model';
+import {familyOf,amounts,people,sum,toggleOwner,type Selection} from './family-model';
 import {portfolios,type NextData} from './next-model';
 import {type TaxData} from './tax-model';
 import type {WhatIfData} from './whatif-model';
@@ -92,7 +92,7 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
  ];
  const dest=options.find(o=>o.value===choice)?.value??options[0]?.value;
  const available=startingPoints.filter(x=>eligible(x.key).length);
- const fam=familyOf(data),toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
+ const fam=familyOf(data),toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  return <CardStack><PageHeader title="Decisions"/>
  {fam&&sel&&setSel&&fam.people.length>1&&<div className="review-top"><PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/></div>}
  <Card className="family-review review-decisions">

@@ -333,7 +333,7 @@ test("one export button downloads the image, with the toggle beside it and a liv
   assert.match(html, /<button type="button" class="btn" id="share-dl">Download conversion check<\/button>\s*<label class="rh-toggle"><input type="checkbox" id="share-hide" checked> Hide dollar amounts<\/label>/);
   assert.doesNotMatch(html, /share-btn|share-prev|Share as image(?!.*sr-only)/); assert.doesNotMatch(ui, /share-btn|share-prev|sharing\(\)/);
   assert.doesNotMatch(html + ui + readFileSync(new URL("../../site/js/share-image.mjs", import.meta.url), "utf8").split("\n").slice(1).join("\n"), /linkedin/i);
-  assert.match(ui, /download: "roth-conversion-check\.png"/); assert.match(html, /<img id="share-img"/); assert.match(ui, /legendFor\(three \?\? c\)/);  // the legend carries no dollar amounts
+  assert.match(ui, /download: "roth-conversion-check\.png"/); assert.match(html, /<img id="share-img"/); assert.match(ui, /"Roth IRA"\)\);\s*const li = el\("li", \{\}, el\("i", \{ class: "sv-keep" \}\), "Traditional IRA"\);/);  // the legend carries no dollar amounts
 });
 test("the example tax rate at withdrawal is 22%, in the placeholder and as the default before anything is typed", () => {
   assert.equal(EXAMPLE_WITHDRAW_RATE, 0.22);

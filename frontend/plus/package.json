@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "test:household": "node --import tsx --test tests/family-review.test.ts tests/whatif.test.ts",
     "build": "tsc --noEmit && node build.mjs",
     "test": "node --import tsx --test tests/*.test.ts"
   },

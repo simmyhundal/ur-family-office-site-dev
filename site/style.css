@@ -921,9 +921,7 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 button.rt-info { display: inline-grid; place-items: center; width: 22px; height: 22px; min-height: 0; min-width: 0; padding: 0; margin-left: 4px; vertical-align: 1px;
   border-radius: 50%; border: 1.5px solid currentColor; background: none !important; box-shadow: none !important; color: var(--ink-2); font: italic 700 .8rem/1 Georgia, serif; transform: none; }
 button.rt-info:hover, button.rt-info[aria-expanded="true"] { color: var(--accent); }
-/* The one (i) note, made by infoTip in util.mjs. It floats over the page and never pushes anything down. Whatever holds it is the box it opens under. */
-.rt-tip { display: none; position: absolute; z-index: 40; left: 0; right: 0; top: 100%; margin: 6px 0 0; background: var(--ink); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: .88rem; font-weight: 400; line-height: 1.45; text-align: left; max-width: 420px; box-shadow: 0 8px 28px rgba(0, 0, 0, .35); }
-:has(> .rt-tip) { position: relative; }
+.rt-tip { display: none; background: var(--ink); color: var(--bg); padding: 10px 12px; border-radius: 10px; font-size: .88rem; line-height: 1.45; max-width: 420px; }
 .rt-tip.open, .field:has(.rt-info:hover) .rt-tip, .field:has(.rt-info:focus-visible) .rt-tip { display: block; }
 
 /* Founding 10 (plans.json founding, site.json founding_spots_left): a small note in the UFO Family card above its

@@ -44,6 +44,7 @@ class Point(BaseModel):
 class Series(BaseModel):
     symbol: str
     points: list[Point]
+    later_splits: list[tuple[date, float]] = []  # closes reflect splits even after the report end
     _days: list[date] = PrivateAttr(default_factory=list)
     _days_n: int = PrivateAttr(default=-1)
 
@@ -59,7 +60,7 @@ class Series(BaseModel):
         return self.points[i - 1].value if i else None
 
     def splits(self) -> list[tuple[date, float]]:
-        return [(p.day, p.split) for p in self.points if p.split]
+        return [(p.day, p.split) for p in self.points if p.split] + self.later_splits
 
     def close_on_or_before(self, day: date) -> float | None:
         """Last known actual close on or before `day` (falls back to the adjusted value if none was stored)."""
@@ -107,6 +108,8 @@ def parse_yahoo_chart(payload: dict, symbol: str) -> list[Point]:
                  close=float(raw[i]) if i < len(raw) and raw[i] is not None else None,
                  split=splits.get(datetime.fromtimestamp(t, tz=timezone.utc).date()))
            for i, (t, v) in enumerate(zip(stamps, adj)) if v is not None]
+    if splits.keys() - {p.day for p in pts if p.split}:
+        raise PriceError(f"Incomplete prices on a split date for {symbol}.")
     return sorted(pts, key=lambda p: p.day)
 
 
@@ -229,26 +232,34 @@ def _write_csv(path: Path, pts: list[Point]) -> None:
 class PriceStore:
     def __init__(self, cache_dir: Path, client: PriceClient | None = None, today: date | None = None):
         self.dir, self.client, self.today = Path(cache_dir), client, today or date.today()
+        self._refreshed: set[str] = set()
         self.own: dict[str, list[Point]] = {}  # series supplied by an importer from its own files
 
     def add_own(self, series: dict[str, list[Point]]) -> None:
         self.own.update({k.strip().upper(): v for k, v in series.items()})
 
-    def _load(self, name: str, start: date, end: date, fetch) -> list[Point]:
+    def _load(self, name: str, start: date, end: date, fetch, *, market=False) -> list[Point]:
         if name.upper() in self.own:
             return [p for p in self.own[name.upper()] if start <= p.day <= end]
         path = self.dir / f"{name.upper()}.csv"
         have = _read_csv(path) if path.exists() else []
         # The cache is enough when it reaches the requested window; ends within a week of a weekend/holiday count.
         covers = bool(have) and have[0].day <= start + timedelta(days=GAP_DAYS) and have[-1].day >= min(end, self.today) - timedelta(days=GAP_DAYS)
+        if market and have:
+            # A later split changes every older close. Re-fetch the entire cached range
+            # together so we never mix prices expressed in two different share units.
+            covers = covers and (have[-1].day >= self.today or name in self._refreshed)
         if not covers and self.client is not None:
             try:
-                fresh = fetch()
+                fresh = fetch(min(start, have[0].day) if have else start) if market else fetch()
             except PriceError:
                 if not have:
                     raise
                 fresh = []  # offline but something is cached: use it, gaps get reported
             if fresh:
+                if market:
+                    self._refreshed.add(name)
+                    have = []
                 have = sorted({p.day: p for p in have + fresh}.values(), key=lambda p: p.day)
                 _write_csv(path, have)
         elif not covers and not have:
@@ -266,7 +277,10 @@ class PriceStore:
 
     def series(self, symbol: str, start: date, end: date) -> Series:
         sym = symbol.strip().upper()
-        return Series(symbol=sym, points=self._load(sym, start, end, lambda: self.client.fetch(sym, start, end)))
+        through = max(end, self.today)
+        points = self._load(sym, start, through, lambda first: self.client.fetch(sym, first, through), market=True)
+        return Series(symbol=sym, points=[p for p in points if p.day <= end],
+                      later_splits=[(p.day, p.split) for p in points if p.day > end and p.split])
 
     def risk_free(self, start: date, end: date) -> Series:
         return Series(symbol=RISK_FREE_ID, points=self._load(RISK_FREE_ID, start, end, lambda: self.client.fetch_risk_free(start, end)))

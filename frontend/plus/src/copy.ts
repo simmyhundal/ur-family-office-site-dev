@@ -7,10 +7,14 @@ type Decade={name:string;from?:string;to?:string};
 const named=(rows:Decade[])=>rows.filter(r=>r.from&&r.to).map(r=>`${r.name}, ${year(r.from)}–${year(r.to)}`).join('; ');
 export const COPY={
  returns:{
+  wealth:'Selected wealth',
+  accounts:'Investment accounts and vested shares',
+  riskBasis:'Time-weighted returns remove the effect of deposit and withdrawal timing. Account IRRs include it.',
+  riskAxis:'Return / year',
   stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
   withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
   missing:(gaps:{label:string;between:string[];more:boolean}[])=>`No return yet: money went in or out that the activity does not show (${gaps.map(g=>`${g.label}: ${g.between.join(', ')}${g.more?' and later':''}`).join('; ')}). Download all activity for those dates, with no filter, and add it.`,
-  startsLate:(who:{label:string;first:string}[])=>`No return for this period: the activity for ${who.map(a=>`${a.label} starts on ${a.first}`).join('; ')}, but ${who.length===1?'the account is':'these accounts are'} older. Add the earlier activity, or choose Check my numbers in the UFO menu and enter one old statement balance to see returns from that date.`,
+  startsLate:(who:{label:string;first:string}[])=>`No return for this period: the activity for ${who.map(a=>`${a.label} starts on ${a.first}`).join('; ')}, but ${who.length===1?'the account is':'these accounts are'} older. Add the earlier activity, or choose Check my numbers in the main menu and enter one old statement balance to see returns from that date.`,
   unknownGain:'Gain, or money not recorded',
   byHand:'No return for this period: entered by hand, with no balance from when it began',
   covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,
@@ -24,7 +28,7 @@ export const COPY={
   stockTest:(ticker:string)=>`${ticker} price drop test`,
   remaining:'remaining wealth',
   stockFine:'The price drop test changes the company’s share price alone. Everything else holds its value, before tax.',
-  since:'How has your portfolio done since you started using UFO?',
+  since:'How has your portfolio done since you started tracking it?',
   sinceExample:'Did changing a portfolio help?',
   sinceExampleNote:'An example portfolio, not the household above.',
  },
@@ -32,6 +36,13 @@ export const COPY={
   events:(now:number,outside:boolean,later:number,year:number)=>`Convert: ${money(now)} tax today, ${outside?'paid from savings':'taken from the conversion'}. Keep: ${money(later)} tax when you withdraw in ${year}.`,
  },
  decision:{
+  projection:(asset:string,dest:string,gap:number,amount:string,years:number)=>
+   Math.abs(gap)<500?`Keeping ${asset} or switching to ${dest} could end about even in ${years} years`:
+   gap<0?`Keeping ${asset} is projected to leave you ${amount} ahead in ${years} years`:
+   `Switching from ${asset} to ${dest} could add ${amount} in ${years} years`,
+  range:(overlap:boolean)=>overlap?'Projected ranges overlap.':'Projected ranges do not overlap.',
+  shortHistory:'Less than 20 years of shared history.',
+  history:(first:string,last:string)=>`History used for these estimates spans ${first} to ${last}. Changing funds can change the dates.`,
   check:'Check the assumptions',
   property:(home:boolean)=>home?'The home you’d buy':'The property you’d buy',
   propertyHint:'Starting estimates. Replace them with your figures.',
@@ -45,6 +56,8 @@ export const COPY={
   chart:'Lines show what you hold, less loans. Each drop is a sale, after tax and costs.',
  },
  tax:{
+  scope:(name:string)=>`Tax records are available for ${name} only. Select that household to review its taxes.`,
+  switchTo:(name:string)=>`Show only ${name}`,
   owner:(who:string)=>`Taxes for ${who}`,
   payHint:'Both of you, before investments. W-2 box 1 is fine. Enter 0 if you have no pay.',
   niitLabel:'3.8% investment tax',

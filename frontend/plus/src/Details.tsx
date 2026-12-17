@@ -10,7 +10,7 @@ import {shareLine} from './company-stock-model';
 import {RefreshBalances} from './Balances';
 import {isPublicDemo} from './ui/demo';
 import {freshnessFor,STALE_DAYS} from './balances-model';
-import {viewKey,hasFamily,type FamilyAsset,type Selection} from './family-model';
+import {viewKey,hasFamily,type FamilyAsset,toggleOwner,type Selection} from './family-model';
 import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,InlineBar,Takeaway,SourceLine,compareWords} from './ui/components';
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {RoiExhibit,RoiCard,BenchmarkSelect,type RoiChart} from './ui/roi';
@@ -30,11 +30,11 @@ function RiskChart({risk,benchmark}:{risk:ReturnType<typeof scopedRisk>;benchmar
   `Your Sharpe ratio was ${Math.abs(gap)<.005?'less than 0.01':groupedNumber(Math.abs(gap),2)} ${gap>0?'higher':'lower'} than ${benchmark}’s.`;
  return <Card className="details-risk">{lede&&<Takeaway>{lede}</Takeaway>}<CardHeader title="Risk versus return"/>
  {!portfolio&&<StatusMessage kind="missing">Combined risk is unavailable for this selection.{missing.length>0&&` Missing comparable monthly history for ${missing.join(', ')}.`}</StatusMessage>}
- {!!accounts.length&&<><RiskScatterChart inspect points={plotted} label="Annual return versus volatility" xTitle="Volatility / year" yTitle="Return / year"/>
+ {!!accounts.length&&<><p className="ui-caption">{COPY.returns.riskBasis}</p><RiskScatterChart inspect points={plotted} label="Annual return versus volatility" xTitle="Volatility / year" yTitle={COPY.returns.riskAxis}/>
  <Legend items={[{label:'Accounts',role:'portfolio',marker:'dot'},...(portfolio?[{label:portfolio.label,role:'portfolio' as const,marker:'ring' as const}]:[]),...(bp?[{label:benchmark,role:'benchmark' as const,marker:'dot' as const}]:[])]}/>
  {lede&&portfolio&&<><h3>Portfolio Sharpe</h3><DivergingBars label="Whole portfolio Sharpe compared with the selected benchmark" rows={[{label:`Your portfolio${portfolio.accounts?` (${portfolio.accounts} ${portfolio.accounts===1?'account':'accounts'})`:''}`,value:portfolio.sharpe,role:'portfolio'},{label:benchmark,value:bp?.sharpe??null,role:'benchmark'}]}/></>}
  {portfolio&&!lede&&<StatusMessage kind="missing">Sharpe comparison unavailable for this period.</StatusMessage>}
- <Disclosure title="How this is measured"><p>Time-weighted return ignores the timing of deposits and withdrawals; IRR (Overview) includes it.</p><DataTable label="Risk and return points"><thead><tr><th>Account</th><th>Return / year</th><th>Volatility / year</th><th>Sharpe</th></tr></thead><tbody>{points.map(q=><tr key={q.label}><th scope="row">{q.kind==='benchmark'?benchmark:q.kind==='account'?`${accounts.findIndex(a=>a.label===q.label)+1}. ${q.label}`:`P. ${q.label}`}</th><td className={q.kind==='benchmark'?'benchmark-value':'own-value'}>{percent(q.ret,true)}</td><td>{percent(q.vol)}</td><td>{ratio(q.sharpe)}</td></tr>)}</tbody></DataTable></Disclosure></>}
+ <Disclosure title="How this is measured"><DataTable label="Risk and return points"><thead><tr><th>Account</th><th>Return / year</th><th>Volatility / year</th><th>Sharpe</th></tr></thead><tbody>{points.map(q=><tr key={q.label}><th scope="row">{q.kind==='benchmark'?benchmark:q.kind==='account'?`${accounts.findIndex(a=>a.label===q.label)+1}. ${q.label}`:`P. ${q.label}`}</th><td className={q.kind==='benchmark'?'benchmark-value':'own-value'}>{percent(q.ret,true)}</td><td>{percent(q.vol)}</td><td>{ratio(q.sharpe)}</td></tr>)}</tbody></DataTable></Disclosure></>}
  {!!excluded.length&&<Disclosure title={`Data not included (${excluded.length})`}><ul>{excluded.map(q=><li key={q[0]}>{q[0]}: {q[1]}</li>)}</ul></Disclosure>}
  </Card>;
 }
@@ -73,7 +73,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
   otherPeople.some(p=>p.id===e.owner&&p.accts>1)&&relatives.filter(r=>r.owner===e.owner).length===1)));
  const investments=[...(primary?(data.entities??[]).filter(e=>e.kind==='account'):[]),...relatives];
  const accounts=investments.filter(e=>!grouped.has(e)),assets=(fam?.assets??[]).filter(a=>!sel||sel.on[a.p]!==false);
- const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
+ const toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  const [selected,setSelected]=useState(()=>initialSelection([...accounts.map(e=>e.label),...assets.map(assetKey)])??accounts[0]?.label??''),asset=assets.find(a=>assetKey(a)===selected)??(!accounts.length?assets[0]:undefined),entity=asset?undefined:accounts.find(e=>e.label===selected)??accounts[0];
  const source=explore&&(asset?(data as ReviewData).whatif?.assets.find(a=>a.id===asset.id):entity?accountMatch(data,entity.label):undefined);
  const market=explore&&marketFor(data,benchmark);
@@ -109,7 +109,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
 
  {earned?<div className="investment-report">
   <div>
-   <p className="evidence-label">{windowData?.current?'Balance on '+formatDate(windowData.end,'day'):'Ending balance'}</p>
+   <p className="evidence-label">{windowData?.current?'Balance on '+formatDate(windowData.end,'day'):COPY.returns.accounts}</p>
    <strong>{money(earned.value)}</strong>
    <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData?.current&&', to '+formatDate(windowData.end,'day')}</p>
    {windowData?.current&&!windowData.withheld&&<p>{COPY.returns.stopped(formatDate(windowData.end,'day'),formatDate(windowData.current.end,'day'),windowData.current.waiting_for??[])}</p>}

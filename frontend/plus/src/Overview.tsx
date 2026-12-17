@@ -7,7 +7,7 @@ import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disc
 import {BalanceFigure,RoiExhibit,RoiCard,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {useTheater,TheaterControls,type TheaterStep} from './theater';
 import {selectedRisk,withheldNote,type DetailsData} from './details-model';
-import {familyOf,hasFamily,usdK,pubNameOf,viewKey,whoWords,yearColumns,type Selection} from './family-model';
+import {familyOf,hasFamily,usdK,pubNameOf,viewKey,whoWords,yearColumns,toggleOwner,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,percent,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
@@ -77,7 +77,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  const nothing=useMemo(()=>old&&!view.empty?doNothingLine(since!,view.months,view.series[0]?.values??[],{dates:invested.months,values:invested.values}):null,[old,since,view,invested]);
  const mark=since&&!view.empty&&startInView(since,view.months)?{date:since.started_on,label:'Started with UFO'}:undefined;const o=data.overview,years=fv?fv.years:o?.years;
  const fam=familyOf(data),who=fam&&sel&&fv?whoWords(fam,sel.on):undefined;
- const toggle=(id:string)=>setSel?.(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
+ const toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  if(!o||view.empty)return <CardStack className="overview"><PageHeader title="Overview"/><Card><StatusMessage kind="info">No accounts yet. In the UFO app, choose “Add accounts”, then refresh.</StatusMessage></Card></CardStack>;
  const span=old?'since you started':th.active&&period==='1y'?'in the last 12 months':periodWords(period),against=old?since!.label:benchmark;
  const oldIrr=old?{own:since!.return_pct.actual,bench:since!.return_pct.do_nothing}:null;  // percent points: the yearly return since the start, money-weighted
@@ -98,7 +98,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
   percent(Math.abs(diff))+(diff>0?' ahead of ':' behind ')+against;
  const exhibit=<div id="overview-spot" className="overview-spot" data-step={th.step??undefined}>
  {!explore&&fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
- <RoiCard className="overview-hero" tier={who?'family':undefined} label={`${ownLabel}${noBench?'':` vs. ${against}`}`} takeaway={explore&&own.irr!=null?{text:ownWords('Your investments',own.irr,spanWords)+(diff==null?'. Comparison unavailable.':', '+comparison+'.')}:takeaway} live={th.active}
+ <RoiCard className="overview-hero" tier={who?'family':undefined} label={`${ownLabel}${noBench?'':` vs. ${against}`}`} takeaway={explore&&own.irr!=null?{text:ownWords(fv&&!old?COPY.returns.wealth:'Your investments',own.irr,spanWords)+(diff==null?'. Comparison unavailable.':', '+comparison+'.')}:takeaway} live={th.active}
   title={who?who.title:<>{o.accounts} {o.accounts===1?'account':'accounts'}</>}
   action={noBench||th.active?undefined:<BenchmarkSelect data={choices} value={old?OLD_KEY:benchmark} onChange={v=>{setPicked(v===OLD_KEY);if(v!==OLD_KEY)onBenchmark(v);}} hideLabel/>}
   guide={th.active?{controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}

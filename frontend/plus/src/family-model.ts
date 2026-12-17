@@ -26,6 +26,11 @@ export type FamilyData={investment_accounts?:import("./details-model").Entity[];
 export type StockLot={vested:string;shares:number;vest_price:number;basis:number;value:number;gain:number;long_term_on:string;is_long_term:boolean;tax_now:number;tax_long:number};
 export type Stock={p:string;name:string;ticker:string;price:number;shares:number;value:number;basis:number;gain:number;tax_now:number;tax_long:number;rates:{short:number;long:number};asof:string;long_term_first:string|null;long_term_last:string|null;lots:StockLot[]};
 export type Selection={on:Record<string,boolean>};
+/** All tabs keep at least one owner selected. */
+export function toggleOwner(s:Selection,id:string):Selection{
+ const on={...s.on,[id]:!s.on[id]};
+ return Object.values(on).some(Boolean)?{on}:s;
+}
 export const TYPES=[{k:'pub',name:'Investments',c:'var(--a-pub)'},{k:'biz',name:'Family business',c:'var(--a-biz)'},{k:'re',name:'Real estate',c:'var(--a-re)'},{k:'cash',name:'Bank cash',c:'var(--a-cash)'},{k:'cry',name:'Crypto',c:'var(--a-cry)'}] as const;
 export type Kind=typeof TYPES[number]['k'];
 /** The one rule for what the investment-account class is called, used by every consumer (money map, yearly columns, drill-downs, fine print):

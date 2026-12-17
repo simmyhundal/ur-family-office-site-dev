@@ -45,12 +45,12 @@ export function destWords(dest:string,mix?:Pick<Mix,'name'|'key'>){return dest==
 /** The destination dropdown's options: residential real estate, then the page's portfolios in their own order and groups. */
 export function destOptions(mixes:Pick<Mix,'key'|'name'|'group'>[]):SelectOption[]{return [{value:RES,label:'Residential investment property',group:'Real estate'},{value:HOME,label:'Buy a home to live in',group:'Real estate'},...mixes.map(m=>({value:m.key,label:m.name,group:m.group??'Portfolios'}))];}
 
-/** The headline (16 words at most): the sale named first, then the dollar result against keeping, middle case. `when` is the horizon in years looking ahead ("leaves you $78K worse off in 10 years") or 'today' looking back ("Had you sold ..., you'd be $78K better off today"). Within $500 it says about even. */
+/** Distinguish a projection from the historical counterfactual. */
 export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>&{kind?:string},gap:number,when:number|'today',mix?:Pick<Mix,'name'|'key'>){
  const back=when==='today',evenish=Math.abs(gap)<500,off=gap>0?'better':'worse';
  const say=(d:string,k:string)=>back
   ?`Had you sold ${k} for ${d}, you'd be ${evenish?'about even':`${short(gap)} ${off} off`} today`
-  :`Selling ${k} for ${d} ${evenish?'ends about even':`leaves you ${short(gap)} ${off} off`} in ${when} years`;
+  :COPY.decision.projection(k,d,gap,short(gap),when);
  let text=say(destWords(dest,mix),asset.kind==='account'?asset.name:theName(asset.name.toLowerCase()));
  if(words(text)>16)text=say(destWords(dest,mix),'it');
  if(words(text)>16)text=say('the portfolio','it');
@@ -59,14 +59,14 @@ export function headline(dest:string,asset:Pick<WhatIfAsset,'name'>&{kind?:strin
 /** The headline when a home you will live in is set against the S&P 500 (16 words at most): the dollar gap in the middle case. */
 export function headlineHome(gap:number,when:number|'today'){
  const back=when==='today',evenish=Math.abs(gap)<500,off=gap>0?'better':'worse';
- return back?`Had you bought a home, you'd be ${evenish?'about even with':`${short(gap)} ${off} off than`} the S&P 500 today`:`Buying a home ${evenish?'ends about even with':`leaves you ${short(gap)} ${off} off than`} the S&P 500 in ${when} years`;
+ return back?`Had you bought a home, you'd be ${evenish?'about even with':`${short(gap)} ${off} off than`} the S&P 500 today`:`Buying a home could leave you ${evenish?'even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} the S&P 500 in ${when} years`;
 }
-/** The first-home headline (issue 774; 16 words at most): the rent a month below which renting a similar home comes out ahead over the stay, middle case. */
+/** The first-home headline (issue 774; 16 words at most): the rent a month below which renting a similar home could come out ahead over the stay, middle case. */
 export function headlineBreakEven(be:{rent:number;kind:'cross'|'buy'|'rent'},years:number){
  const y=years===1?'1 year':`${years} years`;
- return be.kind==='buy'?`Buying comes out ahead over ${y}, whatever a similar home rents for`
-  :be.kind==='rent'?`Renting comes out ahead over ${y} unless a similar home rents above ${money(be.rent)} a month`
-  :`Renting a similar home for under ${money(Math.floor(be.rent/10)*10)} a month comes out ahead over ${y}`;
+ return be.kind==='buy'?`Buying could come out ahead over ${y}, whatever a similar home rents for`
+  :be.kind==='rent'?`Renting could lead over ${y} unless a similar home rents above ${money(be.rent)} a month`
+  :`Renting a similar home for under ${money(Math.floor(be.rent/10)*10)} a month could come out ahead over ${y}`;
 }
 /** True when two low–high ranges overlap. */
 export const overlaps=(a:{lo:number;hi:number},b:{lo:number;hi:number})=>a.lo<=b.hi&&b.lo<=a.hi;
@@ -150,7 +150,7 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  let basics:JSX=null,priced=true;
  const layout=(outputs:JSX,assumptions?:JSX,wanted=shown,flow?:JSX,message=false)=>{
   const payMissing=guided&&!sheltered&&!profile,priceMissing=guided&&!priced,ready=message||wanted&&!payMissing&&!priceMissing;
-  return <><Card className="ui-whatif" aria-labelledby="whatif-title">{guided&&outcome&&ready?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title" ref={top0} tabIndex={-1}>{asset.name} · {asset.owner||"Household"} · {sheltered?COPY.decision.sheltered:'After tax'} · {horizon} {horizon===1?"year":"years"}</h2>{outcome}</div>:title}
+  return <><Card className="ui-whatif" aria-labelledby="whatif-title">{guided&&outcome&&ready?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title" ref={top0} tabIndex={-1}>{asset.name} · {asset.owner||"Household"} · {sheltered?COPY.decision.sheltered:'After tax'}</h2>{outcome}</div>:title}
   <InputsPanel heading={guided?COPY.decision.check:"Inputs"} level={3}>{toggle}{controls()}{!message&&basics}
    {!ready&&<>{(payMissing||priceMissing)&&<p className="ui-caption" id="whatif-needs">{COPY.decision.needs(payMissing,priceMissing)}</p>}<button type="button" className="ui-panel-go" disabled={payMissing||priceMissing} aria-describedby={payMissing||priceMissing?'whatif-needs':undefined} onClick={show}>{COPY.decision.show}</button></>}
    {guided&&assumptions?<Disclosure title={COPY.decision.adjust}>{assumptions}</Disclosure>:assumptions}</InputsPanel>
@@ -245,7 +245,7 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const at=(k:Key)=>({lo:paths[k].lo[horizon],hi:paths[k].hi[horizon]}),vs:Key=live&&!keepingHome?'spy':'keep',gap=paths.dest.mid[horizon]-paths[vs].mid[horizon];
  const shortHistory=!!(first&&last&&(+last.slice(0,4)*12 + +last.slice(5))-(+first.slice(0,4)*12 + +first.slice(5))<240);
  const basisWords=sheltered?COPY.decision.sheltered.toLowerCase():'all after tax';
- const line=cash<=0?'Selling today would not cover the loan and tax.':shortHistory?`Middle case, ${basisWords}. Under two full 10-year periods.`:overlaps(at('dest'),at(vs))?`Middle case, ${basisWords}. Ranges overlap: no clear winner.`:`Middle case, ${basisWords}. Ranges do not overlap.`;
+ const line=cash<=0?'Selling today would not cover the loan and tax.':shortHistory?`Middle case, ${basisWords}. Under two full 10-year periods.`:overlaps(at('dest'),at(vs))?`Middle case, ${basisWords}. Projected ranges overlap.`:`Middle case, ${basisWords}. Ranges do not overlap.`;
  // Every line is what you hold less its loan until it is sold; a sale is one vertical step to what is left after tax and costs (C03).
  const line0=(k:Key,g:number)=>{const rows=cashflow(inp,option[k],g),v=rows.map(r=>r.value-r.loan+r.kept+r.earned),last=rows[horizon];
   return {path:v.map((x,t)=>t===horizon?last.cash:x),before:v[horizon],tax:last.saleTax,fees:last.sellCost};};
@@ -351,17 +351,19 @@ const why=keys.map(k=>{const b=breakdown(inp,option[k],growth[k].mid),r={start:M
  </>;
  const alternative=live&&!keepingHome?'Rent and invest':label[vs];
  const reverse=(['lo','hi'] as const).find(c=>(paths.dest[c][horizon]-paths[vs].mid[horizon])*gap<0);
- outcome=<>{cash>0&&first&&last&&<p className="ui-caption">{first}–{last} · Fund choice changes dates and can change both estimates.</p>}{cash>0&&<Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(live?HOME:dest,asset,gap,horizon,mix)}</Takeaway>}
- <p className="ui-caption">{cash>0&&live&&!keepingHome?`At your ${money(rentMonth)} rent, buying ends ${Math.abs(gap)<500?'about even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} renting and investing; middle case, after tax.`:line}</p>{shelterNote}
+ outcome=<>{cash>0&&<Takeaway tone={gap>=0?'up':'down'}>{be?headlineBreakEven(be,horizon):headline(live?HOME:dest,asset,gap,horizon,mix)}</Takeaway>}
+ {cash>0&&guided&&shortHistory&&<p className="ui-caption">{COPY.decision.shortHistory}</p>}
+ {cash>0&&guided&&!be?<span className="ui-sr">{COPY.decision.range(overlaps(at('dest'),at(vs)))}</span>:<p className="ui-caption">{cash>0&&live&&!keepingHome?`At your ${money(rentMonth)} rent, buying could finish ${Math.abs(gap)<500?'about even with':`${short(gap)} ${gap>0?'ahead of':'behind'}`} renting and investing; middle case, after tax.`:line}</p>}{shelterNote}
  {!sheltered&&asset.growth.startsWith('own:')&&<p className="ui-caption">The account and market alternatives use the same assumed dividend yield of {pct(dividend)}.</p>}
  {cash>0&&<>
-  <DollarPlot label={`${sheltered?COPY.decision.sheltered:'After tax'} · middle and range`} rows={(['dest',vs] as Key[]).map(k=>({
+  <DollarPlot label={guided?"Middle and range":`${sheltered?COPY.decision.sheltered:'After tax'} · middle and range`} rows={(['dest',vs] as Key[]).map(k=>({
    name:k===vs?alternative:label[k],role:ROLE[k],value:paths[k].mid[horizon],range:[at(k).lo,at(k).hi]
   }))}/>
   <Insight><strong>When to revisit</strong> · {reverse?
    `At ${pct(growth.dest[reverse])} annual growth for ${label.dest}, the lead switches to ${gap>0?alternative:label.dest} by ${money(Math.abs(paths.dest[reverse][horizon]-paths[vs].mid[horizon]))}. ${alternative} stays at its middle case.`:
    `Check again if your ${horizon}-year horizon changes. ${gap===0?'The middle cases are tied.':'Neither displayed growth endpoint for '+label.dest+' reverses the result against '+alternative+' at its middle case.'}`}
   </Insight>
+  {first&&last&&<p className="ui-caption">{COPY.decision.history(first,last)}</p>}
  </>}
  <Disclosure title="History, rates and assumptions">
  <p className="ui-caption">Shared history · {first} to {last}. Rolling 10-year returns. Losses can exceed the worst result in this period. The crash test uses separate 2008–09 data.</p>{taxNote}
