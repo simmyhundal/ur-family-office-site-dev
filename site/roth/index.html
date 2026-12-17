@@ -39,7 +39,7 @@
 <main id="main" class="roth">
 
 <div class="page-top mesh"><div class="wrap narrow">
-  <div class="page-head"><span class="eyebrow">Traditional to Roth IRA conversion</span><h1>Should I convert to a Roth?</h1><p class="sub">See whether to convert now, wait for a cheaper year, or keep it.</p></div>
+  <div class="page-head"><span class="eyebrow">Traditional to Roth IRA conversion</span><h1>Should I convert to a Roth?</h1><p class="sub">See whether to convert now, later, some of each, or not at all.</p></div>
 </div></div>
 
 <div class="wrap narrow">
@@ -51,14 +51,14 @@
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="income" inputmode="numeric" autocomplete="off"></span></div>
       <label class="field"><span class="lbl">Balance in traditional IRAs</span>
         <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="balance" inputmode="numeric" autocomplete="off"></span></label>
-    <div class="field rh-wide" id="f-low"><span class="lbl"><span id="l-low">Expect a lower-income year?</span> <span id="low-tip"></span></span>
+    <div class="field rh-wide" id="f-low"><span class="lbl"><span id="l-low">Expect a lower income in future years?</span> <span id="low-tip"></span></span>
       <div class="seg" id="low" role="group" aria-labelledby="l-low"></div></div>
     <label class="field" id="f-lowyear" hidden><span class="lbl">Which year?</span><select id="lowyear"></select></label>
-    <div class="field" id="f-lowincome" hidden><span class="lbl"><label for="lowincome">Income that year</label> <span id="lowincome-tip"></span></span>
+    <div class="field" id="f-lowincome" hidden><span class="lbl"><label for="lowincome" id="l-lowincome">Income that year</label> <span id="lowincome-tip"></span></span>
       <span class="rh-money"><span class="rh-pre" aria-hidden="true">$</span><input id="lowincome" inputmode="numeric" autocomplete="off"></span></div>
   </form>
 
-  <p class="rh-moreq" id="adv-q"><button type="button" class="link" id="adv-open" aria-expanded="false" aria-controls="adjust">Adjust the assumptions</button></p>
+  <p class="rh-moreq" id="adv-q"><button type="button" class="link" id="adv-open" aria-expanded="false" aria-controls="adjust">Want to adjust other assumptions?</button></p>
   <details class="rh-adjust card-surface" id="adjust">
     <summary>Assumptions</summary>
     <div class="rh-fields">
@@ -82,7 +82,7 @@
   </details>
 
   <p class="rh-gorow"><button type="button" class="btn rh-go" id="go" aria-disabled="true" aria-describedby="go-hint">Show my answer</button></p>
-  <p class="rh-hint small" id="go-hint" role="status" hidden>First pick a filing status and enter your income and balance.</p>
+  <p class="rh-hint small" id="go-hint" role="status" hidden></p>
 
   <div class="rh-results" id="results" hidden>
     <section class="rh-block rh-blurable" id="keep-box" aria-labelledby="keep-h" tabindex="-1">
@@ -108,20 +108,17 @@
         <label class="rh-toggle"><input type="checkbox" id="share-hide" checked> Hide dollar amounts</label></div>
       <div class="rh-sharepre">
         <img id="share-img" alt="Thumbnail of the image: your answer, chart and key facts, 1080 by 1350 pixels.">
-        <p class="small muted" id="share-note"></p>
+        <p class="small muted" id="share-note" role="status" hidden></p>
       </div>
     </section>
   </div>
 
   <details class="rh-adjust card-surface rh-fine small muted">
-    <summary>More considerations</summary>
-    <ul id="consider"></ul>
-  </details>
-
-  <details class="rh-adjust card-surface rh-fine small muted">
     <summary>Fine print</summary>
     <h3>How this is worked out</h3><ul id="method"></ul>
     <h3>Before you convert</h3><ul id="checklist"></ul>
+    <h3>What else it can affect</h3><ul id="consider"></ul>
+    <h3>The image</h3><p>It is made in your browser; nothing is uploaded.</p>
     <p id="tables-note"></p>
     <p><b id="disclaimer"></b></p>
   </details>

@@ -5,14 +5,14 @@ import { moneyLine } from "./money-line.mjs";
 export const SHARE_URL = "https://simmyhundal.github.io/ur-family-office-site/roth/";
 export const SHARE_SIZE = { w: 1080, h: 1350 };
 // The site's dark theme tokens (style.css, prefers-color-scheme: dark), fixed so the image looks the same whatever theme the visitor uses.
-export const DARK = { bg: "#0a0b1c", surface: "#14162e", ink: "#f2f2fb", ink2: "#b0b2d0", line: "#262949", accent: "#a594ff", mix: "#a594ff", bench: "#fb9a5b", wait: "#4cc3e0" };
+export const DARK = { bg: "#0a0b1c", surface: "#14162e", ink: "#f2f2fb", ink2: "#b0b2d0", line: "#262949", accent: "#a594ff", mix: "#a594ff", bench: "#fb9a5b", wait: "#4cc3e0", split: "#4ade9b" };
 const FONT = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
 /** The chart's rules, written out as a <style> inside the SVG, because an SVG drawn as an image cannot see the page's CSS (same rules as roth.css). */
 const SVG_STYLE = `.ml-grid{stroke:${DARK.line};stroke-width:1}.ml-tick{fill:${DARK.ink2};font-size:12px}.ml-line{stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
 .ml-line.convert,.ml-dot.convert,.ml-step.convert{stroke:${DARK.mix}}.ml-dot.convert{fill:${DARK.mix}}.ml-line.keep,.ml-step.keep,.ml-dot.keep{stroke:${DARK.bench}}.ml-dot.keep{fill:${DARK.bench}}
 .ml-step{stroke-width:2.5;stroke-dasharray:4 3}.ml-end{font-size:13px;font-weight:700}.ml-end.convert,.ml-steplab.convert{fill:${DARK.mix}}.ml-end.keep,.ml-steplab.keep{fill:${DARK.bench}}
-.ml-ring{fill:${DARK.bg};stroke-width:2.5}.ml-ring.convert{stroke:${DARK.mix}}.ml-line.wait,.ml-dot.wait,.ml-ring.wait{stroke:${DARK.wait}}.ml-dot.wait,.ml-end.wait,.ml-steplab.wait{fill:${DARK.wait}}.ml-steplab{font-size:12px;font-weight:650;paint-order:stroke;stroke:${DARK.bg};stroke-width:4px}
+.ml-ring{fill:${DARK.bg};stroke-width:2.5}.ml-ring.convert{stroke:${DARK.mix}}.ml-line.wait,.ml-dot.wait,.ml-ring.wait{stroke:${DARK.wait}}.ml-dot.wait,.ml-end.wait,.ml-steplab.wait{fill:${DARK.wait}}.ml-line.split,.ml-dot.split,.ml-ring.split{stroke:${DARK.split}}.ml-dot.split,.ml-end.split,.ml-steplab.split{fill:${DARK.split}}.ml-steplab{font-size:12px;font-weight:650;paint-order:stroke;stroke:${DARK.bg};stroke-width:4px}
 text{font-family:${FONT}}`;
 
 /** The chart as an SVG string with its styles inside: rendered by the page's own `moneyLine` into an off-screen box. */

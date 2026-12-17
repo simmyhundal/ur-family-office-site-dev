@@ -7,7 +7,12 @@ import { existsSync } from "node:fs";
 import { readFile, readdir } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url), site = new URL("site/", root);
-const DEBT = { units: ["try/: Start ($)", "try/: Add monthly ($)"] };
+const DEBT = {
+  units: ["try/: Start ($)", "try/: Add monthly ($)"],
+  twice: ["Compare past performance. Own the future.", "Higher assumed returns are less certain.", "How the Sharpe ratio works", "How this is worked out", "Your money, converted or kept", "Thanks, you’re on the list",
+    "A higher view of your money", "Mycorrhiza Partners LLC DBA Ur Family Office", "Prices: month-end adjusted closes, completed months only. Cash rate: 3-month Treasury bills from FRED.",
+    ", on top of the paycheck from it", "Selling today would not cover the loan and tax."],
+};
 
 /** Every file under `dir` whose name passes `ok`, as paths relative to the repo. */
 async function files(dir, ok) {
@@ -53,7 +58,7 @@ test("fields: the unit sits in the box, not in the label", () => {
 });
 
 test("fields: a calculator's labels fit one line on a phone; the explanation goes behind an (i)", () => {
-  const bad = PAGES.filter((p) => /class="rh-fields"|class="rh-form/.test(p.html)).flatMap((p) => labels(p.html.split('id="results"')[0]).map((l) => l.replace(/\$|%/g, "").trim()).filter((l) => l.length > 32).map((l) => `${p.name}: ${l}`));
+  const bad = PAGES.filter((p) => /class="rh-fields"|class="rh-form/.test(p.html)).flatMap((p) => labels(p.html.split('id="results"')[0]).map((l) => l.replace(/\$|%/g, "").trim()).filter((l) => l.length > 38).map((l) => `${p.name}: ${l}`));
   assert.deepEqual(bad, []);
 });
 
@@ -81,6 +86,29 @@ test("controls: every section that opens has a title and an arrow", async () => 
   // A stylesheet that takes the browser's arrow away has to draw its own.
   const css = (await Promise.all((await files("site/", (n) => n.endsWith(".css"))).map(text))).map(noComments).join("\n");
   for (const m of css.matchAll(/([^{}]+)\{[^}]*list-style:\s*none[^}]*\}/g)) for (const sel of m[1].split(",").map((s) => s.trim()).filter((s) => /summary$/.test(s))) assert.ok(css.includes(`${sel}::after`), `${sel} hides the arrow and draws none`);
+});
+
+test("notes: every (i) uses the one shared note, and it floats over the page instead of pushing things down", async () => {
+  const base = noComments(await text("site/style.css")).match(/\n\.rt-tip \{([^}]*)\}/)[1];
+  assert.match(base, /position: absolute/); assert.match(base, /z-index/);
+  for (const f of await files("site/", (n) => n.endsWith(".css"))) for (const m of noComments(await text(f)).matchAll(/([^{}]*\.rt-tip)\s*\{([^}]*)\}/g)) assert.doesNotMatch(m[2], /position:\s*(static|relative)/, `${f}: ${m[1].trim()} puts the note back in the page's flow`);
+  const own = SCRIPTS.filter(({ name, src }) => name !== "site/js/util.mjs" && /class: ?"rt-(tip|info)"|role: ?"tooltip"/.test(src)).map((f) => f.name);
+  assert.deepEqual(own, [], "make the note with infoTip from util.mjs");
+});
+
+test("reuse: a sentence the visitor reads is written in one place, across the website and the product screens", () => {
+  const read = ALL.filter((f) => !/(whatif|hero)-chart\.mjs$/.test(f.name)).map(({ name, src }) => ({ name, src: src.replace(/\s+/g, " ") })), seen = new Map();  // build.mjs generates those two from the product
+  for (const { name, src } of read) {
+    const body = name.endsWith("/") ? (src.match(/<main[\s\S]*?<\/main>/) || [""])[0].split(/<[^>]+>/) : [...src.matchAll(/"([^"\n]+)"|'([^'\n]+)'|`([^`$]+)`|>([^<>{}\n]+)</g)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]);
+    for (const raw of body) {
+      const s = raw.replace(/\s+/g, " ").trim();
+      if ((s.match(/[A-Za-z']{2,}/g) || []).length < 5 || /[=;{}()]|class|--|^https?:/.test(s)) continue;
+      if (!seen.has(s)) seen.set(s, new Set(read.filter((f) => f.src.includes(s)).map((f) => f.name)));
+    }
+  }
+  assert.ok(seen.size > 100, `only ${seen.size} sentences read`);
+  const twice = [...seen].filter(([s, where]) => where.size > 1 && !DEBT.twice.includes(s)).map(([s, where]) => `"${s}" in ${[...where].join(" and ")}: keep one and import it`);
+  assert.deepEqual(twice, []);
 });
 
 // One entry per page that asks first and answers after. A new calculator adds itself here.

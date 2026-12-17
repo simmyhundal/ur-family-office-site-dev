@@ -24,6 +24,8 @@ export function moneyLine(host, { lines, step, start, turn, xLabels, alt, tickFm
   const sx = X(x1), sy0 = Y(step.fromY), sy1 = Y(step.toY);
   root.append(svg("line", { class: `ml-step ${step.from}`, x1: sx, x2: sx, y1: sy0, y2: sy1 }));
   // the start mark: a drop when the tax comes out of the conversion, a ring when it comes out of savings; the label sits below the lines
+  if (start) startMark();
+  function startMark() {
   const sx0 = X(x0), tl = start.label.split(": ");
   if (start.fromY != null) root.append(svg("line", { class: `ml-step ${start.cls}`, x1: sx0, x2: sx0, y1: Y(start.fromY), y2: Y(start.toY) }));
   else root.append(svg("circle", { class: `ml-ring ${start.cls}`, cx: sx0, cy: Y(start.toY), r: 6 }));
@@ -36,12 +38,13 @@ export function moneyLine(host, { lines, step, start, turn, xLabels, alt, tickFm
   const sl = svg("text", { class: `ml-steplab ${start.cls}`, x: sx0 + 8, y: ly });
   tl.forEach((part, n) => { const t = svg("tspan", { x: sx0 + 8, dy: n ? "1.25em" : "0" }); t.textContent = n ? part : (tl.length > 1 ? part + ":" : part); sl.append(t); });
   root.append(sl);
+  }
   // `turn`: where a line starts part-way (tax paid in a later year): a ring and its label
   if (turn) {
     const tx = X(turn.x), right = tx > W * 0.55;
     root.append(svg("circle", { class: `ml-ring ${turn.cls}`, cx: tx, cy: Y(turn.y), r: 6 }));
     // early years: above every line, clear of the first label; later years: below, clear of the withdrawal label
-    const half = 46, mid = Math.min(W - m.r - half, Math.max(m.l + half, tx)), reach = lines.flatMap((l) => l.points).filter((p) => X(p.x) >= mid - half - 14 && X(p.x) <= mid + half + 14).map((p) => Y(p.y));
+    const half = Math.max(46, turn.label.length * 3.6), mid = Math.min(W - m.r - half, Math.max(m.l + half, tx)), reach = lines.flatMap((l) => l.points).filter((p) => X(p.x) >= mid - half - 14 && X(p.x) <= mid + half + 14).map((p) => Y(p.y));
     const t = svg("text", { class: `ml-steplab ${turn.cls}`, x: mid, y: right ? Math.min(Math.max(Y(turn.y), ...reach) + 18, H - m.b - 8) : Math.min(Y(turn.y), ...reach) - 12, "text-anchor": "middle" }); t.textContent = turn.label; root.append(t);
   }
   // end values, in each line's colour, nudged apart when they sit close

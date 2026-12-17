@@ -5,7 +5,7 @@ import { moneyLine } from "./money-line.mjs";
 import { DARK, shareImageBlob } from "./share-image.mjs";
 import { STATUSES, TABLES, THIS_YEAR, convert, convertOrKeep, verdictParts, breakEvenLine, WITHDRAW_TIP, EXAMPLE_WITHDRAW_RATE, incomeTip, GAINS_TIP, BASIS_TIP, K401_TIP, STATE_TIP, YEARS_TIP, GROWTH_TIP, chartSpec, shareText, barScale, savingsTip, PAY_TIP, CONSIDER, taxedPart, snapPoints, barLayout, headline, headlineParts, line, gainsLine, money,
   CHECKLIST, DISCLAIMER } from "./roth-model.mjs";
-import { convertLater, threeWay, threeWayVerdict, threeWaySpec, threeWayShare, legendFor, laterLine, incomeToBeat, unsureLine, waitTitle, LOW_TIP, LATE_INCOME_TIP, WAIT_METHOD, WAIT_CONSIDER } from "./roth-wait.mjs";
+import { allChoices, convertLater, planTitle, planTax, planNowLine, planLaterLine, splitNote, threeWayVerdict, threeWaySpec, threeWayShare, legendFor, laterLine, incomeToBeat, unsureLine, waitTitle, LOW_TIP, LATE_INCOME_TIP, WAIT_METHOD, WAIT_CONSIDER } from "./roth-wait.mjs";
 
 // The form starts empty; these invented examples show only as placeholders. Nothing is shown until "Show my answer".
 // The (i) text for each assumptions field (tax rate at withdrawal keeps its own, from roth-model.mjs).
@@ -51,17 +51,21 @@ function results() {
     withdrawRate: rate, fromOutside: A.outside });
   const growth = A.growth !== "" ? num("growth") / 100 : 0.06, flip = { input: { status: A.status, income: ordinary, gains, amount, taxed, state, tax: now.extra + now.stateTax }, years, growth, withdrawRate: rate, fromOutside: A.outside };
   let three = null, beat = null;
-  if (A.low === "yes" && amount > 0) {
-    const year = Math.min(Number(A.lowyear), Number(THIS_YEAR) + Math.max(1, Math.round(years)));
-    const later = convertLater({ year, status: A.status, income: num("lowincome"), gains, amount, taxed, state, growth });
-    three = threeWay({ amount, taxed, tax: now.extra + now.stateTax, later, years: Math.max(years, later.k), growth, withdrawRate: rate, fromOutside: A.outside });
-    beat = incomeToBeat({ ...flip, years: Math.max(years, later.k), year, margin: 0.01 });  // the same 1% the verdict calls "about the same"
-  } else if (A.low === "unsure" && amount > 0) beat = incomeToBeat({ ...flip, year: Number(THIS_YEAR) + 1 });
+  // the other year: the one picked after "Yes", otherwise next year; its income is this year's unless one is typed
+  const next = Number(THIS_YEAR) + 1, year = A.low === "yes" ? Math.min(Number(A.lowyear), Number(THIS_YEAR) + Math.max(1, Math.round(years))) : next;
+  const assumed = A.low === "unsure" || A.lowincome === "", lateIncome = assumed ? ordinary : num("lowincome"), span = Math.max(years, year - Number(THIS_YEAR));
+  if (amount > 0) {
+    const asked = A.low === "yes" || lateIncome < ordinary;
+    three = allChoices({ ...flip.input, year, lateIncome, years: span, growth, withdrawRate: rate, fromOutside: A.outside, askedLater: asked });
+    if (asked) beat = incomeToBeat({ ...flip, years: span, year, margin: 0.01 });  // the same 1% the verdict calls "about the same"
+    else if (A.low === "unsure") beat = incomeToBeat({ ...flip, year: next });
+  }
+  const showThree = three && (three.asked || three.plan), plan = showThree ? three.plan : null, extra = showThree ? three : null;
   // the bars keep one scale, set by the largest amount you could convert, so only the converted segment grows as the slider moves
   const takenAll = (year, ordinary) => convert({ year, status: A.status, ordinary, gains, amount: max, taxed: max > 0 ? taxedPart(max, accounts(), accounts(), num("basis")) : 0, state });
-  const laterAll = three && convertLater({ year: three.later.year, status: A.status, income: num("lowincome"), gains, amount: max, taxed: taxedPart(max, accounts(), accounts(), num("basis")), state, growth }).base;
+  const laterAll = extra && convertLater({ year, status: A.status, income: lateIncome, gains, amount: max, taxed: taxedPart(max, accounts(), accounts(), num("basis")), state, growth }).base;
   const scale = Math.max(barScale(takenAll(THIS_YEAR, ordinary)), laterAll ? barScale(laterAll) : 0);  // both years share it, so their lengths compare
-  return { max, amount, snaps, now, keep, three, beat, scale, year: Number(THIS_YEAR) + Math.round(years) };
+  return { max, amount, snaps, now: plan ? plan.nowCalc : now, keep, three: extra, plan, tried: three, assumed, lateIncome, beat, scale, year: Number(THIS_YEAR) + Math.round(years) };
 }
 
 /** The inputs that depend on the others: the amount slider with its snaps, and the tax-rate placeholder. Live, always. */
@@ -89,39 +93,39 @@ function legend(c, three) {
 
 /** The results, worked out from the inputs as they stand when the button is pressed. */
 function renderResults() {
-  const { amount, now, keep, three, beat, year, scale } = results();
+  const { amount, now, keep, three, plan, tried, assumed, beat, year, scale } = results();
   const both = amount > 0;
   $("keep-box").hidden = !both; $("share-box").hidden = !both;
   if (both) {
     const p = three ? threeWayVerdict(three, year) : verdictParts(keep, year); $("keep-h").replaceChildren(el("span", { class: "key-figure" }, p.key), p.rest);
-    $("lc-h").textContent = three ? waitTitle(three, beat) : breakEvenLine(keep) || "Your money, converted or kept";
-    const unsure = A.low === "unsure"; $("wait-line").hidden = !unsure; $("wait-line").textContent = unsure ? unsureLine(beat) : "";
+    $("lc-h").textContent = plan ? planTitle(three) : three ? waitTitle(three, beat) : breakEvenLine(keep) || "Your money, converted or kept";
+    const note = plan || A.low !== "unsure" ? splitNote(tried, { assumed }) : unsureLine(beat); $("wait-line").hidden = !note; $("wait-line").textContent = note;
     moneyLine($("chart-line"), specFor(keep, three, year)); legend(keep, three);
   }
-  { const p = headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
+  { const p = plan ? planTax(three) : headlineParts(now); $("answer").replaceChildren(...(p.key ? [el("span", { class: "key-figure" }, p.key)] : []), p.rest); }
   bar($("bar-now"), barLayout(now, scale));
-  $("line").textContent = line(now);
+  $("line").textContent = plan ? planNowLine(three) : line(now);
   { const g = gainsLine(now); $("gains-line").textContent = g; $("gains-line").hidden = !g; }
-  $("later-box").hidden = !three;
-  if (three) { const l = three.later, b = barLayout(l.base, scale); $("later-line").textContent = laterLine(three); bar($("bar-later"), { ...b, year: String(l.year), alt: b.alt.replace(/^\d{4}/, l.year) }); }
+  $("bar-now").hidden = !!plan && !plan.now; $("later-box").hidden = !three || (!!plan && !plan.later);
+  if (three) { const l = plan ? plan.laterCalc : three.later, b = barLayout(l.base, scale); $("later-line").textContent = plan ? planLaterLine(three) : laterLine(three); bar($("bar-later"), { ...b, year: String(l.year), alt: b.alt.replace(/^\d{4}/, l.year) }); }
   if (both) refreshShare();
 }
 
 /** The share image: made in this page from the current answer, shown as a small live thumbnail and downloaded by one button. With "Hide dollar amounts" on it carries no dollars. */
 let shareUrl = null;
 async function makeShare() {
-  const { keep, three, year } = results(), hide = $("share-hide").checked;
+  const { keep, three, lateIncome, year } = results(), hide = $("share-hide").checked;
   const label = (STATUSES.find(([v]) => v === A.status) || [, ""])[1];
-  const said = { status: label, income: num("income"), year, hide }, colors = { convert: DARK.mix, wait: DARK.wait, keep: DARK.bench };
-  const blob = await shareImageBlob({ text: three ? threeWayShare(three, { ...said, lateIncome: num("lowincome") }) : shareText({ keep, ...said }), spec: specFor(keep, three, year, { hide }),
+  const said = { status: label, income: num("income"), year, hide }, colors = { convert: DARK.mix, wait: DARK.wait, split: DARK.split, keep: DARK.bench };
+  const blob = await shareImageBlob({ text: three ? threeWayShare(three, { ...said, lateIncome }) : shareText({ keep, ...said }), spec: specFor(keep, three, year, { hide }),
     legend: legendFor(three ?? keep).map(({ cls, label: text }) => ({ color: colors[cls], label: text })) });
   if (shareUrl) URL.revokeObjectURL(shareUrl);
   shareUrl = URL.createObjectURL(blob);
   $("share-img").src = shareUrl;
-  $("share-note").textContent = `Made in your browser; nothing is uploaded. ${hide ? "Dollar amounts are hidden." : "This image shows your real dollar amounts."}`;
+  $("share-note").hidden = true;
   return shareUrl;
 }
-const shareFailed = () => { $("share-note").textContent = "The image could not be made in this browser."; };
+const shareFailed = () => { $("share-note").hidden = false; $("share-note").textContent = "The image could not be made in this browser."; };
 let shareTimer = 0;
 /** The thumbnail follows the toggle and the inputs, a moment after the last change. */
 function refreshShare() { clearTimeout(shareTimer); shareTimer = setTimeout(() => makeShare().catch(shareFailed), 120); }
@@ -160,6 +164,8 @@ function show() {
   const box = $("keep-box").hidden ? $("results") : $("keep-box"); box.scrollIntoView({ block: "start", behavior: "smooth" }); box.focus({ preventScroll: true });
 }
 
+/** After "No", an empty "Income next year" means the same as this year, and the box says so. */
+const lateHint = () => { $("lowincome").placeholder = A.low === "no" && A.income ? A.income : "0"; };
 /** The years a later conversion can fall in: next year up to the year the money comes out. Keeps the choice when it still fits. */
 function lateYears() {
   const s = $("lowyear"), last = Math.min(30, Math.max(1, Math.round(A.years !== "" ? num("years") : 20))), opts = Array.from({ length: last }, (_, i) => String(Number(THIS_YEAR) + i + 1));
@@ -179,6 +185,7 @@ function init() {
     const i = $(k); i.placeholder = EXAMPLE[k] ?? "0";
     i.addEventListener("input", () => {
       groupInput(i); A[k] = i.value;
+      if (k === "income") lateHint();
       if (k !== "lowincome" && k !== "gains") A.amount = null;  // back to the suggested amount
       changed();
     });
@@ -193,7 +200,8 @@ function init() {
   const low = $("low");
   for (const [v, label] of [["yes", "Yes"], ["no", "No"], ["unsure", "Not sure"]]) low.append(el("button", { type: "button", "data-v": v, "aria-pressed": String(A.low === v) }, label));
   low.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.low = b.dataset.v; for (const x of low.children) x.setAttribute("aria-pressed", String(x === b));
-    for (const id of ["f-lowyear", "f-lowincome"]) $(id).hidden = A.low !== "yes"; changed(); });
+    for (const id of ["f-lowyear", "f-lowincome"]) $(id).hidden = A.low === "unsure" || (id === "f-lowyear" && A.low === "no");
+    $("l-lowincome").textContent = A.low === "no" ? "Income next year" : "Income that year"; $("f-lowincome").classList.toggle("rh-wide", A.low === "no"); lateHint(); changed(); });
   lateYears(); $("lowyear").addEventListener("change", (e) => { A.lowyear = e.target.value; changed(); });
   for (const [k, text] of Object.entries(TIPS)) { const [b, t] = infoTip(k, text); $(`${k}-tip`).append(b); $(`f-${k}`).append(t); }
   const wr = $("wrate"); wr.addEventListener("input", () => { A.wrate = wr.value.replace(/[^\d.]/g, ""); wr.value = A.wrate; changed(); });

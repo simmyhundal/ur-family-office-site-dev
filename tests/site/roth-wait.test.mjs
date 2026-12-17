@@ -97,3 +97,55 @@ test("the fine print swaps the two next-year lines for how waiting works", () =>
   assert.equal(METHOD.filter((m) => /^(Next year:|Tax tables cover)/.test(m)).length, 2);
   assert.ok(W.WAIT_METHOD.some((m) => /brackets are assumed to rise 2\.5% a year/.test(m)) && !W.WAIT_METHOD.some((m) => /^Next year:/.test(m)));
 });
+
+// ---- The best split ----
+const ask = (q) => W.allChoices({ status: "mfj", income: 15_000, lateIncome: 100_000, amount: 123_000, year: 2027, years: 20, growth, withdrawRate: 0.22, ...q });
+const CASES = [];
+for (const status of ["single", "mfj"]) for (const income of [0, 60_000, 200_000]) for (const lateIncome of [0, 100_000]) for (const amount of [30_050, 300_000]) for (const withdrawRate of [0.12, 0.24]) for (const fromOutside of [true, false]) CASES.push({ status, income, lateIncome, amount, withdrawRate, fromOutside, year: 2030 });
+
+test("the best split never loses to converting now, waiting or keeping it, and its slices add up", () => {
+  for (const q of CASES) {
+    const c = ask(q), p = W.bestSplit({ ...q, years: 20, growth }), top = Math.max(c.values.now, c.values.wait, c.values.keep);
+    assert.ok(p.value >= top - 0.001 * q.amount - 1, `${JSON.stringify(q)} ${p.value} ${top}`);
+    assert.ok(p.now >= 0 && p.later >= 0 && p.keep >= 0); assert.ok(Math.abs(p.now + p.later + p.keep - q.amount) < 0.01);
+  }
+});
+
+test("the split is worked out the same way as the three single choices: checked by hand from each year's own tax", () => {
+  for (const q of CASES) {
+    const p = W.bestSplit({ ...q, years: 20, growth }), n = convert({ year: "2026", status: q.status, ordinary: q.income, amount: p.now }), all = convert({ year: "2026", status: q.status, ordinary: q.income, amount: q.amount });
+    const l = W.convertLater({ year: 2030, status: q.status, income: q.lateIncome, amount: p.later, growth }), g = q.withdrawRate <= 0.12 ? 0 : 0.15, net = (t) => 1.06 ** t - g * (1.06 ** t - 1);
+    const want = q.fromOutside ? (p.now + p.later) * 1.06 ** 20 + p.keep * 1.06 ** 20 * (1 - q.withdrawRate) + (all.extra - n.extra - l.tax / net(4)) * net(20)
+      : (p.now - n.extra) * 1.06 ** 20 + (l.amount - l.tax) * 1.06 ** 16 + p.keep * 1.06 ** 20 * (1 - q.withdrawRate);
+    assert.ok(Math.abs(p.value - want) < 0.5, `${JSON.stringify(q)} ${p.value} ${want}`);
+  }
+});
+
+test("a separate $500 search finds nothing meaningfully better", () => {
+  const net = (t) => 1.06 ** t - 0.15 * (1.06 ** t - 1);
+  for (const q of [{ status: "mfj", income: 15_000, lateIncome: 100_000, amount: 123_000, year: 2027 }, { status: "single", income: 100_000, lateIncome: 20_000, amount: 200_000, year: 2030 }]) {
+    const tax0 = (a) => convert({ year: "2026", status: q.status, ordinary: q.income, amount: a }).extra, k = q.year - 2026, all = tax0(q.amount);
+    const tax1 = (b) => W.convertLater({ year: q.year, status: q.status, income: q.lateIncome, amount: b, growth }).tax, t0 = [], t1 = [], n = q.amount / 500;
+    for (let i = 0; i <= n; i++) { t0.push(tax0(i * 500)); t1.push(tax1(i * 500)); }
+    let top = 0;
+    for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) top = Math.max(top, (i + j) * 500 * 1.06 ** 20 + (n - i - j) * 500 * 1.06 ** 20 * 0.78 + (all - t0[i] - t1[j] / net(k)) * net(20));
+    const got = W.bestSplit({ ...q, years: 20, growth, withdrawRate: 0.22 }).value;
+    assert.ok(got >= top - q.amount * 0.001, `${got} ${top}`);
+  }
+});
+
+test("a split is shown only when it is clearly ahead; the words, the chart and the key agree", () => {
+  const c = ask({}), v = W.threeWayVerdict(c, 2046), s = W.threeWaySpec(c, "2026", 2046);
+  assert.match(v.key, /^Splitting it leaves you about \$1,\d{3} more$/); assert.equal(v.rest, " than converting it all now, after tax by 2046.");
+  assert.equal(W.planTitle(c), "Best plan: convert $118,000 in 2026 and $5,000 in 2027.");
+  assert.equal(s.lines.find((l) => l.cls === "split").end.y, c.values.split);
+  for (const q of CASES) { const d = ask(q), t = W.threeWaySpec(d, "2026", 2046); assert.deepEqual(new Set(W.legendFor(d).map((x) => x.cls)), new Set(t.lines.map((x) => x.cls))); if (d.plan) { assert.ok(d.plan.value - Math.max(d.values.now, d.values.wait, d.values.keep) >= q.amount * 0.01); assert.equal(W.ranked(d)[0].key, "split"); } }
+  const small = ask({ status: "single", income: 100_000, lateIncome: 20_000, amount: 30_000, year: 2030 });
+  assert.equal(small.plan, null); assert.match(W.splitNote(small), /wouldn't add much/);
+  assert.doesNotMatch(JSON.stringify(W.threeWayShare(c, { status: "Married filing jointly", income: 15_000, year: 2046, hide: true, lateIncome: 100_000 })), /\$/);
+});
+
+test("with the same income both years, a large conversion is still better split, and waiting isn't offered as a choice", () => {
+  const c = ask({ income: 100_000, amount: 300_000, askedLater: false });
+  assert.ok(c.plan.now > 0 && c.plan.later > 0); assert.equal(c.values.wait, undefined);
+});
