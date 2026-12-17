@@ -65,7 +65,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
       <span>{formatDate(c.date).replace(/ 20(\d\d)$/,' ’$1')}</span></div>;
    })}</div><div className="wr-legend">{kinds(fam).filter(t=>cols.some(c=>c.segments.some(x=>x.key===t.k))).map(t=><span key={t.k}><i style={{background:t.c}}/>{t.name}</span>)}</div></>:<p>Asset mix history unavailable for this selection.</p>}
    <ExistingBalances sources={funds}/>
-   {funds&&<div className="wr-net"><span>Net additions <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{funds.gain<0?'Loss':'Gain'} <b>{money(funds.gain)}</b></span></div>}
+   {funds&&<div className="wr-net"><span>{w.activity_gap?.length?'Recorded additions':'Net additions'} <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{!w.withheld&&funds.gain<0?'Loss':'Gain'} <b>{w.withheld?'—':money(funds.gain)}</b></span></div>}
   </section>
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>

@@ -116,7 +116,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
    {windowData?.withheld&&<p>{withheldNote(windowData)}</p>}
    <p className="ui-caption">Before tax · {formatDate(earned.start)} to {formatDate(windowData?.end)}. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
   </div>
-  {earned.best&&earned.worst?<DollarPlot label="Largest gains and losses" rows={[
+  {windowData?.withheld?null:earned.best&&earned.worst?<DollarPlot label="Largest gains and losses" rows={[
    {name:'Gain · '+earned.best.label,value:earned.best.gain,role:'portfolio'},
    {name:'Loss · '+earned.worst.label,value:earned.worst.gain,role:'portfolio'}
   ]}/>:single&&<Metric label={`${earned.best?'Largest gain':'Largest loss'} · ${single.label}`} value={money(single.gain)}/>}
