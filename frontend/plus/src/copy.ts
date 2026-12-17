@@ -10,6 +10,7 @@ export const COPY={
   stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
   withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
   missing:(gaps:{label:string;between:string[];more:boolean}[])=>`No return yet: money went in or out that the activity does not show (${gaps.map(g=>`${g.label}: ${g.between.join(', ')}${g.more?' and later':''}`).join('; ')}). Download all activity for those dates, with no filter, and add it.`,
+  startsLate:(who:{label:string;first:string}[])=>`No return for this period: the activity for ${who.map(a=>`${a.label} starts on ${a.first}`).join('; ')}, but ${who.length===1?'the account is':'these accounts are'} older. Add the earlier activity, or choose Check my numbers in the UFO menu and enter one old statement balance to see returns from that date.`,
   unknownGain:'Gain, or money not recorded',
   byHand:'No return for this period: entered by hand, with no balance from when it began',
   covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,

@@ -4,7 +4,7 @@ import {formatDate} from './ui/format';
 
 /** Why a household return is not shown, in words. */
 const span=([from,to]:[string,string])=>from===to?formatDate(to,'day'):`${formatDate(from,'day')} to ${formatDate(to,'day')}`;
-export const withheldNote=(w:OverviewWindow)=>w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,between:g.between.slice(0,3).map(span),more:g.between.length>3}))):COPY.returns.withheld(w.withheld_for??[]);
+export const withheldNote=(w:OverviewWindow)=>w.starts_late?.length?COPY.returns.startsLate(w.starts_late.map(a=>({label:a.label,first:formatDate(a.first,'day')}))):w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,between:g.between.slice(0,3).map(span),more:g.between.length>3}))):COPY.returns.withheld(w.withheld_for??[]);
 
 export type ChartData = { months: string[]; values: number[]; bench: number[]; estimated?: boolean[] };
 export type Stats = {

@@ -232,3 +232,9 @@ test('money the activity does not explain is never shown as a gain',()=>{
  const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:()=>{}}));
  assert.doesNotMatch(html,/5,050/);assert.match(html,/Recorded additions/);assert.match(html,/Rollover IRA: /);assert.doesNotMatch(html,/still shows the return/);
 });
+
+test('an account older than its download says so and claims no gain',async()=>{
+ const {withheldNote}=await import('../src/details-model');
+ const note=withheldNote({starts_late:[{label:'Old IRA',first:'2024-03-05'}],withheld:true,withheld_for:['Old IRA']} as never);
+ assert.match(note,/Old IRA starts on Mar 5, 2024/);assert.match(note,/Check my numbers/);assert.doesNotMatch(note,/“All” still shows/);
+});

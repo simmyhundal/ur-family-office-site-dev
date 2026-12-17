@@ -23,6 +23,8 @@ export type OverviewWindow = {
   withheld_for?: string[];
   /** Why it is withheld, when money went in or out that the activity does not list: the dates it must fall between. */
   activity_gap?: {label:string;between:[string,string][]}[];
+  /** Why it is withheld, when a download begins after the account did: its first day. What was in the account before then is unknown. */
+  starts_late?: {label:string;first:string}[];
   /** Sharpe of the whole line, only on a real household's family views (src/ufo/family.py window_sharpe); null when the window is too short. */
   sharpe?: number | null;
   months: string[]; values: number[]; estimated: boolean[];

@@ -40,7 +40,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const low=Math.min(0,...rates),high=Math.max(0,...rates),scale=high-low||1;
  const chosen=classes.find(c=>c.k===picked),z=w.sources;
  const funds=w.current?.sources??z,balance=w.current?.sources.value??w.value;
- const delta=funds?balance-funds.opening-(funds.already_owned??0):null;
+ const delta=funds&&!w.starts_late?.length?balance-funds.opening-(funds.already_owned??0):null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
  const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
  const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
@@ -65,7 +65,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
       <span>{formatDate(c.date).replace(/ 20(\d\d)$/,' ’$1')}</span></div>;
    })}</div><div className="wr-legend">{kinds(fam).filter(t=>cols.some(c=>c.segments.some(x=>x.key===t.k))).map(t=><span key={t.k}><i style={{background:t.c}}/>{t.name}</span>)}</div></>:<p>Asset mix history unavailable for this selection.</p>}
    <ExistingBalances sources={funds}/>
-   {funds&&<div className="wr-net"><span>{w.activity_gap?.length?'Recorded additions':'Net additions'} <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{!w.withheld&&funds.gain<0?'Loss':'Gain'} <b>{w.withheld?'—':money(funds.gain)}</b></span></div>}
+   {funds&&<div className="wr-net"><span>{w.activity_gap?.length||w.starts_late?.length?'Recorded additions':'Net additions'} <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{!w.withheld&&funds.gain<0?'Loss':'Gain'} <b>{w.withheld?'—':money(funds.gain)}</b></span></div>}
   </section>
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
