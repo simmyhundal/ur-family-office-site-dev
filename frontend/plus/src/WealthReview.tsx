@@ -70,6 +70,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':w.annualized?'a year':'for the period'}</small></div>
    {w.current&&<p className="wr-note">Returns and balances below through {formatDate(w.end,'day')}. Wealth includes updates through {formatDate(w.current.end,'day')}.</p>}
+   {w.withheld&&<p className="wr-note">No return for this period: some accounts have no reliable balance from when it began.</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
    {!!excluded.length&&<p className="wr-note">Excludes {excluded.join(' and ')}.</p>}
    <p>{driver?.gain?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'} · </>:null}

@@ -16,6 +16,8 @@ export type OverviewWindow = {
   /** Indices refer to this window's sources.parts in the same order. */
   by_class?: Partial<Record<import('./family-model').Kind,{start?:string;annualized?:boolean;opening:number;value:number;irr:number|null;parts:number[];opening_at_cost?:boolean;prior_labor?:number;economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;
   start: string; end: string; annualized: boolean; irr: number | null; value: number;
+  /** Too much of the money has no trustworthy value near the start, so no return is claimed. */
+  withheld?: boolean;
   /** Sharpe of the whole line, only on a real household's family views (src/ufo/family.py window_sharpe); null when the window is too short. */
   sharpe?: number | null;
   months: string[]; values: number[]; estimated: boolean[];
