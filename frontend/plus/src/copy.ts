@@ -2,9 +2,16 @@
 import {money,percent} from './ui/format';
 const year=(iso?:string)=>iso?.slice(0,4)??'';
 const both=(tax:number,fees:number,state=true)=>[fees>=.5&&`${money(fees)} in costs`,tax>=.5&&`${money(tax)} in ${state?'federal and state':'federal'} tax`].filter(Boolean).join(' and ');
+const list=(names:string[])=>names.length<3?names.join(' and '):names.slice(0,-1).join(', ')+' and '+names.at(-1);
 type Decade={name:string;from?:string;to?:string};
 const named=(rows:Decade[])=>rows.filter(r=>r.from&&r.to).map(r=>`${r.name}, ${year(r.from)}–${year(r.to)}`).join('; ');
 export const COPY={
+ returns:{
+  stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
+  withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
+  byHand:'No return for this period: entered by hand, with no balance from when it began',
+  covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,
+ },
  overview:{
   total:'total',
   excludes:(what:string[])=>`Excludes ${what.join(' and ')}.`,

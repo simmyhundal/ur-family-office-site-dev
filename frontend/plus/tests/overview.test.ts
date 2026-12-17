@@ -198,3 +198,14 @@ test('existing balances explain jumps in both charts and stay out of net additio
  assert.match(review,/Unchanged since/);
  assert.match(review,/Net additions <b>\$130/);
 });
+import {Details as InvestmentsTab} from '../src/Details';
+test('a withheld period names the account, and returns that stop early carry their date (clean-Mac test of rc.2)',()=>{
+ const z={opening:80,deposits:0,withdrawals:0,gain:20,value:100,parts:[]};
+ const w={start:'2025-06-30',end:'2026-06-30',annualized:true,irr:.16,value:100,months:['2025-06-30','2026-06-30'],values:[80,100],estimated:[true,true],benchmarks:{},sources:z,current:{end:'2026-12-16',sources:z,waiting_for:['Old IRA']}};
+ const hand={label:'Typed 401(k)',kind:'account',by_hand:true,windows:{'1y':null},values:[100]};
+ const show=(win:object)=>renderToStaticMarkup(React.createElement(InvestmentsTab,{data:{schema_version:1,benchmark:'IDX',benchmarks:[['IDX','Index']],windows:[],entities:[hand],overview:{windows:{'1y':win}}} as never,benchmark:'IDX',period:'1y',onBenchmark:()=>{},onPeriod:()=>{},explore:()=>{}} as never));
+ const late=show(w);
+ assert.match(late,/a year, to Jun 30, 2026/);assert.match(late,/because Old IRA has no newer balance/);assert.match(late,/entered by hand, with no balance/);
+ const none=show({...w,irr:null,withheld:true,withheld_for:['Typed 401(k)']});
+ assert.match(none,/Typed 401\(k\) has no reliable balance/);assert.doesNotMatch(none,/Investments earned|Returns stop/);
+});

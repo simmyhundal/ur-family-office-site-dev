@@ -10,7 +10,7 @@ export type Stats = {
 export type AltStats = { bench_irr: number | null; excess: number | null; bench_end: number | null; bench: number[] };
 export type Entity = {
   label: string; kind: string; groupKind?: string; error?: string; flags?: string[]; type?: string; owner?: string;
-  brokerage?: string; closed?: boolean; market?: boolean; history_incomplete?: string;
+  brokerage?: string; closed?: boolean; market?: boolean; /** Typed in by hand: payments and a latest value, no past balances. */by_hand?: boolean; history_incomplete?: string;
   excluded?: string[]; members?: string[];
   /** A stock-plan account (RSUs, issue 552): the holding in the family block (`family.stock`) it stands for. */stock?: { p: string; ticker: string };
   statement_value?: number; as_of?: string; stale?: string | boolean; unreconciled?: string | boolean;

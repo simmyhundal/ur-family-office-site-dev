@@ -3,6 +3,7 @@ import {useState,type ReactNode} from 'react';
 import {accountMatch,marketFor,ReviewLink,type Explore,type ReviewData} from './FamilyReview';
 import {BenchmarkInfo,Info} from './ui/definitions';
 import {earnings,trailsAcrossWindows,scopedRisk,type Entity,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
+import {COPY} from './copy';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
 import {shareLine} from './company-stock-model';
@@ -87,7 +88,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  // Freshness sits beside each account's name (a quiet caption: where the value came from and its date; a Stale tag past 35 days).
  const fresh=(label:string)=>freshnessFor(data.balances,label);
  const caption=(e:Entity,s:ReturnType<typeof selectedStats>)=>{
-  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?'Not enough history for this period':'',f=fresh(e.label);
+  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.by_hand?COPY.returns.byHand:'Not enough history for this period'):e.stale&&period!=='inception'&&period!=='all'&&s.open&&s.thru?COPY.returns.covers(formatDate(s.open,'day'),formatDate(s.thru,'day')):'',f=fresh(e.label);
   return [problem,f&&`${f.source} · as of ${asOfWords(f.asOf,f.today)}`].filter(Boolean).join(' · ');
  };
  const key=period==='all'?'inception':period;
@@ -104,13 +105,15 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  {!investments.length&&<Card><StatusMessage kind="info">{fam?'No investment accounts available for this selection.':'No accounts yet. In the UFO app, choose “Add accounts”, then refresh.'}</StatusMessage></Card>}
  <Card className="details-table">
  <CardHeader title={explore?"Investment results":"Account performance"} action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/>{!explore&&<PeriodSelector value={period} onChange={onPeriod}/>}
- {earned&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
+ {earned&&!windowData?.withheld&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
 
  {earned?<div className="investment-report">
   <div>
-   <p className="evidence-label">Ending balance</p>
+   <p className="evidence-label">{windowData?.current?'Balance on '+formatDate(windowData.end,'day'):'Ending balance'}</p>
    <strong>{money(earned.value)}</strong>
-   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}</p>
+   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData?.current&&', to '+formatDate(windowData.end,'day')}</p>
+   {windowData?.current&&!windowData.withheld&&<p>{COPY.returns.stopped(formatDate(windowData.end,'day'),formatDate(windowData.current.end,'day'),windowData.current.waiting_for??[])}</p>}
+   {windowData?.withheld&&<p>{COPY.returns.withheld(windowData.withheld_for??[])}</p>}
    <p className="ui-caption">Before tax · {formatDate(earned.start)} to {formatDate(windowData?.end)}. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
   </div>
   {earned.best&&earned.worst?<DollarPlot label="Largest gains and losses" rows={[
