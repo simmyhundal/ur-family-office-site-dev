@@ -11,6 +11,7 @@ export type SourcePart = {label:string;owned_on?:string;already_owned?:number;op
 export type Sources = {already_owned?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number;parts?:SourcePart[]};
 
 export type OverviewWindow = {
+  excluded_stale?: string[];
   /** The latest balances, when returns stop earlier; `waiting_for` names the accounts with nothing newer. */
   current?: {end:string;sources:Sources;waiting_for?:string[]};
   sources?: Sources;

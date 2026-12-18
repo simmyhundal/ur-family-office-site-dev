@@ -2,7 +2,7 @@ import {DollarPlot,Insight} from './ui/Evidence';
 import {useState,type ReactNode} from 'react';
 import {accountMatch,marketFor,ReviewLink,type Explore,type ReviewData} from './FamilyReview';
 import {BenchmarkInfo,Info} from './ui/definitions';
-import {withheldNote,earnings,trailsAcrossWindows,scopedRisk,type Entity,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
+import {withheldNote,returnCoverage,stoppedNote,earnings,trailsAcrossWindows,scopedRisk,type Entity,selectedStats,mixLine,BENCHMARK_MIX,type DetailsData,latestValue,type Stats} from './details-model';
 import {COPY} from './copy';
 import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
@@ -88,8 +88,11 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  // Freshness sits beside each account's name (a quiet caption: where the value came from and its date; a Stale tag past 35 days).
  const fresh=(label:string)=>freshnessFor(data.balances,label);
  const caption=(e:Entity,s:ReturnType<typeof selectedStats>)=>{
-  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.no_opening?.includes(period)?COPY.returns.byHand:'Not enough history for this period'):e.stale&&period!=='inception'&&period!=='all'&&s.open&&s.thru?COPY.returns.covers(formatDate(s.open,'day'),formatDate(s.thru,'day')):'',f=fresh(e.label);
-  return [problem,f&&`${f.source} · as of ${asOfWords(f.asOf,f.today)}`].filter(Boolean).join(' · ');
+  const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.no_opening?.includes(period)?COPY.returns.byHand:e.window_reasons?.[key]??'Not enough history for this period'):'';
+  const f=fresh(e.label),end=s?.thru??e.as_of,start=s?.actual_start??(e.stale&&key!=='inception'?s?.open:null);
+  const dates=start&&end?COPY.returns.covers(formatDate(start,'day'),formatDate(end,'day')):end&&end!==f?.asOf?COPY.returns.asOf(end):null;
+  const balance=f&&(end&&end!==f.asOf?null:start?f.source:`${f.source} · as of ${asOfWords(f.asOf,f.today)}`);
+  return [problem,dates,COPY.returns.opening(s?.open_source),balance].filter(Boolean).join(' · ');
  };
  const key=period==='all'?'inception':period;
  const familyScope=!!(fam&&sel);
@@ -109,10 +112,11 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
 
  {earned?<div className="investment-report">
   <div>
-   <p className="evidence-label">{windowData?.current?'Balance on '+formatDate(windowData.end,'day'):COPY.returns.accounts}</p>
+   <p className="evidence-label">{COPY.returns.accounts}{windowData&&' · '+COPY.returns.asOf(windowData.end)}</p>
    <strong>{money(earned.value)}</strong>
-   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData?.current&&', to '+formatDate(windowData.end,'day')}</p>
-   {windowData?.current&&!windowData.withheld&&<p>{COPY.returns.stopped(formatDate(windowData.end,'day'),formatDate(windowData.current.end,'day'),windowData.current.waiting_for??[])}</p>}
+   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData&&', to '+formatDate(windowData.end,'day')}</p>
+   {windowData&&stoppedNote(windowData)&&<p>{stoppedNote(windowData)}</p>}
+   {returnCoverage(windowData)&&<p>{returnCoverage(windowData)}</p>}
    {windowData?.withheld&&<p>{withheldNote(windowData)}</p>}
    <p className="ui-caption">Before tax · {formatDate(earned.start)} to {formatDate(windowData?.end)}. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
   </div>
@@ -133,7 +137,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
   more={entity&&shown&&!entity.history_incomplete&&!entity.error?<Disclosure title="More figures">{[shown.twr,shown.dd].some(v=>v!=null)&&<p>Time-weighted return {percent(shown.twr,true)} · Worst fall {percent(shown.dd)}</p>}<p>{shown.exact?'IRR from dated payments and the reported value.':'Some past values are estimated.'} {entity.stale?'Statement may be old.':''} {entity.unreconciled?'Statement values do not reconcile.':''}</p>{!!entity.flags?.length&&<ul>{entity.flags.map((f,i)=><li key={i}>{f}</li>)}</ul>}</Disclosure>:undefined}>
  {source&&market&&explore&&<ReviewLink title={'What if you changed '+source.name+'?'} action="Compare outcomes" onClick={()=>explore({id:source.id,dest:market.key})}/>}
  {entity&&!asset&&mixLine(entity.holdings?.by_class)&&<p className="ui-caption ui-mix"><span><b>{entity.label}</b> {mixLine(entity.holdings?.by_class)}</span>{BENCHMARK_MIX[benchmark]&&<span><b>{benchmark}</b> {BENCHMARK_MIX[benchmark]}</span>}</p>}
- {entity&&(entity.history_incomplete?<StatusMessage kind="estimated">Latest statement value {money(entity.statement_value)} as of {formatDate(entity.as_of,'day')}. Comparison waits for complete history.</StatusMessage>:entity.error||!shown?<StatusMessage kind="missing">Not enough history for this period. Latest value: {money(latestValue(entity))}.</StatusMessage>:
+ {entity&&(entity.history_incomplete?<StatusMessage kind="estimated">Latest statement value {money(entity.statement_value)} as of {formatDate(entity.as_of,'day')}. Comparison waits for complete history.</StatusMessage>:entity.error||!shown?<StatusMessage kind="missing">{entity.window_reasons?.[key]??'Not enough history for this period.'} Latest value: {money(latestValue(entity))}.</StatusMessage>:
  <RoiExhibit layout="value" benchFocus={!explore} showLabels={!!explore} benchmark={benchmark} own={{label:entity.label,value:shown.value,irr:shown.irr,basis:shown.cum?'for this period':'/year',sharpe:shown.sharpe}} bench={{value:shown.bench_end,irr:shown.bench_irr}} between={<PeriodSelector value={period} onChange={onPeriod}/>} chart={valueChart(shown,entity.label,benchmark)}/>)}
  {asset&&<div data-tier="family">{explore&&overviewBasis(fam,asset)!=null&&<p className="ui-caption">
   Since purchase · Overview {percent(overviewBasis(fam,asset))} a year before {asset.rent_saved?'rent saved':'forgone pay'} · Economic return {percent(asset.irr)} a year including it

@@ -238,3 +238,21 @@ test('an account older than its download says so and claims no gain',async()=>{
  const note=withheldNote({starts_late:[{label:'Old IRA',first:'2024-03-05'}],withheld:true,withheld_for:['Old IRA']} as never);
  assert.match(note,/Old IRA starts on Mar 5, 2024/);assert.match(note,/Check my numbers/);assert.doesNotMatch(note,/“All” still shows/);
 });
+
+test('wealth, comparison and investments date the selected window and name stale exclusions',()=>{
+ const w={...one,sources,current:{end:one.end,sources},excluded_stale:['Older savings']};
+ const overview={...data.overview,windows:{'1y':w}};
+ const account=(label:string,open_source:string)=>({label,kind:'account',windows:{'1y':{value:100,irr:.1,actual_start:one.start,thru:one.end,open_source}}});
+ const entities=[account('First','statement'),account('Second','rebuilt'),{label:'New',kind:'account',as_of:'2026-12-12',windows:{'1y':null},window_reasons:{'1y':'History begins too late.'}}];
+ const investments=renderToStaticMarkup(React.createElement(InvestmentsTab,{data:{...data,entities,overview},benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop} as never));
+ const wealth=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:noop}));
+ for(const html of [wealth,page('1y',{overview}),investments]){
+  assert.match(html,/As of Nov 14, 2026/);
+  assert.match(html,/balances are out of date: Older savings/);
+  assert.doesNotMatch(html,/Returns stop/);
+ }
+ assert.match(investments,/Return covers Nov 14, 2025 to Nov 14, 2026/);
+ assert.match(investments,/Starting value from a statement/);
+ assert.match(investments,/Starting value rebuilt from holdings and prices/);
+ assert.match(investments,/History begins too late.*As of Dec 12, 2026/);
+});

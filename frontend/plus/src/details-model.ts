@@ -6,11 +6,20 @@ import {formatDate} from './ui/format';
 const span=([from,to]:[string,string])=>from===to?formatDate(to,'day'):`${formatDate(from,'day')} to ${formatDate(to,'day')}`;
 export const withheldNote=(w:OverviewWindow)=>w.starts_late?.length?COPY.returns.startsLate(w.starts_late.map(a=>({label:a.label,first:formatDate(a.first,'day')}))):w.activity_gap?.length?COPY.returns.missing(w.activity_gap.map(g=>({label:g.label,between:g.between.slice(0,3).map(span),more:g.between.length>3}))):COPY.returns.withheld(w.withheld_for??[]);
 
+export function returnCoverage(w?:OverviewWindow){
+  return w?.excluded_stale?.length?COPY.returns.staleExcluded(w.excluded_stale):null;
+}
+export function stoppedNote(w:OverviewWindow){
+  return w.current&&w.current.end!==w.end&&!w.withheld
+    ?COPY.returns.stopped(formatDate(w.end,'day'),formatDate(w.current.end,'day'),w.current.waiting_for??[]):null;
+}
+
 export type ChartData = { months: string[]; values: number[]; bench: number[]; estimated?: boolean[] };
 export type Stats = {
   value: number; irr: number | null; excess: number | null; bench_irr: number | null;
   bench_end: number | null; twr: number | null; sharpe: number | null; dd: number | null;
   risk?: { vol: number | null; ret: number | null; sharpe: number | null } | null;
+  actual_start?: string; open_source?: string;
   chart?: ChartData; open?: string | null; thru?: string | null; exact?: boolean; cum?: boolean;
 };
 export type AltStats = { bench_irr: number | null; excess: number | null; bench_end: number | null; bench: number[] };
@@ -20,6 +29,7 @@ export type Entity = {
   excluded?: string[]; members?: string[];
   /** A stock-plan account (RSUs, issue 552): the holding in the family block (`family.stock`) it stands for. */stock?: { p: string; ticker: string };
   statement_value?: number; as_of?: string; stale?: string | boolean; unreconciled?: string | boolean;
+  window_reasons?: Record<string,string>;
   windows?: Record<string, Stats | null>; bm?: Record<string, Record<string, AltStats | null>>;
   /** What the account holds, by asset class, as shares of its value (src/ufo/performance/holdings.py `summarize`); absent for an account with no holdings list. */
   holdings?: { by_class?: Record<string, number> };

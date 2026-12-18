@@ -1,5 +1,5 @@
 // Shared customer wording (docs/ux-acceptance.md): new and touched copy lives here, grouped by meaning, so it changes in one place.
-import {money,percent} from './ui/format';
+import {money,percent,formatDate} from './ui/format';
 const year=(iso?:string)=>iso?.slice(0,4)??'';
 const both=(tax:number,fees:number,state=true)=>[fees>=.5&&`${money(fees)} in costs`,tax>=.5&&`${money(tax)} in ${state?'federal and state':'federal'} tax`].filter(Boolean).join(' and ');
 const list=(names:string[])=>names.length<3?names.join(' and '):names.slice(0,-1).join(', ')+' and '+names.at(-1);
@@ -11,6 +11,12 @@ export const COPY={
   accounts:'Investment accounts and vested shares',
   riskBasis:'Time-weighted returns remove the effect of deposit and withdrawal timing. Account IRRs include it.',
   riskAxis:'Return / year',
+  asOf:(date:string)=>`As of ${formatDate(date,'day')}`,
+  staleExcluded:(names:string[])=>`Excluded from this return because balances are out of date: ${list(names)}.`,
+  opening:(source?:string)=>({
+   statement:'Starting value from a statement',snapshot:'Starting value from a balance snapshot',
+   rebuilt:'Starting value rebuilt from holdings and prices',estimated:'Estimated starting value',deposit:'From the first deposit'
+  } as Record<string,string>)[source??''],
   stopped:(end:string,latest:string,who:string[])=>`Returns stop on ${end}${who.length?` because ${list(who)} ${who.length===1?'has':'have'} no newer balance. Add the latest file to bring them up to date`:''}. Wealth is as of ${latest}.`,
   withheld:(who:string[])=>`No return for this period: ${who.length?list(who):'some accounts'} ${who.length===1?'has':'have'} no reliable balance from when it began. “All” still shows the return since the first deposit.`,
   missing:(gaps:{label:string;between:string[];more:boolean}[])=>`No return yet: money went in or out that the activity does not show (${gaps.map(g=>`${g.label}: ${g.between.join(', ')}${g.more?' and later':''}`).join('; ')}). Download all activity for those dates, with no filter, and add it.`,

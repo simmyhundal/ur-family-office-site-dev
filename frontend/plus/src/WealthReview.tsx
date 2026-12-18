@@ -1,4 +1,4 @@
-import {withheldNote} from './details-model';
+import {withheldNote,returnCoverage,stoppedNote} from './details-model';
 import {COPY} from './copy';
 import {Info} from './ui/definitions';
 import {useState,type ReactNode} from 'react';
@@ -56,7 +56,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  return <div className="wr-pair">
   <section>
    <h2>Wealth by asset class</h2>
-   <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total}</small></div>
+   <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total} · {COPY.returns.asOf(w.current?.end??w.end)}</small></div>
    <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
    {cols.length&&!negative?<><div className="wr-columns">{cols.map(c=>{
      const total=c.segments.reduce((n,p)=>n+p.value,0);
@@ -69,8 +69,9 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   </section>
   <section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
-   <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':(w.annualized?'a year':'for the period')+(w.current?', to '+formatDate(w.end,'day'):'')}</small></div>
-   {w.current&&!w.withheld&&<p>{COPY.returns.stopped(formatDate(w.end,'day'),formatDate(w.current.end,'day'),w.current.waiting_for??[])}</p>}
+   <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':(w.annualized?'a year':'for the period')+', to '+formatDate(w.end,'day')}</small></div>
+   {stoppedNote(w)&&<p>{stoppedNote(w)}</p>}
+   {returnCoverage(w)&&<p>{returnCoverage(w)}</p>}
    {w.withheld&&<p>{withheldNote(w)}</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
    <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}

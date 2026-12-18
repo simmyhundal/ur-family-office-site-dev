@@ -6,7 +6,7 @@ import type {DashboardData} from './types';
 import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disclosure,PeriodSelector,StatusMessage,SourceLine,compareWords,DataCoverage,TotalBreakdown,BreakdownChevron,useBreakdown} from './ui/components';
 import {BalanceFigure,RoiExhibit,RoiCard,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {useTheater,TheaterControls,type TheaterStep} from './theater';
-import {selectedRisk,withheldNote,type DetailsData} from './details-model';
+import {selectedRisk,withheldNote,returnCoverage,type DetailsData} from './details-model';
 import {familyOf,hasFamily,usdK,pubNameOf,viewKey,whoWords,yearColumns,toggleOwner,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,percent,formatDate,periodWords} from './ui/format';
@@ -96,6 +96,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  const diff=own.irr!=null&&bench.irr!=null?own.irr-bench.irr:null;
  const comparison=diff==null?'Comparison unavailable':Math.abs(diff)<.0005?'even with '+against:
   percent(Math.abs(diff))+(diff>0?' ahead of ':' behind ')+against;
+ const activeWindow=shown.overview?.windows?.[old||period==='all'?'inception':period];
  const exhibit=<div id="overview-spot" className="overview-spot" data-step={th.step??undefined}>
  {!explore&&fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
  <RoiCard className="overview-hero" tier={who?'family':undefined} label={`${ownLabel}${noBench?'':` vs. ${against}`}`} takeaway={explore&&own.irr!=null?{text:ownWords(fv&&!old?COPY.returns.wealth:'Your investments',own.irr,spanWords)+(diff==null?'. Comparison unavailable.':', '+comparison+'.')}:takeaway} live={th.active}
@@ -104,6 +105,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
   guide={th.active?{controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}
   share={explore?null:{invented:!!(data as {demo?:string}).demo||!!fam?.invented,title:`${ownLabel}${noBench?'':` vs. ${against}`}`,dates:view.months,own:view.series[0]?.values??[],ownLabel,ownIrr:own.irr,basis:own.basis==='/year'?'a year':'for the period',
    ...(noBench||!benchValues?{}:{bench:benchValues,benchLabel:against,benchIrr:bench.irr??null})}}>
+ <p className="ui-caption">{COPY.returns.asOf(activeWindow?.end??view.months.at(-1)??o.as_of)} {returnCoverage(activeWindow)}</p>
  <HeroFigures key={th.step??'page'} label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:!th.active&&!explore,showLabels:!!explore,noBench,benchmark:against,own:{...own,label:explore?ownLabel:undefined,sharpe:explore?null:sharpe,sharpeBasis:fv&&!wholeLine?(fam&&fam.people.length>1?(fam.people[0].sub?`${fam.people[0].sub}’s accounts`:'your accounts'):'investment accounts'):undefined},bench,
   between:th.active?undefined:old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>,
   chart:{label:`${noBench?'Portfolio value':'Portfolio and benchmark value'} over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
@@ -112,7 +114,6 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  </RoiCard>
  <ExistingBalances sources={view.sources}/>
  </div>;
- const activeWindow=shown.overview?.windows?.[period==='all'?'inception':period];
  const scope=fam&&sel?viewKey(sel.on):'accounts';
  const review=explore&&fam&&sel&&fv&&activeWindow;
  const example=!!(data as {demo?:unknown}).demo;
