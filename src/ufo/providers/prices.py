@@ -27,7 +27,11 @@ from typing import Protocol
 from pydantic import BaseModel, PrivateAttr
 
 RISK_FREE_ID = "DTB3"  # FRED: 3-month Treasury bill, secondary market rate (annualized, percent)
+SAVED_NOTE_DAYS = 3  # saved prices older than this (before the report date) are named in a note when a refresh fails
 GAP_DAYS = 7  # a hole longer than this between points is reported (long weekends and holidays are normal)
+
+
+THROTTLED_MESSAGE = "The price service is busy. Try again in a few minutes."
 
 
 class PriceError(Exception):
@@ -137,8 +141,11 @@ class WebClient:
     YAHOO_UA = "Mozilla/5.0"
     FRED_UA = "ur-family-office-price-loader/0.1"
 
-    BUSY_RETRIES = 2  # extra tries after an HTTP 429
-    BUSY_BACKOFF = (2.0, 5.0)  # seconds to wait before each retry
+    THROTTLE_CODES = (403, 429)  # Yahoo answers 403 (and sometimes 429) once a burst of symbols trips its throttle
+    BUSY_RETRIES = 3  # extra tries after a throttled answer
+    BUSY_BACKOFF = (2.0, 5.0, 10.0)  # seconds to wait before each retry (grows)
+    PACE_SECONDS = 0.5  # minimum gap between two Yahoo symbol requests, so a first build of ~50 symbols is not a burst
+    MAX_BACKOFF_TOTAL = 45.0  # seconds of backoff one client may spend in all; past it a throttled answer fails at once, so a build cannot hang
 
     @staticmethod
     def _ssl_context() -> ssl.SSLContext:
@@ -155,6 +162,18 @@ class WebClient:
     def _sleep(self, seconds: float) -> None:
         time.sleep(seconds)
 
+    def _now(self) -> float:
+        return time.monotonic()
+
+    def _pace(self) -> None:
+        """Wait out the rest of PACE_SECONDS since the last Yahoo request (clock and sleep are replaceable in tests)."""
+        last = getattr(self, "_last_yahoo", None)
+        if last is not None:
+            wait = self.PACE_SECONDS - (self._now() - last)
+            if wait > 0:
+                self._sleep(wait)
+        self._last_yahoo = self._now()
+
     def _get(self, url: str, user_agent: str | None) -> bytes:
         req = urllib.request.Request(url, headers={"Accept": "*/*", **({"User-Agent": user_agent} if user_agent else {})})
         for attempt in range(self.BUSY_RETRIES + 1):
@@ -162,11 +181,14 @@ class WebClient:
                 with self._open(req) as r:
                     return r.read()
             except urllib.error.HTTPError as e:
-                if e.code == 429:
-                    if attempt < self.BUSY_RETRIES:
-                        self._sleep(self.BUSY_BACKOFF[min(attempt, len(self.BUSY_BACKOFF) - 1)])
+                if e.code in self.THROTTLE_CODES:
+                    wait = self.BUSY_BACKOFF[min(attempt, len(self.BUSY_BACKOFF) - 1)]
+                    spent = getattr(self, "_backoff_spent", 0.0)
+                    if attempt < self.BUSY_RETRIES and spent + wait <= self.MAX_BACKOFF_TOTAL:
+                        self._backoff_spent = spent + wait
+                        self._sleep(wait)
                         continue
-                    raise PriceError("The price service is busy. Try again in a few minutes.") from None
+                    raise PriceError(THROTTLED_MESSAGE) from None
                 raise PriceError(f"The price service answered {e.code}.") from None
             except (urllib.error.URLError, TimeoutError, OSError) as e:
                 reason = getattr(e, "reason", e)
@@ -174,13 +196,14 @@ class WebClient:
                     raise PriceError("Could not verify the price service's security certificate. Check the computer's date and time, "
                                      "and any VPN or security software that inspects web traffic.") from None
                 raise PriceError("Could not reach the price service (check the internet connection).") from None
-        raise PriceError("The price service is busy. Try again in a few minutes.")
+        raise PriceError(THROTTLED_MESSAGE)
 
     def fetch(self, symbol: str, start: date, end: date) -> list[Point]:
         p1 = int(datetime(start.year, start.month, start.day, tzinfo=timezone.utc).timestamp())
         p2 = int(datetime(end.year, end.month, end.day, tzinfo=timezone.utc).timestamp()) + 86400
         q = urllib.parse.urlencode({"period1": p1, "period2": p2, "interval": "1d", "events": "div,splits"})
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(symbol)}?{q}"
+        self._pace()
         try:
             payload = json.loads(self._get(url, self.YAHOO_UA))
         except ValueError:
@@ -233,6 +256,7 @@ class PriceStore:
     def __init__(self, cache_dir: Path, client: PriceClient | None = None, today: date | None = None):
         self.dir, self.client, self.today = Path(cache_dir), client, today or date.today()
         self._refreshed: set[str] = set()
+        self.saved_used: dict[str, date] = {}  # name -> last saved day, for every series served from disk because a fetch failed
         self.own: dict[str, list[Point]] = {}  # series supplied by an importer from its own files
 
     def add_own(self, series: dict[str, list[Point]]) -> None:
@@ -256,6 +280,8 @@ class PriceStore:
                 if not have:
                     raise
                 fresh = []  # offline but something is cached: use it, gaps get reported
+                if have[-1].day < min(end, self.today) - timedelta(days=SAVED_NOTE_DAYS):  # a cache a weekend old is current, not news
+                    self.saved_used[name.upper()] = have[-1].day
             if fresh:
                 if market:
                     self._refreshed.add(name)
@@ -265,6 +291,16 @@ class PriceStore:
         elif not covers and not have:
             raise PriceError(f"No cached prices for {name} and no price service configured. Add {path.name} (date,adj_close) to {self.dir}.")
         return [p for p in have if start <= p.day <= end]
+
+    def saved_price_note(self) -> str:
+        """One plain sentence when this store had to use saved prices because the price service did not answer; "" otherwise.
+        Names the oldest saved date among the series used, so the reader knows the figures stop there at the latest."""
+        if not self.saved_used:
+            return ""
+        oldest, n = min(self.saved_used.values()), len(self.saved_used)
+        return ("The price service did not answer, so this report uses prices saved on this computer "
+                f"(the oldest saved price used is from {oldest.isoformat()}; {n} price {'list' if n == 1 else 'lists'} could not be refreshed). "
+                "Figures may change slightly once prices refresh. Information only, not advice.")
 
     def house_prices(self, start: date, end: date) -> Series:
         """The public house-price index (HOUSE_PRICE_ID), cached like prices. It is published about two months late, so
