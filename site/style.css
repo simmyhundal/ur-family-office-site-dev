@@ -527,8 +527,6 @@ mark, .hl { background: linear-gradient(104deg, transparent 0.4em, color-mix(in 
 .step-nav { align-items: center; }
 .end-actions { display: inline-flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
 .lesson-plus { margin: 18px 0 0; text-align: center; }
-.plan .teaser { display: inline-block; margin-top: 6px; font-weight: 650; text-decoration: none; font-size: var(--t-sm); }
-.plan .teaser:hover { text-decoration: underline; }
 .hl-stat { min-width: 0; } .hl-stat .v { white-space: nowrap; }
 .pv-top { flex-wrap: wrap; } .pv-legend { flex-wrap: wrap; gap: 6px 16px; } .pv-legend > span { white-space: nowrap; }
 @media (max-width: 620px) {
@@ -830,12 +828,14 @@ th { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color:
 .plan-family { border-top: 4px solid var(--family-accent); }
 .plan-family h2, .plan-family .price { color: var(--family-accent); }
 .plan-status.alpha { color: var(--family-accent); background: var(--family-accent-soft); border-color: color-mix(in srgb, var(--family-accent) 35%, transparent); }
-.plan-family .teaser { color: var(--family-accent); }
 .plan .btn.inquire { color: var(--family-accent); border-color: var(--family-accent); }
 .plan .btn.inquire:hover { background: var(--family-accent-soft); }
 .plan-family.featured { border-top-color: var(--family-accent); background: var(--family-accent-soft); padding-left: 16px; padding-right: 16px; }
 .plan-family .plan-badge { background: var(--family-accent); color: var(--family-accent-ink); left: 16px; }
 .plan-family.featured .btn, .plan-family.featured .btn.inquire { background: var(--family-accent); border-color: var(--family-accent); color: var(--family-accent-ink); }
+/* Demo button (issue 1014): outlined, before the buy buttons, so seeing the demo never looks like paying */
+.plan .btn.demo-first, .plan-family.featured .btn.demo-first, .plan-table .btn.demo-first { display: block; text-align: center; margin-bottom: 8px; background: transparent; color: var(--family-accent); border-color: var(--family-accent); }
+.plan .btn.demo-first:hover, .plan-table .btn.demo-first:hover { background: var(--family-accent-soft); }
 
 /* Family's two prices (monthly big, annual under it) and the line under its Reserve button */
 .plan .price-box { align-self: start; }

@@ -94,15 +94,17 @@ try {
     if (a.options) return { a, html: `<div class="plan-buys">${a.options.map((o) => `<a class="btn${featured ? "" : " ghost"}" href="${esc(o.href)}" target="_blank" rel="noopener noreferrer">${esc(o.label)}</a>`).join("")}</div>` };
     return { a, html:`<a class="btn${featured ? "" : " ghost"}${a.mode === "inquire" ? " inquire" : ""}" href="${esc(a.href)}"${ext}>${esc(a.label)}</a>` };
   };
+  // The demo comes before the buy buttons, on cards and on the phone table, so it never routes through checkout (issue 1014).
+  const demo = (p, short) => /^[a-z-]+\/(#[a-z-]+)?$/.test(p.teaser || "") ? `<a class="btn demo-first" href="../${p.teaser}"${short ? ` aria-label="See the ${esc(p.name)} demo"` : ""}>${short ? "See demo" : `See the ${esc(p.name)} demo`} →</a>` : "";
   box.innerHTML = plans.map((p) => {
     const [st, on] = STATUS[p.status] || [p.status, ""];
     const featured = !!p.featured;  // Family (owner, 2026-12-03, issue 508): the highlighted plan
     const { a, html } = button(p, featured);
     return `<article id="${esc(p.id)}" class="plan${featured ? " featured" : ""} plan-${esc(p.id)}" aria-label="${esc(p.name)}: ${esc(priceLabel(p))}">${featured ? '<span class="plan-badge">Start here</span>' : ""}
       <div class="plan-tags"><span class="plan-status${on}">${esc(st)}</span>${clearanceHtml(p)}</div><h2>${esc(p.name)}</h2>
-      ${bigPrice(p)}<p class="blurb">${esc(p.blurb)}${/^[a-z-]+\/(#[a-z-]+)?$/.test(p.teaser || "") ? ` <a class="teaser" href="../${p.teaser}">See the ${esc(p.name)} demo →</a>` : ""}</p>
+      ${bigPrice(p)}<p class="blurb">${esc(p.blurb)}</p>
       <ul>${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
-      <div class="plan-foot">${foundingHtml(p, cfg.founding_spots_left)}${html}${a.note ? `<p class="plan-note">${esc(a.note)}</p>` : ""}${a.mode === "checkout" && cfg.show_code_box ? `<div class="promo" data-checkout="${esc(a.href)}" hidden></div>` : ""}${p.wink ? `<p class="wink">${esc(p.wink)}</p>` : ""}</div></article>`;
+      <div class="plan-foot">${foundingHtml(p, cfg.founding_spots_left)}${demo(p)}${html}${a.note ? `<p class="plan-note">${esc(a.note)}</p>` : ""}${a.mode === "checkout" && cfg.show_code_box ? `<div class="promo" data-checkout="${esc(a.href)}" hidden></div>` : ""}${p.wink ? `<p class="wink">${esc(p.wink)}</p>` : ""}</div></article>`;
   }).join("");
   // Phones: the same plans side by side in one table (issue 508); CSS shows either this or the cards.
   const col = (p) => `plan-${esc(p.id)}${p.featured ? " featured" : ""}`;
@@ -112,7 +114,7 @@ try {
     <tbody>${row("Price", (p) => { const [amount, per] = (p.price_monthly || p.price).split("/"); return `<b>${esc(amount)}</b>${per ? `<small>/${esc(per)}</small>` : ""}${p.price_monthly && p.price_annual ? `<small>or ${esc(p.price_annual)}</small>` : ""}`; })}
     ${row("For", (p) => esc(p.short || p.blurb))}
     ${compare.map((c) => row(esc(c.label), (p) => c.plans.includes(p.id) ? '<span class="tick" role="img" aria-label="Yes">✓</span>' : '<span class="no" role="img" aria-label="No">–</span>')).join("")}</tbody>
-    <tfoot><tr><td></td>${plans.map((p) => `<td class="${col(p)}">${button(p, !!p.featured).html}${planAction(p, cfg.checkout_urls, "../").note ? `<small class="plan-note">${esc(planAction(p, cfg.checkout_urls, "../").note)}</small>` : ""}</td>`).join("")}</tr></tfoot>`;
+    <tfoot><tr><td></td>${plans.map((p) => `<td class="${col(p)}">${demo(p, true)}${button(p, !!p.featured).html}${planAction(p, cfg.checkout_urls, "../").note ? `<small class="plan-note">${esc(planAction(p, cfg.checkout_urls, "../").note)}</small>` : ""}</td>`).join("")}</tr></tfoot>`;
   table.hidden = false;
   // Phones show the table, not the cards: the Founding 10 note goes under it, beside the UFO Family column's buttons.
   const founder = plans.find((p) => p.founding);

@@ -345,3 +345,10 @@ test("Home links to the single Plus demo, not a separate Mothership demo", async
   assert.doesNotMatch(html, /mothership-demo/);
   assert.match(html, /plus-demo\//);
 });
+
+test("pricing: the demo is a button before the buy buttons, on cards and the phone table (issue 1014)", async () => {
+  const html = await readFile(new URL("../../site/pricing/index.html", import.meta.url), "utf8");
+  assert.match(html, /<div class="plan-foot">\$\{foundingHtml\(p, cfg\.founding_spots_left\)\}\$\{demo\(p\)\}\$\{html\}/, "card: demo before buy");
+  assert.match(html, /<td class="\$\{col\(p\)\}">\$\{demo\(p, true\)\}\$\{button\(p/, "phone table: demo before buy");
+  assert.ok(!html.includes('class="teaser"'), "no small inline demo link");
+});
