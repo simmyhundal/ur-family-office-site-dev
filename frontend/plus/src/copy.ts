@@ -6,6 +6,12 @@ const list=(names:string[])=>names.length<3?names.join(' and '):names.slice(0,-1
 type Decade={name:string;from?:string;to?:string};
 const named=(rows:Decade[])=>rows.filter(r=>r.from&&r.to).map(r=>`${r.name}, ${year(r.from)}–${year(r.to)}`).join('; ');
 export const COPY={
+ sale:{
+  equity:'Equity today',
+  proceeds:(day:string|undefined,{proceeds,destination,deposit_date}:NonNullable<import('./family-model').FamilyAsset['sale']>)=>
+   `Sold on ${formatDate(day,'day')} for ${money(proceeds)} net. ${destination?`Proceeds went to ${destination}.`:'Destination unknown.'}`+
+   (destination&&deposit_date?` A deposit for this amount appears on ${formatDate(deposit_date,'day')}.`:''),
+ },
  returns:{
   wealth:'Selected wealth',
   accounts:'Investment accounts and vested shares',

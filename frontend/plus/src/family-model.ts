@@ -14,7 +14,7 @@ export type Advisor={p:string;value:number;fee:number;years:number[];gross:numbe
 /** One asset outside the investment accounts, graded in Python (src/ufo/family.py asset_rows) with the same IRR and
  * benchmark functions as an account. bench: per benchmark symbol. Banks carry value only. */
 export type AssetBench={irr:number|null;excess:number|null;end:number|null;note?:string};
-export type FamilyAsset={id:string;kind:'home'|'rental'|'commercial'|'business'|'bank'|'crypto';name:string;p:string;owner:string;value:number;irr?:number|null;since?:string;put_in?:number;rent_saved?:{monthly:number;estimated:boolean};bench?:Record<string,AssetBench>;asof?:string};
+export type FamilyAsset={id:string;kind:'home'|'rental'|'commercial'|'business'|'bank'|'crypto';name:string;p:string;owner:string;value:number;irr?:number|null;since?:string;put_in?:number;sale?:{proceeds:number;destination?:string|null;deposit_date?:string};rent_saved?:{monthly:number;estimated:boolean};bench?:Record<string,AssetBench>;asof?:string};
 /** Overview for a set of people (src/ufo/family.py views): key = selected ids sorted and joined by '+'. Same shape as Overview. */
 /** years (optional): value by money-map class at each year's last point on the line (src/ufo/family.py year_ends); the classes add up to the line there. */
 export type YearEnd={date:string;by:Partial<Record<Kind,number>>};

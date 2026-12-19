@@ -54,6 +54,8 @@ test('an account whose statements do not reconcile says so instead of showing ba
 
 // ROI per account with Family-plan data: family assets are grouped in the picker and graded like accounts. Invented figures.
 const fam={people:[{id:'you',name:'You'},{id:'par',name:'Mom & Dad'}],homes:[],base:{},now:2026.9,assets:[
+ {id:'sold-one',kind:'home',name:'Old flat',p:'you',owner:'You',value:0,asof:'2020-01-01',sale:{proceeds:60000,destination:'Example savings',deposit_date:'2020-01-05'}},
+ {id:'sold-two',kind:'home',name:'Old house',p:'you',owner:'You',value:0,asof:'2020-01-01',sale:{proceeds:10000}},
  {id:'home-test-flat',kind:'home',name:'Test flat',p:'you',owner:'You',value:140000,irr:.071,since:'2020-07-01',bench:{IDX:{irr:.09,excess:-.019,end:150000}}},
  {id:'business-test-shop',kind:'business',name:'Test shop',p:'par',owner:'Mom & Dad',value:400000,irr:.2,since:'2019-01-01',bench:{IDX:{irr:null,excess:null,end:null,note:'No IDX prices back to 2019.'}}},
  {id:'bank-test-savings',kind:'bank',name:'Test savings',p:'you',owner:'You',value:5000}]};
@@ -64,7 +66,14 @@ test('ROI per account has a real title and Plus-only data has no family group',(
 test('family assets are grouped in the picker and show value, IRR, benchmark IRR and excess',()=>{
  const g=globalThis as {location?:{hash:string}};const old=g.location;
  const render=(hash:string)=>{g.location={hash};try{return renderToStaticMarkup(React.createElement(Details,{data:{...base,entities:[entity],family:fam} as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));}finally{g.location=old;}};
+ const sale=render('#details/asset:sold-one');
+ assert.match(sale,/Sold on Jan 1, 2020 for \$60,000 net. Proceeds went to Example savings/);
+ assert.match(sale,/Equity today/);
+ assert.match(sale,/A deposit for this amount appears on Jan 5, 2020/);
+ assert.doesNotMatch(render('#details/asset:sold-two'),/A deposit for this amount/);
+ assert.match(render('#details/asset:sold-two'),/Destination unknown/);
  const home=render('#details/asset:home-test-flat');
+ assert.doesNotMatch(home,/Proceeds went to|Destination unknown/);
  assert.match(home,/<optgroup label="Investment accounts">/);assert.match(home,/<optgroup label="Family assets">/);assert.match(home,/Test shop · Mom &amp; Dad/);
  assert.match(home,/Equity · your estimate/);assert.match(home,/\$140,000/);assert.match(home,/7\.1%/);assert.match(home,/9\.0%/);assert.match(home,/Excess -1\.9%/);
  assert.match(home,/n\/a: no market prices/);assert.doesNotMatch(home,/ui-chart/);

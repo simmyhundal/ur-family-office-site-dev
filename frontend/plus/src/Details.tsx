@@ -50,8 +50,9 @@ function overviewBasis(fam:import('./family-model').FamilyData|undefined,a:Famil
 }
 function AssetView({a,benchmark,benchInfo}:{a:FamilyAsset;benchmark:string;benchInfo?:ReactNode}){
  const b=a.bench?.[benchmark],since=a.since?` since ${a.since.slice(0,4)}`:'';
- const label=a.kind==='bank'?'Balance':a.kind==='crypto'?'Value':a.kind==='business'?'Value · your estimate':'Equity · your estimate';
+ const label=a.sale?COPY.sale.equity:a.kind==='bank'?'Balance':a.kind==='crypto'?'Value':a.kind==='business'?'Value · your estimate':'Equity · your estimate';
  return <><Metric label={label} value={money(a.value)}/>
+ {a.sale&&<p className="ui-caption">{COPY.sale.proceeds(a.asof,a.sale)}</p>}
  {a.kind==='bank'?<p className="ui-caption">Value only: cash has no market return to compare.</p>:a.irr==null?<StatusMessage kind="missing">No purchase history yet: value only.</StatusMessage>:<>
  <RoiExhibit layout="irr" benchmark={benchmark} benchInfo={benchInfo} own={{irr:a.irr,basis:'/year',since}} bench={{irr:b?.irr}} showExcess excess={b?.excess} missing={<StatusMessage kind="missing">{b?.note??`No ${benchmark} comparison for this asset.`}</StatusMessage>}/>
  {a.rent_saved&&<p className="ui-caption">{`Counts ${a.rent_saved.estimated?'estimated rent saved':'your rent saved'}: ${money(a.rent_saved.monthly)}/month today.`}</p>}</>}</>;
