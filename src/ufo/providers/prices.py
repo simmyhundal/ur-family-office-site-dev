@@ -27,6 +27,9 @@ from typing import Protocol
 from pydantic import BaseModel, PrivateAttr
 
 RISK_FREE_ID = "DTB3"  # FRED: 3-month Treasury bill, secondary market rate (annualized, percent)
+# A copy of the public DTB3 series ships with the app, so a network that FRED refuses still gets a first report (issue 1042).
+# Refresh it from FRED before each release: copy a fresh .data/prices/DTB3.csv over it.
+BUNDLED_RISK_FREE = Path(__file__).resolve().parent.parent / "data" / f"{RISK_FREE_ID}.csv"
 SAVED_NOTE_DAYS = 3  # saved prices older than this (before the report date) are named in a note when a refresh fails
 GAP_DAYS = 7  # a hole longer than this between points is reported (long weekends and holidays are normal)
 
@@ -258,6 +261,7 @@ class PriceStore:
         self._refreshed: set[str] = set()
         self.saved_used: dict[str, date] = {}  # name -> last saved day, for every series served from disk because a fetch failed
         self.own: dict[str, list[Point]] = {}  # series supplied by an importer from its own files
+        self.bundled_used: date | None = None  # last day of the shipped T-bill rate, when it was used because FRED did not answer
 
     def add_own(self, series: dict[str, list[Point]]) -> None:
         self.own.update({k.strip().upper(): v for k, v in series.items()})
@@ -277,6 +281,11 @@ class PriceStore:
             try:
                 fresh = fetch(min(start, have[0].day) if have else start) if market else fetch()
             except PriceError:
+                if not have and name.upper() == RISK_FREE_ID and BUNDLED_RISK_FREE.exists():
+                    # Nothing saved and FRED refused: use the rate that ships with the app, and say so (issue 1042)
+                    have = _read_csv(BUNDLED_RISK_FREE)
+                    self.bundled_used = have[-1].day
+                    return [p for p in have if start <= p.day <= end]
                 if not have:
                     raise
                 fresh = []  # offline but something is cached: use it, gaps get reported
@@ -295,12 +304,16 @@ class PriceStore:
     def saved_price_note(self) -> str:
         """One plain sentence when this store had to use saved prices because the price service did not answer; "" otherwise.
         Names the oldest saved date among the series used, so the reader knows the figures stop there at the latest."""
-        if not self.saved_used:
-            return ""
-        oldest, n = min(self.saved_used.values()), len(self.saved_used)
-        return ("The price service did not answer, so this report uses prices saved on this computer "
-                f"(the oldest saved price used is from {oldest.isoformat()}; {n} price {'list' if n == 1 else 'lists'} could not be refreshed). "
-                "Figures may change slightly once prices refresh. Information only, not advice.")
+        notes = []
+        if self.saved_used:
+            oldest, n = min(self.saved_used.values()), len(self.saved_used)
+            notes.append("The price service did not answer, so this report uses prices saved on this computer "
+                         f"(the oldest saved price used is from {oldest.isoformat()}; {n} price {'list' if n == 1 else 'lists'} could not be refreshed). "
+                         "Figures may change slightly once prices refresh.")
+        if self.bundled_used:
+            notes.append("The Treasury bill rate service did not answer, so this report uses the rate that came with the app "
+                         f"(through {self.bundled_used.isoformat()}). Only the Sharpe ratio and the return above cash depend on it.")
+        return " ".join(notes) + " Information only, not advice." if notes else ""
 
     def house_prices(self, start: date, end: date) -> Series:
         """The public house-price index (HOUSE_PRICE_ID), cached like prices. It is published about two months late, so

@@ -50,6 +50,8 @@ def build(universe: list[list[str]], store: PriceStore, start: date, end: date, 
     rf = None
     try:  # 3-month T-bill yield (percent a year) at each month-end; Sharpe needs it, everything else does not
         bills = store.risk_free(start, end)
+        if store.bundled_used:  # the site refreshes every run; a shipped copy would go stale quietly (issue 1042)
+            raise PriceError("the Treasury bill rate service did not answer")
         vals = [bills.on_or_before(date.fromisoformat(d)) for d in dates]
         rf = [round(v, 3) if v is not None else None for v in vals] if any(v is not None for v in vals) else None
     except PriceError as e:
