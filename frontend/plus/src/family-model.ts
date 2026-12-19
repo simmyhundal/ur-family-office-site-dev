@@ -21,11 +21,32 @@ export type YearEnd={date:string;by:Partial<Record<Kind,number>>};
 /** A real household's view counts every asset from the first date it is known (src/ufo/family.py measured_holdings), so each window may carry the Sharpe of the whole line. */
 export type FamilyView={years?:YearEnd[];irr:number|null;value:number;months:string[];values:number[];estimated:boolean[];benchmarks:Record<string,import('./types').Benchmark>;windows:Record<string,import('./types').OverviewWindow>};
 /** pubName: what the money map and yearly columns call the investment-account class, by pubName() below; filled in by familyOf(). */
-export type FamilyData={investment_accounts?:import("./details-model").Entity[];pubName?:string;views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
+/** The household's own people, when it is a couple (issue 1016): `ids` are the partners (the first is "You"), `label` is what a sentence calls them
+ * together ("Alex & Sam"). A joint item has `p: 'joint'`: it counts once, in full, whenever either partner is shown. `jointAccts` is how many of
+ * the investment accounts are joint. Without a couple, the first person is the whole household, as before. */
+export type Couple={ids:string[];label:string;jointAccts?:number};
+export type FamilyData={couple?:Couple;/** Whose each investment account is, by label (person ids; a joint account lists both). Without it every account is the first person's. */account_people?:Record<string,string[]>;investment_accounts?:import("./details-model").Entity[];pubName?:string;views?:Record<string,FamilyView>;assets?:FamilyAsset[];crypto?:{p:string;name:string;flows:[string,number][];value:number}[];stock?:Stock[];people:Person[];base:Record<string,{pub:number;cash:number;cry:number}>;perf?:Record<string,Perf>;homes:Home[];biz?:Biz;stakes?:Stake[];banks?:Bank[];advisor?:Advisor;now:number;asof?:string;invented?:boolean};
 /** Vested company stock (RSUs, issue 552), as src/ufo/company_stock.py figures it from the What if's tax defaults. A lot is the shares that vested on one day. */
 export type StockLot={vested:string;shares:number;vest_price:number;basis:number;value:number;gain:number;long_term_on:string;is_long_term:boolean;tax_now:number;tax_long:number};
 export type Stock={p:string;name:string;ticker:string;price:number;shares:number;value:number;basis:number;gain:number;tax_now:number;tax_long:number;rates:{short:number;long:number};asof:string;long_term_first:string|null;long_term_last:string|null;lots:StockLot[]};
 export type Selection={on:Record<string,boolean>};
+/** The household's own people: the couple's partners, else the first person alone. */
+export const ownIds=(d:FamilyData):string[]=>d.couple?.ids??(d.people[0]?[d.people[0].id]:[]);
+/** Any of the household's own people shown. */
+export const ownOn=(d:FamilyData,on:Record<string,boolean>)=>ownIds(d).some(id=>on[id]);
+/** All of the household's own people shown (the whole household's accounts, not a share of them). */
+export const ownAllOn=(d:FamilyData,on:Record<string,boolean>)=>ownIds(d).every(id=>on[id]);
+/** What a sentence calls the household's own people together: "Alex & Sam" for a couple, else the first person's `sub` (or name). */
+export const householdName=(d:FamilyData)=>d.couple?.label||d.people[0]?.sub||d.people[0]?.name||'Your household';
+/** Is an item shown for this selection? A joint item (`p: 'joint'`) is shown, once and in full, whenever either partner is. */
+export const shows=(d:FamilyData,on:Record<string,boolean>,p:string)=>p==='joint'?ownOn(d,on):!!on[p];
+/** Is one of the household's own investment accounts shown? By its label's owners; with no owner list it is the first person's. */
+export function accountShown(d:FamilyData,on:Record<string,boolean>,label:string){
+ const who=d.account_people?.[label];
+ return who?who.some(id=>on[id]):!!on[d.people[0]?.id];
+}
+/** The one shown partner that carries the joint money in the money map's per-person columns, so it is counted once (the first on). */
+export const jointHolder=(d:FamilyData,on:Record<string,boolean>)=>d.base.joint?ownIds(d).find(id=>on[id]):undefined;
 /** All tabs keep at least one owner selected. */
 export function toggleOwner(s:Selection,id:string):Selection{
  const on={...s.on,[id]:!s.on[id]};
@@ -104,9 +125,19 @@ export const kinds=(d?:{pubName?:string})=>TYPES.map(t=>({...t,name:t.k==='pub'?
 export const yearColumns=(years:YearEnd[]|undefined,d?:{pubName?:string})=>years?.map(y=>({date:y.date,segments:kinds(d).map(t=>({key:t.k,label:t.name,color:t.c,value:y.by[t.k]??0})).filter(x=>x.value>0)}));
 /** Company stock is public shares: it counts in Public markets, beside the investment accounts (base.pub stays the accounts alone). */
 export const stockValue=(d:FamilyData,p:string)=>(d.stock??[]).filter(x=>x.p===p).reduce((t,x)=>t+x.value,0);
-export function amounts(d:FamilyData,p:string):Amounts{
- const b=d.base[p]??{pub:0,cash:0,cry:0};
- return {pub:b.pub+stockValue(d,p),biz:bizValue(d,p),re:d.homes.filter(h=>h.p===p).reduce((t,h)=>t+homeEq(h),0),cash:b.cash,cry:b.cry};
+/** One person's money by class. With `on` (the selection), the joint money (`base.joint`) is added to the one partner who carries it, so a
+ * column per shown person adds up to the right total (never counted twice). */
+export function amounts(d:FamilyData,p:string,on?:Record<string,boolean>):Amounts{
+ const b=d.base[p]??{pub:0,cash:0,cry:0},j=on&&d.base.joint&&jointHolder(d,on)===p?d.base.joint:{pub:0,cash:0,cry:0};
+ return {pub:b.pub+j.pub+stockValue(d,p),biz:bizValue(d,p),re:d.homes.filter(h=>h.p===p).reduce((t,h)=>t+homeEq(h),0),cash:b.cash+j.cash,cry:b.cry+j.cry};
+}
+/** The total of the household a person belongs to, as the money map would show it with everyone in it: the couple's own people and their
+ * joint money for a partner, else the person alone. */
+export function householdTotal(d:FamilyData,p:string){
+ const own=ownIds(d);
+ if(!own.includes(p))return sum(amounts(d,p));
+ const on=Object.fromEntries(own.map(id=>[id,true]));
+ return own.reduce((t,id)=>t+sum(amounts(d,id,on)),0);
 }
 export const sum=(o:Record<string,number>)=>Object.values(o).reduce((a,b)=>a+b,0);
 export const people=(d:FamilyData,s:Selection)=>d.people.filter(p=>s.on[p.id]);
@@ -119,8 +150,21 @@ export function advisorPaths(a:Advisor){
 /** Family appears only when the page data carries an invented block (never in a real household's page). */
 export const hasFamily=(d:unknown):d is {family:FamilyData}=>!!d&&typeof d==='object'&&!!(d as {family?:unknown}).family;
 export const viewKey=(on:Record<string,boolean>)=>Object.keys(on).filter(k=>on[k]).sort().join('+');
-/** Who a selection is, in words: the whole family, You, or the names. */
+/** A person's name in a sentence: "You", "Sam" (the role in a button's label, "Sam (partner)", dropped), "Mom & Dad". */
+export const shortName=(p:{name:string})=>p.name.replace(/\s*\(.*\)\s*$/,'');
+/** Who a selection is, in words, for every combination of people (issue 1016). The household's own people (You, then a partner) read by role,
+ * the others by name: the whole family; "You"; "Sam" (a partner alone); "You & Sam" (the couple, "Your household"); "Mom & Dad"; or a list.
+ * title: a heading ("Whole family", "You & Sam"); subject: starts a sentence ("Sam’s money is"); possessive: before "assets"
+ * ("your", "Sam’s", "Mom & Dad’s", "family"); label: after "for" ("Your family", "You", "Sam"). */
 export function whoWords(d:FamilyData,on:Record<string,boolean>){
- const ps=d.people.filter(p=>on[p.id]);const all=ps.length===d.people.length&&ps.length>1;
- return {all,title:all?'Whole family':ps.map(p=>p.name).join(' & '),subject:all?'The whole family is':ps.length===1&&ps[0].id===d.people[0].id?'Your money is':`${ps.map(p=>p.name).join(' & ')} ${ps.length>1?'are':'is'}`};
+ const ps=d.people.filter(p=>on[p.id]),own=ownIds(d),mine=ps.filter(p=>own.includes(p.id)),others=ps.filter(p=>!own.includes(p.id));
+ const all=ps.length===d.people.length&&ps.length>1,first=d.people[0]?.id;
+ const names=ps.map(shortName),list=names.length>1?names.slice(0,-1).join(', ')+' & '+names[names.length-1]:names[0]??'';
+ const couple=mine.length>1&&!others.length;
+ const sole=ps.length===1?ps[0]:undefined;
+ const possessive=all||(mine.length&&others.length)?'family':!mine.length?`${others.map(shortName).join(' & ')}’s`:mine.some(p=>p.id===first)?'your':`${shortName(mine[0])}’s`;
+ const title=all?'Whole family':list;
+ const subject=all?'The whole family is':couple?'Your household is':sole&&sole.id===first?'Your money is':sole&&own.includes(sole.id)?`${shortName(sole)}’s money is`:`${names.join(' and ')} ${ps.length>1||/ & /.test(list)?'are':'is'}`;
+ const label=all||(mine.length&&others.length)?'Your family':possessive==='your'?'You':list;
+ return {all,title,subject,possessive,label,households:(mine.length?1:0)+others.length};
 }

@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Card,CardStack,PageHeader,PeopleToggles,SelectField} from './ui/components';
 import {comparisonTone,money,periodWords} from './ui/format';
 import {selectedStats,type DetailsData} from './details-model';
-import {familyOf,amounts,people,sum,toggleOwner,type Selection} from './family-model';
+import {familyOf,amounts,people,sum,toggleOwner,ownOn,householdName,shows,accountShown,type Selection} from './family-model';
 import {portfolios,type NextData} from './next-model';
 import {type TaxData} from './tax-model';
 import type {WhatIfData} from './whatif-model';
@@ -36,8 +36,9 @@ export function reviewAssets(data:ReviewData,sel?:Selection){
  return (data.whatif?.assets??[]).filter(a=>{
   if(!fam||!sel)return true;
   const owner=fam.assets?.find(x=>x.id===a.id)?.p;
-  if(owner)return sel.on[owner];
-  if(a.kind==='account'||a.buy)return sel.on[fam.people[0]?.id];
+  if(owner)return shows(fam,sel.on,owner);
+  if(a.kind==='account'&&fam.account_people?.[a.name])return accountShown(fam,sel.on,a.name);
+  if(a.kind==='account'||a.buy)return ownOn(fam,sel.on);
   return false;
  });
 }
@@ -45,12 +46,12 @@ export function reviewAssets(data:ReviewData,sel?:Selection){
 export function FamilyReview({data,sel,benchmark,period,explore,navigate}:{
  data:ReviewData;sel?:Selection;benchmark:string;period:string;explore:Explore;navigate(tab:string):void;
 }){
- const fam=familyOf(data),primary=fam?.people[0],include=!primary||!sel||sel.on[primary.id];
- const owner=primary?.sub||'Your household';
- const accounts=(data.entities??[]).filter(e=>e.kind==='account');
+ const fam=familyOf(data),include=!fam||!sel||ownOn(fam,sel.on);
+ const owner=fam?householdName(fam):'Your household';
+ const accounts=(data.entities??[]).filter(e=>e.kind==='account'&&(!fam||!sel||accountShown(fam,sel.on,e.label)));
  const stats=accounts.map(e=>selectedStats(e,period,benchmark,data.benchmark)).filter(s=>s&&Number.isFinite(s.excess));
  const behind=stats.filter(s=>comparisonTone(s?.excess)==='down').length;
- const totals=fam&&sel?people(fam,sel).map(p=>amounts(fam,p.id)):[];
+ const totals=fam&&sel?people(fam,sel).map(p=>amounts(fam,p.id,sel.on)):[];
  const total=totals.reduce((n,x)=>n+sum(x),0),property=totals.reduce((n,x)=>n+x.re,0);
  const assets=reviewAssets(data,sel);
  const real=assets.find(a=>a.buy||a.kind==='commercial'||a.kind==='rental')??assets.find(a=>a.kind==='home'||a.kind==='business');
@@ -85,7 +86,7 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
  const [group,setGroup]=useState(''),[id,setId]=useState(''),[choice,setChoice]=useState('');
  const eligible=(key:string)=>assets.filter(a=>key==='liquid'?a.kind==='account'&&!a.buy:a.buy||!['cash','account'].includes(a.kind));
  const items=eligible(group),asset=items.find(a=>a.id===id)??items[0];
- const owner=familyOf(data)?.people[0]?.sub;
+ const owner=familyOf(data)&&householdName(familyOf(data)!);
  const options=asset?.buy?[{value:HOME,label:'Rent or buy a home'}]:[
   ...(market?[{value:market.key,label:'Invest in '+Object.keys(market.weights)[0]}]:[]),
   ...(!asset?.sheltered&&!asset?.growth.startsWith('stock:')&&asset?.kind!=='business'?[{value:RES,label:'Buy a rental property'}]:[]),

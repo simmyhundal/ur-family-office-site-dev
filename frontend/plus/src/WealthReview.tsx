@@ -4,7 +4,7 @@ import {Info} from './ui/definitions';
 import {useState,type ReactNode} from 'react';
 import {Disclosure,SegmentedControl,SliderField} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
-import {amounts,familyOf,kinds,sum,usdK,yearColumns,type FamilyData,type Selection,type YearEnd} from './family-model';
+import {familyOf,householdName,householdTotal,kinds,ownIds,ownOn,shows,usdK,yearColumns,type FamilyData,type Selection,type YearEnd} from './family-model';
 import {balancesView,daysOld} from './balances-model';
 import type {OverviewWindow,Sources} from './types';
 import type {ReviewData} from './FamilyReview';
@@ -99,18 +99,18 @@ type Topic={key:string;label:string;impact:number;urgent?:boolean;context?:boole
 export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navigate(tab:string):void}){
  const [key,setKey]=useState(''),[drop,setDrop]=useState(20);
  const f=familyOf(data);if(!f)return null;
- const primary=f.people[0],owner=primary.sub||primary.name,topics:Topic[]=[];
+ const owner=householdName(f),topics:Topic[]=[];
  const action=(name:string,tab:string)=><button type="button" className="wr-link" onClick={()=>navigate(tab)}>{name} →</button>;
- const stock=f.stock?.filter(x=>sel.on[x.p]&&x.value>0).sort((a,b)=>b.value-a.value)[0];
+ const stock=f.stock?.filter(x=>shows(f,sel.on,x.p)&&x.value>0).sort((a,b)=>b.value-a.value)[0];
  if(stock){
-  const person=f.people.find(p=>p.id===stock.p),base=sum(amounts(f,stock.p)),loss=stock.value*drop/100;
-  if(base>0)topics.push({key:'stock',label:'Employer stock',owner:person?.sub||person?.name||owner,impact:stock.value,
-   headline:COPY.overview.stock(drop,stock.name,stock.p===primary.id?'your':(person?.sub||person?.name||owner)+'’s',loss/base),
+  const person=f.people.find(p=>p.id===stock.p),base=householdTotal(f,stock.p),loss=stock.value*drop/100;
+  if(base>0)topics.push({key:'stock',label:'Employer stock',owner:person&&!ownIds(f).includes(person.id)?person.sub||person.name:owner,impact:stock.value,
+   headline:COPY.overview.stock(drop,stock.name,ownIds(f).includes(stock.p)?'your':(person?.sub||person?.name||owner)+'’s',loss/base),
    action:<><div className="wr-allocation"><i style={{width:Math.min(100,stock.value/base*100)+'%'}}/></div><div className="wr-line"><span>{COPY.overview.exposure(stock.value/base,stock.ticker)} · {money(stock.value)}</span><span>{money(base)} total</span></div><Disclosure title="Review vested shares">{stock.lots.map((l,i)=><div key={i} className="wr-line"><span>{formatDate(l.vested)} · {l.shares} shares</span><b>{money(l.value)}</b></div>)}</Disclosure></>,
    body:<><SliderField label={COPY.overview.stockTest(stock.ticker)} value={drop} min={0} max={60} unit="%" onChange={setDrop}/>
     <output aria-live="polite">{money(-loss)} ({percent(-loss/base)})</output><p><b>{money(base-loss)}</b> {COPY.overview.remaining}</p></>});
  }
- if(sel.on[primary.id]){
+ if(ownOn(f,sel.on)){
   const stale=data.balances?balancesView(data.balances).rows.filter(x=>x.stale):[];
   if(stale.length)topics.push({key:'updates',label:'Account updates',owner,impact:stale.reduce((n,r)=>n+Math.abs(r.value),0),
    headline:stale.length===1?'One balance needs an update.':stale.length+' balances need an update.',action:action('Review accounts','details'),
@@ -123,7 +123,7 @@ export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navi
    headline:flagged.length?lots.length===1?'A recent purchase may affect this loss.':flagged.length+' of '+lots.length+' loss lots have recent purchase flags.':'Review '+money(lots.reduce((n,l)=>n+l.loss,0))+' in unrealized losses.',
    action:action('Explore taxes','tax'),body:<>{lots.length>5&&<p>Largest five of {lots.length} unrealized losses</p>}{lots.slice().sort((a,b)=>b.loss-a.loss).slice(0,5).map(l=><div className="wr-line" key={l.lotId}><span>{l.symbol} {flagged.includes(l)?'· flagged':''}</span><b>{money(-l.loss)}</b></div>)}{upcoming&&<p>Next purchase flag clears {formatDate(upcoming,'day')}.</p>}</>});
  }
- const buy=sel.on[primary.id]&&data.whatif?.assets.find(a=>a.buy);
+ const buy=ownOn(f,sel.on)&&data.whatif?.assets.find(a=>a.buy);
  if(buy)topics.push({key:'buy',label:'First home',owner,context:true,impact:0,headline:'How would buying a first home change your housing costs?',action:action('Compare housing costs','next'),body:<p>Review the home price, rent and how long you plan to stay.</p>});
  // Urgent flags first, then dollars exposed. Informational topics come last.
  const ordered=topics.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||Number(!!a.context)-Number(!!b.context)||b.impact-a.impact).slice(0,4);

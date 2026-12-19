@@ -10,7 +10,7 @@ import {shareLine} from './company-stock-model';
 import {RefreshBalances} from './Balances';
 import {isPublicDemo} from './ui/demo';
 import {freshnessFor,STALE_DAYS} from './balances-model';
-import {viewKey,hasFamily,type FamilyAsset,toggleOwner,type Selection} from './family-model';
+import {viewKey,hasFamily,type FamilyAsset,toggleOwner,ownIds,ownOn,ownAllOn,shows,accountShown,type Selection} from './family-model';
 import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,InlineBar,Takeaway,SourceLine,compareWords} from './ui/components';
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {RoiExhibit,RoiCard,BenchmarkSelect,type RoiChart} from './ui/roi';
@@ -64,16 +64,16 @@ export const SHOW_COMPANY_STOCK=false;
 export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRefresh,showCompanyStock=SHOW_COMPANY_STOCK,sel,setSel}:Props){
  // Family assets follow the people selected on Overview (issue 462): the same toggles sit above the ROI exhibit.
  const fam=hasFamily(data)?data.family:undefined;
- const stocks=showCompanyStock?(fam?.stock??[]).filter(s=>!sel||sel.on[s.p]!==false):[];
- const primary=!fam||!sel||!!sel.on[fam.people[0]?.id];
+ const stocks=showCompanyStock?(fam?.stock??[]).filter(s=>!fam||!sel||shows(fam,sel.on,s.p)):[];
+ const primary=!fam||!sel||ownOn(fam,sel.on),ownAll=!fam||!sel||ownAllOn(fam,sel.on);
  const relatives=fam?.investment_accounts?.filter(e=>!sel||!!e.owner&&sel.on[e.owner])??[];
- const otherPeople=fam?.people.slice(1).filter(p=>!sel||sel.on[p.id])??[];
+ const otherPeople=fam?.people.filter(p=>!ownIds(fam).includes(p.id)&&(!sel||sel.on[p.id]))??[];
  const missingOwners=otherPeople.filter(p=>p.accts>0&&!relatives.some(e=>e.owner===p.id)).map(p=>p.name);
  // The demo adapter supplies one combined fund history for a family member with multiple accounts.
  const grouped=new Set(relatives.filter(e=>e.kind==='group'||(e.type==='fund'&&
   otherPeople.some(p=>p.id===e.owner&&p.accts>1)&&relatives.filter(r=>r.owner===e.owner).length===1)));
- const investments=[...(primary?(data.entities??[]).filter(e=>e.kind==='account'):[]),...relatives];
- const accounts=investments.filter(e=>!grouped.has(e)),assets=(fam?.assets??[]).filter(a=>!sel||sel.on[a.p]!==false);
+ const investments=[...(data.entities??[]).filter(e=>e.kind==='account'&&(!fam||!sel||accountShown(fam,sel.on,e.label))),...relatives];
+ const accounts=investments.filter(e=>!grouped.has(e)),assets=(fam?.assets??[]).filter(a=>!fam||!sel||shows(fam,sel.on,a.p));
  const toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  const [selected,setSelected]=useState(()=>initialSelection([...accounts.map(e=>e.label),...assets.map(assetKey)])??accounts[0]?.label??''),asset=assets.find(a=>assetKey(a)===selected)??(!accounts.length?assets[0]:undefined),entity=asset?undefined:accounts.find(e=>e.label===selected)??accounts[0];
  const source=explore&&(asset?(data as ReviewData).whatif?.assets.find(a=>a.id===asset.id):entity?accountMatch(data,entity.label):undefined);
@@ -129,7 +129,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  {behind.length>0&&<Insight><b>Behind {benchmark} over 1, 3 and 5 years</b> · {behind.map(e=>e.label).join(', ')}. These periods overlap. {stale.length>0&&<>Excluded stale accounts: {stale.map(e=>e.label).join(', ')}. </>} Compare risk and holdings below before drawing conclusions.</Insight>}
  {compared>0&&<Takeaway>{`${ahead} of ${compared} ${grouped.size?(compared===1?'investment':'investments'):compared===1?'account':'accounts'} ${compared===1||ahead===1?'is':'are'} ahead of ${benchmark} ${periodWords(period)}`}</Takeaway>}{(period==='inception'||period==='all')&&<p className="ui-caption">Each account from its own first record</p>}
  <DataTable label="Account performance"><thead><tr><th>Account</th><th>Value</th><th>IRR</th><th className="benchmark-value">{benchmark} IRR</th><th>Excess</th></tr></thead><tbody>{rows.map(({entity:e,stats:s})=><tr key={e.label}><th scope="row">{grouped.has(e)?<>{e.label}<p className="ui-caption">Group total · Individual histories unavailable</p></>:<button type="button" className="ui-account-link account-name" aria-pressed={entity===e} onClick={()=>{setSelected(e.label);document.getElementById('solo-account-analysis')?.scrollIntoView?.({behavior:explore?'auto':'smooth',block:'start'});}}>{e.label}</button>}{fresh(e.label)?.stale&&<> <DataQualityBadge>Stale</DataQualityBadge><Info title="Stale">{`A balance older than ${STALE_DAYS} days.`}</Info></>}{caption(e,s)&&<p className="ui-caption">{caption(e,s)}</p>}</th><td className="own-value">{money(s?.value??latestValue(e))}</td><td className="own-value">{percent(s?.irr,true)}</td><td className="benchmark-value">{percent(s?.bench_irr,true)}</td><td className={comparisonTone(s?.excess)}><InlineBar value={s?.excess} scale={excessScale}/></td></tr>)}</tbody></DataTable>
- {benchmark!==data.benchmark&&rows.some(r=>r.stats?.bench_irr==null)&&<StatusMessage kind="missing">Some accounts lack this comparison.</StatusMessage>}{primary&&data.balances&&data.balances.rows.length>0&&!isPublicDemo(data)&&<RefreshBalances data={data.balances} onRefresh={onRefresh}/>}</Card>
+ {benchmark!==data.benchmark&&rows.some(r=>r.stats?.bench_irr==null)&&<StatusMessage kind="missing">Some accounts lack this comparison.</StatusMessage>}{ownAll&&data.balances&&data.balances.rows.length>0&&!isPublicDemo(data)&&<RefreshBalances data={data.balances} onRefresh={onRefresh}/>}</Card>
  <RiskChart risk={scopedRisk(data,period,benchmark,investments,primary,missingOwners)} benchmark={benchmark}/>
  {(!grouped.size||accounts.length>0||assets.length>0)&& <RoiCard id="solo-account-analysis" className="details-solo" tier={asset?'family':undefined} title={`ROI per account vs. ${benchmark}`}
   takeaway={holding?{text:holding}:shown&&entity&&!entity.history_incomplete&&!entity.error?(c=>({text:c.text,tone:c.tone}))(compareWords(entity.label+' is',shown.excess,benchmark,!shown.cum&&period!=='1y'?`a year ${periodWords(period)}`:periodWords(period))):asset&&asset.irr!=null&&asset.bench?.[benchmark]?.excess!=null?(c=>({text:c.text,tone:c.tone}))(compareWords(asset.name+(explore&&overviewBasis(fam,asset)!=null?' economic return is':' is'),asset.bench[benchmark].excess,benchmark,'a year since purchase')):null}

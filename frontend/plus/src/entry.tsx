@@ -9,8 +9,8 @@ import {NextSteps} from './NextSteps';
 import {Overview} from './Overview';
 import {Tax} from './Tax';
 import {COPY} from './copy';
-import {PeopleToggles,toggleName,StatusMessage} from './ui/components';
-import {toggleOwner} from './family-model';
+import {PeopleToggles,StatusMessage} from './ui/components';
+import {toggleOwner,ownIds,householdName} from './family-model';
 import {Family} from './Family';
 import {useDefinitions} from './ui/definitions';
 import {familyOf,type FamilyData,type Selection} from './family-model';
@@ -26,7 +26,7 @@ function Pilot(){
   // One household selection for every tab.
   const review=document.documentElement.hasAttribute('data-family-review');
   // In the family layout the first visit shows the primary household alone; relatives opt in (A01).
-  const [sel,setSel]=useState<Selection>(()=>({on:Object.fromEntries(((state.data as unknown as {family?:FamilyData}).family?.people??[]).map((p,i)=>[p.id,!review||i===0]))}));
+  const [sel,setSel]=useState<Selection>(()=>({on:Object.fromEntries(((state.data as unknown as {family?:FamilyData}).family?.people??[]).map(p=>[p.id,!review||ownIds((state.data as unknown as {family:FamilyData}).family).includes(p.id)]))}));
   const [choice,setChoice]=useState<Scenario>();
   const explore=(scenario:Scenario)=>{setChoice(scenario);if(state.tab!=='next')window.UFOBridge.navigate('next');};
   const taxData=(state.data as ReviewData).tax;
@@ -56,9 +56,10 @@ function Pilot(){
   const decisionPage=review&&!choice&&!!(state.data as ReviewData).whatif;
   const familyData=familyOf(state.data);
   const people=familyData?.people??[],primary=people[0];
-  const taxOwner=primary?toggleName(primary):undefined;
+  const own=familyData?ownIds(familyData):[],taxOwner=familyData?householdName(familyData):undefined;
   const multi=people.length>1;
-  const taxSupported=!multi||people.every((person,i)=>!!sel.on[person.id]===(i===0));
+  // The tax data is the household's return (a couple files together), so any of the household's own people may be shown; a relative may not.
+  const taxSupported=!multi||people.every(person=>own.includes(person.id)||!sel.on[person.id]);
   return <>
     {tip&&createPortal(tip,document.body)}
     <Overview {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
@@ -66,8 +67,8 @@ function Pilot(){
     {tax&&createPortal(<>
       {multi&&<div className="review-top"><PeopleToggles people={people} on={sel.on} onToggle={id=>setSel(s=>toggleOwner(s,id))}/></div>}
       {!taxSupported&&primary&&taxOwner?<StatusMessage kind="missing">
-        {COPY.tax.scope(taxOwner)} <button type="button" className="review-link" onClick={()=>setSel({on:Object.fromEntries(people.map(p=>[p.id,p.id===primary.id]))})}>{COPY.tax.switchTo(taxOwner)}</button>
-      </StatusMessage>:<Tax key={visits.tax??0} owner={primary?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>}</>,tax)}
+        {COPY.tax.scope(taxOwner)} <button type="button" className="review-link" onClick={()=>setSel({on:Object.fromEntries(people.map(p=>[p.id,own.includes(p.id)]))})}>{COPY.tax.switchTo(taxOwner)}</button>
+      </StatusMessage>:<Tax key={visits.tax??0} owner={familyData?.couple?.label||primary?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>}</>,tax)}
     {details&&createPortal(<Details {...props} explore={review?explore:undefined}/>,details)}
     {next&&createPortal(decisionPage
       ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} setSel={setSel} explore={explore}/>

@@ -101,15 +101,15 @@ test('dev review opens the actual published page with the family selection intac
  try{
   const doc=dom.window.document;
   await until(()=>!!doc.querySelector('.wr-bar'));
-  doc.querySelectorAll<HTMLButtonElement>('.review-top .pt')[1].click();
+  doc.querySelectorAll<HTMLButtonElement>('.review-top .pt')[2].click();  // Mom & Dad (issue 1016: You, Sam (partner), Mom & Dad)
   await until(()=>/Real estate/.test(doc.querySelector('.wr-bars')?.textContent??''));
-  const classes=data.family.views['par+you'].windows['5y'].by_class;
+  const classes=data.family.views['par+sam+you'].windows['5y'].by_class;
   assert.equal(doc.querySelectorAll('.wr-bar').length,Object.keys(classes).length);
   assert.match(doc.querySelector('.wr-bar')!.textContent!,/Real estate/);
   const notes=[...doc.querySelectorAll('.wr-row .ui-info')].map(b=>b.getAttribute('aria-description')).join(' ');
   assert.match(notes,/rent saved/);
   assert.match(notes,/forgone pay/);
-  doc.querySelector<HTMLButtonElement>('.review-top .pt')!.click();
+  for(const i of [0,1])doc.querySelectorAll<HTMLButtonElement>('.review-top .pt')[i].click();  // Mom & Dad alone
   await until(()=>!doc.querySelector('.wr-find')?.textContent?.includes('Employer stock'));
   dom.window.UFOBridge.navigate('details');
   await until(()=>!!doc.querySelector('#react-details .details-table')?.textContent?.includes('Group total'));

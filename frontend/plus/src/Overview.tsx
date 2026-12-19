@@ -7,7 +7,7 @@ import {FamilyMark,PeopleToggles,SegmentedControl,Card,CardStack,PageHeader,Disc
 import {BalanceFigure,RoiExhibit,RoiCard,BenchmarkSelect,type RoiProps} from './ui/roi';
 import {useTheater,TheaterControls,type TheaterStep} from './theater';
 import {selectedRisk,withheldNote,returnCoverage,type DetailsData} from './details-model';
-import {familyOf,hasFamily,usdK,pubNameOf,viewKey,whoWords,yearColumns,toggleOwner,type Selection} from './family-model';
+import {familyOf,hasFamily,usdK,pubNameOf,viewKey,whoWords,yearColumns,toggleOwner,ownIds,ownAllOn,type Selection} from './family-model';
 import {MoneyMapCard} from './Family';
 import {money,percent,formatDate,periodWords} from './ui/format';
 import {kindBreakdowns} from './overview-breakdown';
@@ -50,7 +50,7 @@ function SourcesRows({s,withheld}:{s:Sources;/** No return is claimed for the pe
 }
 export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){
  // The guided first view (issue 675) holds its own period and people while it runs, so nothing is saved until "Done".
- const fam0=familyOf(data),others=fam0&&fam0.people.length>1?fam0.people.slice(1):[];
+ const fam0=familyOf(data),others=fam0&&fam0.people.length>1?fam0.people.filter(p=>!ownIds(fam0).includes(p.id)):[];
  // Steps: your own return, relatives added, the benchmark (all over the last 12 months), then one more over the whole history.
  const has1y=!!data.overview?.windows?.['1y']&&(!fam0||Object.values(fam0.views??{}).every(v=>!!v.windows?.['1y']));
  const base:TheaterStep[]=others.length?['own','family','bench']:['own','bench'];
@@ -58,7 +58,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  const [tPeriod,setTPeriod]=useState(sharedPeriod),[tSel,setTSel]=useState<Selection|undefined>(sharedSel);
  // Each Next changes the chart for the reader (issue 699): the last 12 months with only their own money, then relatives added, then
  // the benchmark, then the whole history. Back undoes the step. Nothing asks the reader to change anything.
- const peopleFor=(all:boolean)=>sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map((p,i)=>[p.id,all||i===0]))}:sharedSel;
+ const peopleFor=(all:boolean)=>sharedSel&&fam0?{...sharedSel,on:Object.fromEntries(fam0.people.map(p=>[p.id,all||ownIds(fam0).includes(p.id)]))}:sharedSel;
  const th=useTheater({enabled:firstView,ready:ready&&!!data.overview,steps,spotId:'overview-spot',onStart:()=>{setTPeriod(has1y?'1y':'inception');setTSel(peopleFor(false));}});
  useEffect(()=>{if(th.step){setTSel(peopleFor(th.step!=='own'));setTPeriod(th.step==='all'||!has1y?'inception':'1y');}},[th.step]);// eslint-disable-line react-hooks/exhaustive-deps
  const period=th.active?tPeriod:sharedPeriod,sel=th.active?tSel??sharedSel:sharedSel;
@@ -91,7 +91,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  // Sharpe for the same window, from Python. A real household's view carries its own (the whole line: accounts, business, bank, homes);
  // the demo's family views do not, so there it stays the accounts' (the risk chart's whole-portfolio point) and says so.
  const own_=fv?.windows?.[period==='all'?'inception':period] as {sharpe?:number|null}|undefined,wholeLine=!!own_&&'sharpe' in own_;
- const sharpe=old?null:wholeLine?own_!.sharpe??null:(fam&&sel&&!sel.on[fam.people[0].id])?null:selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio?.sharpe??null;
+ const sharpe=old?null:wholeLine?own_!.sharpe??null:(fam&&sel&&!ownAllOn(fam,sel.on))?null:selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio?.sharpe??null;
  const ownLabel=who?.title??'Your portfolio',benchValues=old?nothing?.values:view.series[1]?.values;
  const diff=own.irr!=null&&bench.irr!=null?own.irr-bench.irr:null;
  const comparison=diff==null?'Comparison unavailable':Math.abs(diff)<.0005?'even with '+against:

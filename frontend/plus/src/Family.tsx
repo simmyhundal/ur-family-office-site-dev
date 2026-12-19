@@ -5,7 +5,7 @@ import {Card,CardStack,PageHeader,Takeaway,Disclosure,TotalBreakdown,BreakdownCh
 import type {BreakdownItem} from './ui/format';
 import {useDefinitions,IRR_DEF} from './ui/definitions';
 import {useWidth} from './tax-sankey';
-import {amounts,advisorPaths,bizIrr,bizValue,hasHistory,homeCash,homeEq,kinds,pct,people,sum,usd,usdK,usdM,type Amounts,type FamilyData,type Selection} from './family-model';
+import {amounts,advisorPaths,bizIrr,bizValue,hasHistory,homeCash,homeEq,kinds,ownOn,pct,people,shows,sum,usd,usdK,usdM,viewKey,whoWords,type Amounts,type FamilyData,type Selection} from './family-model';
 
 const DEFS:Record<string,[string,string]>={
  irr:IRR_DEF,
@@ -90,10 +90,10 @@ export function MoneyMapCard({data,sel,className,drill}:{data:FamilyData;sel:Sel
  useEffect(()=>{if(!req)return;const el=document.getElementById(rowId(req.k));
   el?.scrollIntoView?.({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'});},[req]);// eslint-disable-line react-hooks/exhaustive-deps
  const ps=people(data,sel);if(!ps.length)return null;
- const kd=kinds(data),A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id);});
+ const kd=kinds(data),A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id,sel.on);});
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0),tot=T.reduce((s,t)=>s+t.v,0),big=T.slice().sort((a,b)=>b.v-a.v)[0];
- const two=ps.length===2,onlyYou=ps.length===1&&ps[0].id==='you';
- return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${two?'family':onlyYou?'your':'Mom & Dad’s'} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
+ const who=whoWords(data,sel.on);
+ return <Card className={className} data-tier="family" data-label="Where the family’s money is"><Takeaway>{`${usdM(tot)} in ${who.possessive} assets; ${Math.round(big.v/tot*100)}% is ${big.name.toLowerCase()}`}</Takeaway>
    <div className="sk"><div className="sk-wide" ref={ref} {...(drill?{}:{role:'img'})} aria-label={drill?undefined:ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.'}><Sankey ps={ps} A={A} tot={tot} width={w} kd={kd} onKind={drill?k=>{setDet(true);setRowsOpen(Object.fromEntries(kd.map(t=>[t.k,t.k===k])));setReq(r=>({k,n:(r?.n??0)+1}));}:undefined} label={drill?ps.map(p=>`${p.name} ${usd(sum(A[p.id]))}`).join('; ')+'. '+T.map(t=>`${t.name} ${usd(t.v)}`).join('; ')+'.':undefined}/></div>
     <div className="sk-narrow"><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill}/></div></div>
    {drill&&<div className="sk-wide sk-drill"><Disclosure title="Details" open={det} onOpenChange={setDet}><SankeyList ps={ps} A={A} tot={tot} kd={kd} drill={drill} open rows={{open:rowsOpen,set:(k,o)=>setRowsOpen(r=>({...r,[k]:o}))}} rowId={rowId}/></Disclosure></div>}</Card>;
@@ -106,13 +106,14 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
  if(!data||!ps.length)return <CardStack className="ms"><PageHeader title={names.family}/><Card><p className="ui-status" data-kind="missing">{names.family} is not available for this report.</p></Card></CardStack>;
  const toggle=(id:string)=>setSel(s=>{const on={...s.on,[id]:!s.on[id]};return Object.values(on).some(Boolean)?{...s,on}:s;});
  const kd=kinds(data);
- const A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id);});
+ const A:Record<string,Amounts>={};ps.forEach(p=>{A[p.id]=amounts(data,p.id,sel.on);});
  const T=kd.map(t=>({...t,v:ps.reduce((s,p)=>s+A[p.id][t.k],0)})).filter(t=>t.v>0),tot=T.reduce((s,t)=>s+t.v,0),big=T.slice().sort((a,b)=>b.v-a.v)[0];
- const two=ps.length===2,onlyYou=ps.length===1&&ps[0].id==='you';
- const nAcc=ps.reduce((s,p)=>s+p.accts,0),homes=data.homes.filter(h=>sel.on[h.p]),stakes=(data.stakes??[]).filter(x=>sel.on[x.p]),banks=(data.banks??[]).filter(b=>sel.on[b.p]);
- const biz=!!data.biz&&sel.on[data.biz.p],adv=!!data.advisor&&sel.on[data.advisor.p],hasBiz=biz||stakes.length>0;
- const key=two?'both':ps[0].id,perf=data.perf?.[key],mx=perf?Math.max(perf.fam,perf.vti,perf.mix??0):1;
- const whoP=two?'family':onlyYou?'your':'Mom & Dad’s',whoN=two?'Your family':onlyYou?'You':'Mom & Dad';
+ const who=whoWords(data,sel.on),on=(p:string)=>shows(data,sel.on,p);
+ const nAcc=ps.reduce((s,p)=>s+p.accts,0)+(ownOn(data,sel.on)?data.couple?.jointAccts??0:0),homes=data.homes.filter(h=>on(h.p)),stakes=(data.stakes??[]).filter(x=>on(x.p)),banks=(data.banks??[]).filter(b=>on(b.p));
+ const biz=!!data.biz&&on(data.biz.p),adv=!!data.advisor&&on(data.advisor.p),hasBiz=biz||stakes.length>0;
+ // The return card reads the figure for exactly the people shown (keyed like the Overview views); none, no card.
+ const perf=data.perf?.[viewKey(sel.on)],mx=perf?Math.max(perf.fam,perf.vti,perf.mix??0):1;
+ const whoP=who.possessive,whoN=who.label;
  const rs=data.biz?bizIrr(data.biz,data.now,true):0,rc=data.biz?bizIrr(data.biz,data.now,false):0;
  const hc=homes.map(h=>homeCash(h,data.now)),eq=homes.reduce((s,h)=>s+homeEq(h),0),cashIn=hc.reduce((s,x)=>s+(x.cash||0),0),allHist=homes.every(hasHistory);
  const fees=data.advisor?advisorPaths(data.advisor).fees:0;
@@ -122,7 +123,7 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
  const toggles=(cls:string)=>data.people.map(p=><button type="button" key={p.id} className={cls} aria-pressed={!!sel.on[p.id]} onClick={()=>toggle(p.id)}><i aria-hidden="true"/>{p.name}</button>);
  return <>{data.people.length>1&&<div className="ppl" role="group" aria-label="Whose money to show"><span>Showing</span>{toggles('pt')}</div>}
  <CardStack className="ms"><PageHeader title={names.family}/>
-  <Card data-label="Who’s included"><Takeaway>{`${headline} in ${two?'2 households':'1 household'}`}</Takeaway>
+  <Card data-label="Who’s included"><Takeaway>{`${headline} in ${who.households===1?'1 household':`${who.households} households`}`}</Takeaway>
    <div className="who">{data.people.map(p=><button type="button" key={p.id} aria-pressed={!!sel.on[p.id]} onClick={()=>toggle(p.id)}><i aria-hidden="true"/><b>{p.name}</b>
     <small>{`${p.sub} · ${p.accts} accounts · ${usdK(sum(amounts(data,p.id)))}`}</small></button>)}</div></Card>
    <MoneyMapCard data={data} sel={sel}/>
@@ -144,7 +145,7 @@ export function Family({data,names}:{data?:FamilyData;names:{family:string;plus:
    <p className="ui-caption">A what-if on past years. Not advice.</p><AdvisorChart d={data}/></Card>}
   <Disclosure variant="card" title="Fine print"><ul>
    <li><b>This page.</b> {data.invented===false?'Your household and the other assets you listed in your local family file. Information, not investment advice.':'One invented family: you and your partner, and your parents. No real people, accounts or prices. Information, not investment advice.'}</li>
-   {data.invented!==false&&<li><b>Your household.</b> “You” is the same invented household as the other tabs: its balance and return since inception are read from them. Mom & Dad’s figures are invented for this demo. The family’s combined return is the two weighted by balance, an approximation.</li>}
+   {data.invented!==false&&<li><b>Your household.</b> {data.couple?'“You” and the partner are the same invented household as the other tabs, each with their own accounts; a joint account counts once, in full, when either is shown. Balances and returns since inception are read from the other tabs.':'“You” is the same invented household as the other tabs: its balance and return since inception are read from them.'} Mom & Dad’s figures are invented for this demo. The family’s combined return is the two weighted by balance, an approximation.</li>}
    <li><b>Who’s included.</b> Each person’s accounts come from their own exports, added with their consent. Turning someone off removes them from every figure.</li>
    <li><b>Where the family’s money is.</b><ul>
     <li>{data.pubName??'Investments'}: brokerage, IRA and 401(k) accounts and vested company stock, as in {names.plus}.</li><li>Family business: the owners’ estimate, never an appraisal by UFO.</li>
