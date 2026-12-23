@@ -27,7 +27,12 @@
 <!-- /link preview -->
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="../css/roth.css">
-<script>document.documentElement.className = "js";</script>
+<script>document.documentElement.className = "js";
+if (location.hash.startsWith("#ufo=")) {
+  const fields = new URLSearchParams(location.hash.slice(5));
+  history.replaceState(null, "", location.pathname + location.search);
+  document.addEventListener("roth-ready", event => event.detail(fields), {once:true});
+}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>

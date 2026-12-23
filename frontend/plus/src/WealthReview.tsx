@@ -30,33 +30,17 @@ function snapshots(w:OverviewWindow,years:YearEnd[]){
  return points.length<=6?points:Array.from({length:6},(_,i)=>points[Math.round(i*(points.length-1)/5)]);
 }
 
-export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWindow;years:YearEnd[];fam?:FamilyData}){
- const [picked,setPicked]=useState('');
+export function WealthReview({w,years,fam}:{w:OverviewWindow;years:YearEnd[];fam?:FamilyData}){
  const points=snapshots(w,years);
  const cols=yearColumns(points,fam)??[];
  const top=Math.max(1,...cols.map(c=>c.segments.reduce((n,v)=>n+v.value,0)));
- const classes=kinds(fam).filter(t=>w.by_class?.[t.k]).map(t=>({...t,...w.by_class![t.k]!})).sort((a,b)=>b.value-a.value);
- const rates=classes.map(x=>x.irr??0);
- const low=Math.min(0,...rates),high=Math.max(0,...rates),scale=high-low||1;
- const chosen=classes.find(c=>c.k===picked),z=w.sources;
- const funds=w.current?.sources??z,balance=w.current?.sources.value??w.value;
+ const funds=w.current?.sources??w.sources,balance=funds?.value??w.value;
  const delta=funds&&!w.starts_late?.length?balance-funds.opening-(funds.already_owned??0):null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
- const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
- const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
-  .sort((a,b)=>Math.abs(b.gain)-Math.abs(a.gain))[0];
- function economic(c:typeof classes[number]){
-  if(c.k!=='re'&&c.k!=='biz')return null;
-  const home=c.k==='re',amount=Math.abs(c.adjustment??0);
-  const basis=w.annualized?' a year':' for the period';
-  const result=c.economic_irr==null?'Economic return unavailable.':amount>=.5?COPY.overview.economic(c.economic_irr,basis,home,amount):'Economic return of '+percent(c.economic_irr)+basis+'.';
-  const note=home?'The main return includes changes in equity, mortgage payments, property taxes and net rents received.':'The main return uses estimated business values, cash invested and distributions.';
-  return <Info title={c.name+' economic return'}>{c.adjustment||c.prior_labor?result+' '+(c.prior_labor?'Opening cost includes '+money(c.prior_labor)+' of earlier forgone pay. ':'')+note:note+' No separate '+(home?'rent saved':'forgone pay')+' estimate for this period.'}</Info>;
- }
  return <div className="wr-pair">
   <section>
    <h2>Wealth by asset class</h2>
-   <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total} · {COPY.returns.asOf(w.current?.end??w.end)}</small></div>
+   <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total}</small></div>
    <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
    {cols.length&&!negative?<><div className="wr-columns">{cols.map(c=>{
      const total=c.segments.reduce((n,p)=>n+p.value,0);
@@ -64,38 +48,60 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
       <b>{usdK(total)}</b><div style={{height:total/top*73+'%'}}>{c.segments.map(p=><i key={p.key} style={{flex:p.value,background:p.color}}/>)}</div>
       <span>{formatDate(c.date).replace(/ 20(\d\d)$/,' ’$1')}</span></div>;
    })}</div><div className="wr-legend">{kinds(fam).filter(t=>cols.some(c=>c.segments.some(x=>x.key===t.k))).map(t=><span key={t.k}><i style={{background:t.c}}/>{t.name}</span>)}</div></>:<p>Asset mix history unavailable for this selection.</p>}
+   {stoppedNote(w)&&<p>{stoppedNote(w)}</p>}
+   {w.withheld&&<p>{withheldNote(w)}</p>}
+   {returnCoverage(w)&&<p>{returnCoverage(w)}</p>}
    <ExistingBalances sources={funds}/>
    {funds&&<div className="wr-net"><span>{w.activity_gap?.length||w.starts_late?.length?'Recorded additions':'Net additions'} <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{!w.withheld&&funds.gain<0?'Loss':'Gain'} <b>{w.withheld?'—':money(funds.gain)}</b></span></div>}
-  </section>
-  <section>
-   <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
-   <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':(w.annualized?'a year':'for the period')+', to '+formatDate(w.end,'day')}</small></div>
-   {stoppedNote(w)&&<p>{stoppedNote(w)}</p>}
-   {returnCoverage(w)&&<p>{returnCoverage(w)}</p>}
-   {w.withheld&&<p>{withheldNote(w)}</p>}
-   {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
-   <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}
-    <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>
-   <div className="wr-bars">
-    <div className="wr-bar-head" aria-hidden="true"><span>Asset class</span><span>Balance</span><span>Return</span></div>
-    {classes.map(c=><div className="wr-row" key={c.k}>
-     <button className="wr-bar" type="button" aria-expanded={picked===c.k} onClick={()=>setPicked(c.k===picked?'':c.k)}>
-      <span>{c.name}</span><span aria-label={'Balance '+money(c.value)}>{usdK(c.value)}</span>
-      <span className="wr-track">{c.irr!=null&&<i style={{left:(Math.min(0,c.irr)-low)/scale*100+'%',width:Math.abs(c.irr)/scale*100+'%',background:c.c}}/>}{low<0&&<em style={{left:-low/scale*100+'%'}}/>}</span>
-      <strong>{percent(c.irr)}</strong><span aria-hidden="true">{picked===c.k?'−':'+'}</span>
-     </button>{(c.k==='re'||c.k==='biz')&&<span className="wr-help"><span aria-hidden="true">{c.name}</span>{economic(c)}</span>}
-    </div>)}</div>
-   {chosen&&<div className="wr-details"><div className="wr-line"><strong>{chosen.name}</strong><b>{money(chosen.value)}</b></div>
-    <div className="wr-item"><span>Holding</span><span>{w.annualized?'Annualized return':'Period return'}</span><span>Balance</span></div>
-    {chosen.parts.map((i,index)=>{const p=z?.parts?.[i];return p&&<div className="wr-item" key={i}><span>{p.label}</span><span>{percent(chosen.part_returns?.[index])}</span><b>{money(p.value)}</b></div>})}
-    {chosen.economic_irr!=null&&<p>Economic return including {chosen.k==='re'?'estimated rent saved':'forgone pay'} <b>{percent(chosen.economic_irr)}{w.annualized?' a year':' for the period'}</b></p>}
-    {chosen.irr==null&&<p>{chosen.k==='cash'?'Bank balances have no interest history.':'Insufficient history for a return.'}</p>}</div>}
-   <p className="wr-note">{!classes.length?'Class returns unavailable. ':''}Estimated · {formatDate(w.months[0],'day')} – {formatDate(w.end,'day')}{classes.some(c=>c.irr==null||c.part_returns?.includes(null))?' · — means unavailable':''}{excluded.length?' · '+COPY.overview.excludes(excluded):''}</p>
   </section>
  </div>;
 }
 
-type Topic={key:string;label:string;impact:number;urgent?:boolean;context?:boolean;owner:string;headline:string;body:ReactNode;action?:ReactNode};
+export function EconomicReturns({w,fam,benchmark,selector}:{w:OverviewWindow;fam?:FamilyData;benchmark:string;selector:ReactNode}){
+ const [picked,setPicked]=useState('');
+ const text=COPY.investments;
+ const classes=kinds(fam).filter(t=>w.by_class?.[t.k]).map(t=>({...t,...w.by_class![t.k]!})).sort((a,b)=>b.value-a.value);
+ const chosen=classes.find(c=>c.k===picked);
+ const rates=classes.map(x=>x.economic?.irr??0);
+ const low=Math.min(0,...rates),scale=Math.max(0,...rates)-low||1;
+ const overall=w.withheld?undefined:w.economic;
+ const annual=overall?.annualized??w.annualized;
+ const scope=(e?:import('./types').Economic)=>e?.irr!=null&&e.annualized===false&&annual?'*':'';
+ return <section className="economic-returns">
+  <div className="wr-line"><h2>{text.title(annual)} {text.byClass}</h2>{selector}</div>
+  <div className="wr-number">{percent(overall?.irr??null)} <small>{overall?.irr==null?text.missing:annual?text.year:text.period}</small></div>
+  {stoppedNote(w)&&<p>{stoppedNote(w)}</p>}
+  {returnCoverage(w)&&<p>{returnCoverage(w)}</p>}
+  {w.withheld&&<p>{withheldNote(w)}</p>}
+  {w.by_class?.biz?.opening_at_cost&&<p>{text.business}</p>}
+  <div className="wr-bars">
+   <div className="wr-bar-head"><span>{text.asset}</span><span>{text.balance}</span><span/><span>{text.rate}</span><span>{annual?text.excess:text.periodGap}</span><Info title={annual?text.excess:text.periodGap}>{text.explanation(benchmark)}</Info></div>
+   {classes.map(c=>{
+    const rate=c.economic?.irr,bench=c.economic?.bench?.[benchmark];
+    const help=c.k==='re'||c.k==='biz';
+    return <div className="wr-row" key={c.k}>
+     <button className="wr-bar" type="button" aria-expanded={picked===c.k} onClick={()=>setPicked(c.k===picked?'':c.k)}>
+      <span>{c.name}</span><span aria-label={text.balance+' '+money(c.value)}>{usdK(c.value)}</span>
+      <span className="wr-track">{rate!=null&&<i style={{left:(Math.min(0,rate)-low)/scale*100+'%',width:Math.abs(rate)/scale*100+'%',background:c.c}}/>}{low<0&&<em style={{left:-low/scale*100+'%'}}/>}</span>
+      <strong>{percent(rate??null)}{scope(c.economic)}</strong>
+      <span>{rate==null||bench==null?'—':text.gap(rate-bench)}</span>
+      <span aria-hidden="true">{picked===c.k?'−':'+'}</span>
+     </button>
+     {help&&<span className="wr-help"><span aria-hidden="true">{c.name}</span><Info title={c.name+' economic return'}>
+      {rate!=null&&c.adjustment?COPY.overview.economic(rate,c.economic?.annualized?' a year':' for the period',c.k==='re',Math.abs(c.adjustment)):text.basis}
+     </Info></span>}
+    </div>;
+   })}
+  </div>
+  {chosen&&<div className="wr-details"><div className="wr-line"><strong>{chosen.name}</strong><b>{money(chosen.value)}</b></div>
+   <div className="wr-item"><span>{text.holding}</span><span>{text.title(annual)}</span><span>{text.balance}</span></div>
+   {chosen.parts.map((i,j)=>{const part=w.sources?.parts?.[i],e=chosen.economic_parts?.[j];return part&&<div className="wr-item" key={i}><span>{part.label}</span><span>{percent(e?.irr??null)}{scope(e)}</span><b>{money(part.value)}</b></div>})}
+   {chosen.economic?.irr==null&&<p>{chosen.k==='cash'?text.cash:text.noReturn}</p>}</div>}
+  <p className="wr-note">{text.basis} {classes.some(c=>scope(c.economic)||c.economic_parts?.some(scope))&&text.partial}</p>
+ </section>;
+}
+
+type Topic={key:string;label:string;impact:number;urgent?:boolean;owner:string;headline:string;body:ReactNode;action?:ReactNode};
 export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navigate(tab:string):void}){
  const [key,setKey]=useState(''),[drop,setDrop]=useState(20);
  const f=familyOf(data);if(!f)return null;
@@ -123,10 +129,8 @@ export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navi
    headline:flagged.length?lots.length===1?'A recent purchase may affect this loss.':flagged.length+' of '+lots.length+' loss lots have recent purchase flags.':'Review '+money(lots.reduce((n,l)=>n+l.loss,0))+' in unrealized losses.',
    action:action('Explore taxes','tax'),body:<>{lots.length>5&&<p>Largest five of {lots.length} unrealized losses</p>}{lots.slice().sort((a,b)=>b.loss-a.loss).slice(0,5).map(l=><div className="wr-line" key={l.lotId}><span>{l.symbol} {flagged.includes(l)?'· flagged':''}</span><b>{money(-l.loss)}</b></div>)}{upcoming&&<p>Next purchase flag clears {formatDate(upcoming,'day')}.</p>}</>});
  }
- const buy=ownOn(f,sel.on)&&data.whatif?.assets.find(a=>a.buy);
- if(buy)topics.push({key:'buy',label:'First home',owner,context:true,impact:0,headline:'How would buying a first home change your housing costs?',action:action('Compare housing costs','next'),body:<p>Review the home price, rent and how long you plan to stay.</p>});
- // Urgent flags first, then dollars exposed. Informational topics come last.
- const ordered=topics.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||Number(!!a.context)-Number(!!b.context)||b.impact-a.impact).slice(0,4);
+ // Urgent flags first, then dollars exposed.
+ const ordered=topics.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||b.impact-a.impact).slice(0,4);
  const topic=ordered.find(t=>t.key===key)??ordered[0];
  if(!topic)return null;
  return <section className="wr-find"><div className="wr-line"><h2>Worth a closer look</h2>{ordered.length>1&&<SegmentedControl label="Review topic" options={ordered.map(t=>[t.key,t.label])} value={topic.key} onChange={setKey}/>}</div>

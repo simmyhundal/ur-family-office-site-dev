@@ -1,4 +1,5 @@
 import {useEffect,useMemo,useState} from 'react';
+import {createPortal} from 'react-dom';
 import {ExistingBalances,Findings,WealthReview} from './WealthReview';
 import {FamilyReview,type Explore} from './FamilyReview';
 import {deriveView} from './model';
@@ -16,7 +17,7 @@ import {COPY} from './copy';
 import {SinceStartCard} from './SinceStart';
 import {doNothingLine,startInView,clampToStart,lastValue,oldHolds,OLD_KEY} from './since-model';
 type Names={family:string;plus:string};
-type Props={explore?:Explore;data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
+type Props={comparison?:HTMLDivElement|null;explore?:Explore;data:DashboardData;benchmark:string;period:string;onBenchmark(symbol:string):void;onPeriod(key:string):void;onNavigate(tab:string):void;
  /** Whose money to show (issue 332), shared with Details; only used when the page has a family block. */
  sel?:Selection;setSel?(f:(s:Selection)=>Selection):void;
  /** Offer the guided first view (issue 675): the dashboard passes true; it still shows once per browser session. */
@@ -48,7 +49,7 @@ function SourcesRows({s,withheld}:{s:Sources;/** No return is claimed for the pe
  return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
   <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
-export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){
+export function Overview({data,comparison:slot,explore,onNavigate,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){
  // The guided first view (issue 675) holds its own period and people while it runs, so nothing is saved until "Done".
  const fam0=familyOf(data),others=fam0&&fam0.people.length>1?fam0.people.filter(p=>!ownIds(fam0).includes(p.id)):[];
  // Steps: your own return, relatives added, the benchmark (all over the last 12 months), then one more over the whole history.
@@ -105,12 +106,12 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
   guide={th.active?{controls:<TheaterControls index={th.index} count={th.count} onBack={th.back} onNext={th.next} onDone={finish} onSkip={th.end}/>}:null}
   share={explore?null:{invented:!!(data as {demo?:string}).demo||!!fam?.invented,title:`${ownLabel}${noBench?'':` vs. ${against}`}`,dates:view.months,own:view.series[0]?.values??[],ownLabel,ownIrr:own.irr,basis:own.basis==='/year'?'a year':'for the period',
    ...(noBench||!benchValues?{}:{bench:benchValues,benchLabel:against,benchIrr:bench.irr??null})}}>
- <p className="ui-caption">{COPY.returns.asOf(activeWindow?.end??view.months.at(-1)??o.as_of)} {returnCoverage(activeWindow)}</p>
+ {returnCoverage(activeWindow)&&<p className="ui-caption">{returnCoverage(activeWindow)}</p>}
  <HeroFigures key={th.step??'page'} label={who?.title??'your portfolio'} sources={view.sources} roi={{layout:'value',benchFocus:!th.active&&!explore,showLabels:!!explore,noBench,benchmark:against,own:{...own,label:explore?ownLabel:undefined,sharpe:explore?null:sharpe,sharpeBasis:fv&&!wholeLine?(fam&&fam.people.length>1?(fam.people[0].sub?`${fam.people[0].sub}’s accounts`:'your accounts'):'investment accounts'):undefined},bench,
-  between:th.active?undefined:old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>,
+  between:th.active||explore?undefined:old?<SegmentedControl label="Period" options={[['since','Since you started']]} value="since" onChange={()=>{}}/>:<PeriodSelector value={period} onChange={onPeriod}/>,
   chart:{label:`${noBench?'Portfolio value':'Portfolio and benchmark value'} over the selected period${mark?', with the day you started with UFO marked':''}${nothing?`, and what ${since!.label} would have been`:''}`,mark,doNothing:nothing?{label:since!.label,values:nothing.values,band:nothing.band}:undefined,resetKey:(old?'old':period)+'/'+benchmark,dates:view.months,zeroBaseline:period==='inception'||period==='all',
    ownKey:view.series[0]?.key,ownLabel,own:view.series[0]?.values??[],estimated:view.estimated,
-   benchKey:view.series[1]?.key,benchLabel:`${view.series[1]?.key} · same payments`,bench:view.series[1]?.values,columns:th.active?undefined:yearColumns(years,{pubName:pubNameOf(data as never)})}}}/>
+   benchKey:view.series[1]?.key,benchLabel:view.series[1]?.key??against,bench:view.series[1]?.values,columns:th.active?undefined:yearColumns(years,{pubName:pubNameOf(data as never)})}}}/>
  </RoiCard>
  <ExistingBalances sources={view.sources}/>
  </div>;
@@ -119,16 +120,11 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  const example=!!(data as {demo?:unknown}).demo;
  return <CardStack className={review?'overview wr-overview':'overview'}>
  <PageHeader title="Overview"/>
- {review?<><div className="review-top">
-  {setSel&&fam.people.length>1?<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>:<span className="review-kicker">{fam.people[0]?.sub||ownLabel}</span>}
-  <PeriodSelector value={period} onChange={onPeriod}/>
- </div>
- <WealthReview key={'wealth-'+scope} compare={()=>{
-   const panel=document.getElementById('overview-spot')?.closest('details');
-   if(panel){panel.open=true;panel.querySelector('summary')?.focus({preventScroll:true});panel.scrollIntoView?.({block:'start'});}
- }} w={review} years={years??[]} fam={fam}/>
+ {review?<>
+ <WealthReview key={'wealth-'+scope} w={review} years={years??[]} fam={fam}/>
  <Findings key={'findings-'+scope} data={data} sel={sel} navigate={onNavigate}/>
- <Disclosure title="What if we’d invested in an index?">{exhibit}</Disclosure>
+ {slot?createPortal(<Disclosure title={COPY.investments.compare}><p className="wr-note">{COPY.investments.wealthBasis}</p>{exhibit}</Disclosure>,slot):
+  !review.by_class&&<Disclosure title={COPY.investments.compare}>{exhibit}</Disclosure>}
  {since&&<Disclosure title={example?COPY.overview.sinceExample:COPY.overview.since}>{example&&<p className="ui-caption">{COPY.overview.sinceExampleNote}</p>}<SinceStartCard since={since} sampleExpanded={example}/></Disclosure>}
  <Disclosure title="Explore the family balance sheet"><MoneyMapCard className="overview-map" data={fam} sel={sel}/></Disclosure>
  </>:<>
@@ -142,7 +138,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  {view.sources&&review&&<Disclosure title="Where your money came from"><SourcesRows s={review.current?.sources??view.sources} withheld={review.withheld}/></Disclosure>}
  {view.sources&&!review&&<Card className="overview-sources" aria-labelledby="overview-sources-heading"><h2 id="overview-sources-heading">Where your money came from</h2><DataCoverage precision="day" from={view.months[0]} to={view.months.at(-1)}>{who?who.title:'Your accounts only'}, {span}</DataCoverage>{activeWindow?.withheld&&<p>{withheldNote(activeWindow)}</p>}<SourcesRows s={view.sources} withheld={activeWindow?.withheld}/></Card>}
  <Disclosure variant="card" title="Fine print">{explore&&<><p>Historical returns are before tax unless labeled otherwise. Transfers between your own accounts net out in combined performance.</p>
-  <p>Returns and net additions exclude rent saved and forgone pay. The information buttons show their economic effect. Additions include vested stock at vesting value. The largest gain or loss is measured in dollars after net additions. {COPY.overview.stockFine}</p>
+  <p>Returns and net additions exclude rent saved and forgone pay. Investments shows their economic effect. Additions include vested stock at vesting value. The largest gain or loss is measured in dollars after net additions. {COPY.overview.stockFine}</p>
   <p>The index comparison uses the same opening balance and payments for all selected assets, including home equity where applicable. Risk and housing needs can differ. The gap is the difference between the two return rates in percentage points. Results include estimates.</p></>}<p>Periods under a year are cumulative; longer ones are annualized. {!explore&&'The benchmark gets the same opening balance and payments.'} IRR {old||view.annualized?'a year':'for the period'}. Short purple dashes: estimated or reconstructed history.</p><SourceLine>{who?'accounts, homes and the business at estimated values; ':'your account histories and statements; '} {old?`${since!.label}: your holdings on ${formatDate(since!.started_on,'day')} kept as they were`:`${benchmark} month-end prices with dividends reinvested`}.</SourceLine>{sharpe!=null&&<p>Sharpe: from {wholeLine?'the line’s':'the investment accounts’'} monthly values against 3-month Treasury bills; it needs at least 12 months.{wholeLine&&' The business is drawn as straight lines between year ends, so its swings are understated and the Sharpe looks better than it would with real prices.'}</p>}{years&&<p>By asset class: one column a year, its value on the year’s last day on the chart (today for this year){fv?', split as on the money map':''}.</p>}{since?.short_history&&since.note&&<p>{since.note}</p>}{who&&<p>With family pieces: homes, the business and other households are estimates on their own histories, so the line is dashed. {fam?.invented===false?'Each bank balance, home and business counts from the first date it is known, never earlier, as money put in that day; the comparison gets the same money on the same dates.':'Bank balances have no history, so each is held flat (0% return).'}</p>}{o.missing.length>0&&<StatusMessage kind="estimated">Missing history: {o.missing.join(', ')}</StatusMessage>}{!!data.pendingAccounts?.length&&<StatusMessage kind="missing">Waiting for a balance: {data.pendingAccounts.join(', ')}. Not in totals yet.</StatusMessage>}<ul>{o.statements.map(s=><li key={s.label+s.as_of}>{s.label} · {formatDate(s.as_of,'day')}</li>)}</ul>{view.comparison?.note&&<StatusMessage>{view.comparison.note}</StatusMessage>}</Disclosure>
  </CardStack>;
 }

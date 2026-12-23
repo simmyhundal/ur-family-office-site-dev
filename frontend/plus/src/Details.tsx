@@ -1,3 +1,4 @@
+import {EconomicReturns} from './WealthReview';
 import {DollarPlot,Insight} from './ui/Evidence';
 import {useState,type ReactNode} from 'react';
 import {accountMatch,marketFor,ReviewLink,type Explore,type ReviewData} from './FamilyReview';
@@ -15,7 +16,7 @@ import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,Page
 import {RiskScatterChart,type ScatterPoint} from './ui/charts';
 import {RoiExhibit,RoiCard,BenchmarkSelect,type RoiChart} from './ui/roi';
 import {money,percent,ratio,groupedNumber,comparisonTone,formatDate,periodWords} from './ui/format';
-type Props={explore?:Explore;data:DashboardData&DetailsData;benchmark:string;period:string;onBenchmark(symbol:string):void;onRefresh?():void;/** Company stock is shelved (SHOW_COMPANY_STOCK); tests pass true to keep the card working. */showCompanyStock?:boolean;onPeriod(key:string):void;onNavigate(tab:string):void;sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
+type Props={comparisonRef?:(node:HTMLDivElement|null)=>void;explore?:Explore;data:DashboardData&DetailsData;benchmark:string;period:string;onBenchmark(symbol:string):void;onRefresh?():void;/** Company stock is shelved (SHOW_COMPANY_STOCK); tests pass true to keep the card working. */showCompanyStock?:boolean;onPeriod(key:string):void;onNavigate(tab:string):void;sel?:Selection;setSel?(f:(s:Selection)=>Selection):void};
 /** "Nov 13", with the year only when it is not the page's own year. */
 const asOfWords=(asOf:string,today:string)=>formatDate(asOf,'day').replace(asOf.slice(0,4)===today.slice(0,4)?/,? \d{4}$/:/$^/,'');
 function valueChart(stats:Stats,label:string,benchmark:string):RoiChart|null{const c=stats.chart;return c?{label:`${label} value and ${benchmark} comparison over time`,dates:c.months,ownLabel:label,own:c.values,estimated:c.estimated,quality:c.estimated?undefined:'estimated',benchKey:benchmark,benchLabel:benchmark,bench:c.bench}:null;}
@@ -61,7 +62,7 @@ export const assetKey=(a:FamilyAsset)=>`asset:${a.id}`;
 function initialSelection(keys:string[]):string|undefined{const h=typeof location==='undefined'?'':decodeURIComponent(location.hash);const m=h.match(/^#details\/(.+)$/);return m&&keys.includes(m[1])?m[1]:undefined;}
 /** Company stock (RSUs) is shelved for now (owner, 2026-12-06): the card, its model and tests stay; flip this to bring it back. */
 export const SHOW_COMPANY_STOCK=false;
-export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRefresh,showCompanyStock=SHOW_COMPANY_STOCK,sel,setSel}:Props){
+export function Details({data,comparisonRef,explore,benchmark,period,onBenchmark,onPeriod,onRefresh,showCompanyStock=SHOW_COMPANY_STOCK,sel,setSel}:Props){
  // Family assets follow the people selected on Overview (issue 462): the same toggles sit above the ROI exhibit.
  const fam=hasFamily(data)?data.family:undefined;
  const stocks=showCompanyStock?(fam?.stock??[]).filter(s=>!fam||!sel||shows(fam,sel.on,s.p)):[];
@@ -91,8 +92,8 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  const caption=(e:Entity,s:ReturnType<typeof selectedStats>)=>{
   const problem=e.history_incomplete?'History incomplete':e.unreconciled?'Statements don’t match the history':e.error?'History needs attention':!s?(e.no_opening?.includes(period)?COPY.returns.byHand:e.window_reasons?.[key]??'Not enough history for this period'):'';
   const f=fresh(e.label),end=s?.thru??e.as_of,start=s?.actual_start??(e.stale&&key!=='inception'?s?.open:null);
-  const dates=start&&end?COPY.returns.covers(formatDate(start,'day'),formatDate(end,'day')):end&&end!==f?.asOf?COPY.returns.asOf(end):null;
-  const balance=f&&(end&&end!==f.asOf?null:start?f.source:`${f.source} · as of ${asOfWords(f.asOf,f.today)}`);
+  const dates=start&&end&&(start!==(windowData?.actual_start??windowData?.start)||end!==windowData?.end)?COPY.returns.covers(formatDate(start,'day'),formatDate(end,'day')):end&&end!==windowData?.end&&end!==f?.asOf?COPY.returns.asOf(end):null;
+  const balance=f&&(end&&end!==f.asOf?null:start||!f.stale?f.source:`${f.source} · as of ${asOfWords(f.asOf,f.today)}`);
   return [problem,dates,COPY.returns.opening(s?.open_source),balance].filter(Boolean).join(' · ');
  };
  const key=period==='all'?'inception':period;
@@ -104,22 +105,22 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  const behind=investments.filter(e=>!stale.includes(e)&&trailsAcrossWindows(e,benchmark,data.benchmark));
  return <CardStack className="details">
  <PageHeader title={explore?'Investments':'Details'}/>
- {explore?<div className="review-top">{fam&&sel&&setSel&&fam.people.length>1?<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>:<span/>}<PeriodSelector value={period} onChange={onPeriod}/></div>
-  :fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
+ {explore&&windowData?.by_class&&<div className="wr-overview economic-panel"><EconomicReturns key={sel?viewKey(sel.on):""} w={windowData} fam={fam} benchmark={benchmark} selector={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/><div ref={comparisonRef}/></div>}
+ {!explore&&fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
  {!investments.length&&<Card><StatusMessage kind="info">{fam?'No investment accounts available for this selection.':'No accounts yet. In the UFO app, choose “Add accounts”, then refresh.'}</StatusMessage></Card>}
  <Card className="details-table">
- <CardHeader title={explore?"Investment results":"Account performance"} action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/>{!explore&&<PeriodSelector value={period} onChange={onPeriod}/>}
- {earned&&!windowData?.withheld&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
+ <CardHeader title={COPY.investments.accounts} action={explore&&windowData?.by_class?null:<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/>{!explore&&<PeriodSelector value={period} onChange={onPeriod}/>}
+ {!(explore&&windowData?.by_class)&&earned&&!windowData?.withheld&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
 
- {earned?<div className="investment-report">
+ {explore&&windowData?.by_class?null:earned?<div className="investment-report">
   <div>
-   <p className="evidence-label">{COPY.returns.accounts}{windowData&&' · '+COPY.returns.asOf(windowData.end)}</p>
+   <p className="evidence-label">{COPY.returns.accounts}</p>
    <strong>{money(earned.value)}</strong>
-   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}{earned.irr!=null&&windowData&&', to '+formatDate(windowData.end,'day')}</p>
+   <p>Return · {percent(earned.irr,true)} {earned.irr!=null&&(earned.annual?'a year':'for the period')}</p>
    {windowData&&stoppedNote(windowData)&&<p>{stoppedNote(windowData)}</p>}
    {returnCoverage(windowData)&&<p>{returnCoverage(windowData)}</p>}
    {windowData?.withheld&&<p>{withheldNote(windowData)}</p>}
-   <p className="ui-caption">Before tax · {formatDate(earned.start)} to {formatDate(windowData?.end)}. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
+   <p className="ui-caption">Before tax. {earned.start&&windowData&&earned.start>windowData.start&&key!=='inception'&&'Investment history is shorter than the selected period. '} {windowData?.estimated.some(Boolean)&&'Includes estimates.'}</p>
   </div>
   {windowData?.withheld?null:earned.best&&earned.worst?<DollarPlot label="Largest gains and losses" rows={[
    {name:'Gain · '+earned.best.label,value:earned.best.gain,role:'portfolio'},
