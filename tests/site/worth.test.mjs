@@ -113,6 +113,20 @@ test("Family checkout: two Stripe buttons from site.json once set; Reserve is th
   assert.match(page, /faqHtml\(all\.faq, fp, planAction\(fp, cfg\.checkout_urls\)\.mode === "checkout"/);
 });
 
+test("Every money box reads 750k and 1.2m and writes the amount out at once (issue 1107)", async () => {
+  const { groupInput, groupDigits, parseMoney } = await import("../../site/js/util.mjs");
+  const box = (value) => ({ value, selectionStart: value.length, setSelectionRange(a) { this.caret = a; } });
+  for (const [typed, shown] of [["750k", "750,000"], ["1.2m", "1,200,000"], ["$1.25M", "1,250,000"], [".5m", "500,000"], ["12,5k", "125,000"]]) {
+    const i = box(typed); groupInput(i); assert.equal(i.value, shown, typed); assert.equal(i.caret, shown.length); assert.equal(parseMoney(typed), +shown.replace(/,/g, ""));
+  }
+  for (const junk of ["k", "5kk", "1.2.3m", "5 bk", "-5k"]) assert.equal(parseMoney(junk), null, junk);
+  assert.equal(groupDigits("1234.5"), "1,234.5");
+  // no calculator keeps its own copy of the money box
+  const { readdir } = await import("node:fs/promises");
+  for (const f of (await readdir(new URL("js/", site))).filter((f) => f.endsWith(".mjs") && f !== "util.mjs" && !f.startsWith("plus-ui-")))
+    assert.ok(!/\\B\(\?=\(\\d\{3\}\)|setSelectionRange/.test(await readFile(new URL(`js/${f}`, site), "utf8")), `${f} has its own money box`);
+});
+
 test("Starting value: thousands separators as you type, caret kept, parsed safely", async () => {
   const { groupInput, caretAfter, parseMoney } = await import("../../site/js/util.mjs");
   const box = (value, caret) => ({ value, selectionStart: caret, setSelectionRange(a) { this.caret = a; } });

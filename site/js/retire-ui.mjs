@@ -1,6 +1,6 @@
 // Will your retirement money last? Step-by-step questions, then the money-flow tank and plain-words guidance.
 // Nothing is stored or sent anywhere: the answers live in this page only. The numbers come from retire-model.mjs.
-import { $, el, svg, infoTip, money, parseMoney, groupDigits } from "./util.mjs";
+import { $, el, svg, infoTip, money, parseMoney, groupDigits, groupInput } from "./util.mjs";
 import { project, cheatSheet, heirsBreakdown, HEIR_TAX, STYLES, STATES, RATE_MAX } from "./retire-model.mjs";
 
 // Clearly invented example answers (replace with yours).
@@ -165,7 +165,7 @@ function fieldHtml(f) {
       "aria-labelledby": lblId, "aria-describedby": described });
     input.value = isMoney ? groupDigits(answers[f.id]) : answers[f.id] ?? "";
     input.addEventListener("input", () => {
-      if (isMoney) formatAsTyped(input);
+      if (isMoney) groupInput(input);
       answers[f.id] = isMoney ? input.value.replace(/[$,\s]/g, "") : input.value.trim();
       setError(f.id, "");
     });
@@ -176,18 +176,6 @@ function fieldHtml(f) {
   if (f.hint) wrap.append(el("span", { class: "rt-hint small muted", id: `hint-${f.id}` }, f.hint));
   wrap.append(el("p", { class: "field-error", id: `err-${f.id}`, role: "alert" }));
   return wrap;
-}
-
-// Thousands separators while typing; the caret stays after the same digit it was after.
-function formatAsTyped(input) {
-  const pos = input.selectionStart ?? input.value.length;
-  const digitsBefore = input.value.slice(0, pos).replace(/[^\d.]/g, "").length;
-  const next = groupDigits(input.value);
-  if (next === input.value) return;
-  input.value = next;
-  let i = 0, seen = 0;
-  while (i < next.length && seen < digitsBefore) { if (/[\d.]/.test(next[i])) seen++; i++; }
-  input.setSelectionRange(i, i);
 }
 
 const setError = (id, msg) => { const e = $(`err-${id}`); if (e) e.textContent = msg; };

@@ -30,10 +30,16 @@ const KEY = "ufo-mix";
 export const saveMix = (m) => { try { sessionStorage.setItem(KEY, JSON.stringify(m)); } catch { /* private mode: fine */ } };
 export const loadMix = () => { try { return JSON.parse(sessionStorage.getItem(KEY) || "null"); } catch { return null; } };
 
-// Money typed by a person: "$1,250", "1250.50", " 12,000 " -> a number; blank or junk -> null.
-export const parseMoney = (s) => { const t = String(s ?? "").replace(/[$,\s]/g, ""); return t === "" || !/^\d*\.?\d+$/.test(t) ? null : +t; };
-// The same text with thousands separators, as typed (keeps a trailing "." or the decimals being typed).
+// Shorthand a person may type or paste in any money box: "750k" -> 750000, "1.2m" -> 1200000; anything else -> null. Shared by every calculator (issue 1107).
+export const expandShort = (s) => {
+  const m = /^(\d+\.?\d*|\.\d+)(k|m)$/i.exec(String(s ?? "").replace(/[$,\s]/g, ""));
+  return m ? Math.round(+m[1] * (m[2].toLowerCase() === "k" ? 1e3 : 1e6)) : null;
+};
+// Money typed by a person: "$1,250", "1250.50", " 12,000 ", "750k", "1.2m" -> a number; blank or junk -> null.
+export const parseMoney = (s) => { const t = String(s ?? "").replace(/[$,\s]/g, ""); return expandShort(t) ?? (t === "" || !/^\d*\.?\d+$/.test(t) ? null : +t); };
+// The same text with thousands separators, as typed (keeps a trailing "." or the decimals being typed). A "k" or "m" is written out at once, so the box shows the amount it will use.
 export const groupDigits = (s) => {
+  const short = expandShort(s); if (short != null) return short.toLocaleString("en-US");
   const t = String(s ?? "").replace(/[^\d.]/g, ""); const [i, ...d] = t.split(".");
   const int = i.replace(/^0+(?=\d)/, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   return d.length ? `${int || "0"}.${d.join("").slice(0, 2)}` : int;
@@ -51,8 +57,9 @@ export function groupInput(input) {
   const kept = input.value.slice(0, pos).replace(/[^\d.]/g, "").length;
   const next = groupDigits(input.value);
   if (next === input.value) return;
+  const wrote = expandShort(input.value) != null;
   input.value = next;
-  const at = caretAfter(next, kept);
+  const at = wrote ? next.length : caretAfter(next, kept);
   try { input.setSelectionRange(at, at); } catch { /* not a text field */ }
 }
 
