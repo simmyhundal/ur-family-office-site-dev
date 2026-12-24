@@ -5,6 +5,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import * as W from "../../site/js/roth-wait.mjs";
+import * as P from "../../site/js/property-answer.mjs";
+import { gapAt } from "../../site/js/property-model.mjs";
 import { project, better, ORDERS } from "../../site/js/retire-model.mjs";
 
 const site = new URL("../../site/", import.meta.url);
@@ -20,6 +22,15 @@ const BEST = {
       const q = { status, income, lateIncome, amount, withdrawRate, fromOutside, year: 2030, years: 20, growth: 0.06 }, c = W.allChoices(q), [top] = W.ranked(c);
       for (const v of Object.values(c.values)) assert.ok(top.value >= v, JSON.stringify(q));
       assert.ok(W.bestSplit(q).value >= Math.max(...Object.values(c.values)) - amount * 0.001 - 1, JSON.stringify(q));
+    }
+  },
+  // The verdict names the side that ends with more, and the break-even rent is where that changes.
+  "property/": () => {
+    for (const mode of ["live", "rent"]) for (const state of ["CA", "own"]) for (const price of [400_000, 1_500_000]) for (const rent of [1_500, 4_000, 12_000]) for (const years of [2, 10, 30]) {
+      const i = P.example(mode, { state, price, down: price / 4, rent, years }), gap = gapAt(i), be = P.breakEven(i), v = P.verdict(i, gap, be), name = `${mode} ${state} ${price} ${rent} ${years}`;
+      assert.equal(/^(Close call: buying|Buying)/.test(v.text), gap > 0, `${name}: ${v.text}`);
+      if (be.kind === "at") { assert.equal(rent > be.rent, gap > 0, name); assert.ok(gapAt({ ...i, rent: be.rent + 5 }) > 0 && gapAt({ ...i, rent: Math.max(0, be.rent - 5) }) <= 0, name); }
+      else assert.equal(be.kind === "always", gap > 0, name);
     }
   },
   // The plan shown is the best withdrawal order: no other order lasts longer or leaves more.

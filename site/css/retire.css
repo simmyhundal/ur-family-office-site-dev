@@ -18,11 +18,10 @@
 .rt-fields .lbl { font-size: 1rem; color: var(--ink); }
 .rt-fields .field-error { font-size: 13px; margin: 0; }
 .rt-hint { margin-top: -2px; }
-.rt-money, .rt-age { position: relative; display: block; }
-.rt-money input, .rt-age input { width: 100%; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+/* the $ box (.rt-money, .rt-pre) is in style.css */
+.rt-age { position: relative; display: block; }
+.rt-age input { width: 100%; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
 .rt-age input { max-width: 120px; }
-.rt-money input { padding-left: 28px; }
-.rt-pre { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
 .rt-fields .seg { max-width: 460px; }
 .rt-fields .seg button { min-height: 44px; font-size: 1rem; }
 .rt-note { margin: 22px 0 0; }

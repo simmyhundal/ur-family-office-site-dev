@@ -8,10 +8,6 @@
 @media (max-width: 559px) { .rh-form { grid-template-columns: minmax(0, 1fr); } }
 .rh-form .seg { flex-wrap: wrap; }
 .rh-form .seg button, .rh-snaps button { min-height: 44px; font-size: .95rem; }
-.rh-money { position: relative; display: block; }
-.rh-money input { width: 100%; font-size: 1.1rem; font-variant-numeric: tabular-nums; padding-left: 28px; }
-.rh-pre { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
-.rh-suf { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--ink-2); pointer-events: none; }
 #state { padding-left: 14px; padding-right: 30px; }
 
 .rh-line { margin: 10px 0 0; color: var(--ink-2); }

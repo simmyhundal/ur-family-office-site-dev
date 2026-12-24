@@ -154,7 +154,7 @@ export function footerHtml(cfg, root, current) {
   <nav class="foot-col" aria-label="Company"><h2>Company</h2><a href="${root}about/">About</a><a href="${root}privacy/">Privacy</a><a href="${root}terms/">Terms</a>${contact}</nav>
 </div>
 <div class="wrap foot-legal">
-  <p><b>Information, not investment advice.</b> Results are before taxes and trading costs, and past results don’t predict future ones.</p>
+  <p><b>Information, not investment advice.</b> ${current === "property" ? "Results are estimates after tax" : "Results are before taxes and trading costs"}, and past results don’t predict future ones.</p>
 ${current === "try" ? "  <p>Prices: month-end adjusted closes, completed months only. Cash rate: 3-month Treasury bills from FRED.</p>\n" : ""}  <p class="copy">${esc(copyright(cfg))}</p>
 </div>`;
 }

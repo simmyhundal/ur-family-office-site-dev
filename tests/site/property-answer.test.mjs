@@ -1,0 +1,41 @@
+// What the property page says: headline, break-even, "what would change this answer", stress tests and rates must agree with the model. Invented values only.
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as A from "../../site/js/property-answer.mjs";
+import { run, gapAt } from "../../site/js/property-model.mjs";
+
+test("the break-even rent leaves the two sides level", () => {
+  for (const mode of ["live", "rent"]) for (const state of ["CA", "own"]) { const i = A.example(mode, { state }), be = A.breakEven(i); assert.equal(be.kind, "at"); assert.ok(Math.abs(gapAt({ ...i, rent: be.rent })) < 5, `${mode} ${state}`); }
+  assert.equal(A.breakEven(A.example("live", { price: 200000, down: 200000, rate: 0, rent: 0, home: 25, years: 10 })).kind, "always");
+  assert.equal(A.breakEven(A.example("live", { price: 1e6, down: 1e6, rate: 0, home: -80, years: 1, alt: "own", sp: 25, div: 0 })).kind, "never");
+});
+
+test("the rent in words is on the right side of the visitor's own rent", () => {
+  for (const mode of ["live", "rent"]) { const i = A.example(mode), be = A.breakEven(i).rent;
+    for (const d of [-12, -3, -1, 1, 3, 12]) { const j = { ...i, rent: Math.round(be) + d }, b = A.breakEven(j), v = A.verdict(j, gapAt(j), b), shown = +v.line.match(/\$([\d,]+) a month/)[1].replace(/,/g, "");
+      assert.equal(j.rent > shown, gapAt(j) > 0, `${mode} ${d}: ${v.line}`); } }
+});
+
+test("each 'what would change this answer' really changes it", () => {
+  let seen = 0;
+  for (const mode of ["live", "rent"]) for (const rent of [3500, 5500, 7000]) { const i = A.example(mode, { rent }), now = gapAt(i) > 0;
+    for (const f of A.flips(i)) { if (f.at == null || !(f.id in i)) continue; seen++; const j = { ...i, [f.id]: f.at }; if (f.id === "state" && i.ptaxAuto) j.ptax = A.ptaxOf(j);
+      const near = typeof f.at === "number" ? [0.999, 1, 1.001].some((k) => (gapAt({ ...j, [f.id]: f.at * k }) > 0) !== now) : (gapAt(j) > 0) !== now; assert.ok(near, `${mode} ${rent} ${f.id} ${f.at}`); } }
+  assert.ok(seen > 3, `only ${seen} checked`);
+});
+
+test("property tax follows the state until typed; California's taxable value does not follow the market", () => {
+  assert.equal(A.example("live").ptax, 1.2); assert.equal(A.example("live", { state: "own" }).ptax, 1); assert.equal(A.example("live", { state: "own", ptax: 2 }).ptax, 2);
+});
+
+test("no broken numbers on extreme inputs, on the page's own answer", () => {
+  const O = [{ price: 1000, down: 0 }, { price: 1e8, down: 0, rent: 1e7 }, { rent: 0 }, { rate: 0 }, { rate: 25 }, { years: 40, rate: 25 }, { income: 0 }, { income: 1e8 }, { down: 1200000, rate: 0 }, { term: 1 }, { infl: -5 }, { infl: 15, years: 40 }, { alt: "own", sp: -20, div: 0 }, { alt: "own", sp: 25, div: 15 }, { source: "invest", gain: 100 }, { land: 100 }, { land: 0, seg: "on" }];
+  for (const mode of ["live", "rent"]) for (const o of O) for (const state of ["CA", "own"]) { const i = A.example(mode, { ...o, state }), q = run(i, 40), be = A.breakEven(i), v = A.verdict(i, q.gap[i.years], be), name = `${mode} ${state} ${JSON.stringify(o)}`;
+    for (const k of ["buy", "alt", "gap"]) for (const x of q[k]) assert.ok(Number.isFinite(x), name);
+    assert.ok(!/NaN|undefined|Infinity|null/.test(JSON.stringify([v.text, v.line, A.flips(i), A.ratesLine(i)]).replace(/:null/g, "")), name); }
+});
+
+test("'Your rates' are worked out from the visitor's income and state", () => {
+  const low = A.yourRates(A.example("live", { income: 60000 })), high = A.yourRates(A.example("live", { income: 900000 })), none = A.ratesLine(A.example("live", { state: "own", stateRate: 0 }));
+  assert.ok(high.fed > low.fed && high.gains > low.gains, JSON.stringify([low, high])); assert.doesNotMatch(none, /NaN/); assert.match(A.ratesLine(A.example("live")), /California/);
+});

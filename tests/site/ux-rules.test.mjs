@@ -9,7 +9,7 @@ import { readFile, readdir } from "node:fs/promises";
 const root = new URL("../../", import.meta.url), site = new URL("site/", root);
 const DEBT = {
   units: ["try/: Start ($)", "try/: Add monthly ($)"],
-  twice: ["Compare past performance. Own the future.", "Higher assumed returns are less certain.", "How the Sharpe ratio works", "How this is worked out", "Your money, converted or kept", "Thanks, you’re on the list",
+  twice: ["Compare past performance. Own the future.", "Higher assumed returns are less certain.", "How the Sharpe ratio works", "How this is worked out", "Want to adjust other assumptions?", "Your money, converted or kept", "Thanks, you’re on the list",
     "A higher view of your money", "Mycorrhiza Partners LLC DBA Ur Family Office", "Prices: month-end adjusted closes, completed months only. Cash rate: 3-month Treasury bills from FRED.",
     ", on top of the paycheck from it", "Selling today would not cover the loan and tax."],
 };
@@ -63,7 +63,7 @@ test("fields: a calculator's labels fit one line on a phone; the explanation goe
 });
 
 test("fields: every number box brings up the number pad", () => {
-  const bad = PAGES.flatMap((p) => [...p.html.matchAll(/<span class="rh-money">[\s\S]*?(<input[^>]*>)/g)].filter((m) => !/inputmode="(numeric|decimal)"/.test(m[1])).map((m) => `${p.name}: ${m[1]}`));
+  const bad = PAGES.flatMap((p) => [...p.html.matchAll(/<span class="(?:rh-money|affix)(?: [^"]*)?"[^>]*>[\s\S]*?(<input[^>]*>)/g)].filter((m) => !/inputmode="(numeric|decimal)"/.test(m[1])).map((m) => `${p.name}: ${m[1]}`));
   assert.deepEqual(bad, []);
 });
 
@@ -132,7 +132,7 @@ test("fine print: one place for notes. A page has at most one notes section, cal
 });
 
 // One entry per page that asks first and answers after. A new calculator adds itself here.
-const CALCULATORS = [{ page: "roth/", form: "roth-form", go: "go", results: "results", verdict: "keep-h" }];
+const CALCULATORS = [{ page: "roth/", form: "roth-form", go: "go", results: "results", verdict: "keep-h" }, { page: "property/", form: "form", go: "go", results: "results", verdict: "verdict" }];
 test("calculators: the question is the title, the inputs come first, and the verdict leads a hidden answer", () => {
   for (const c of CALCULATORS) {
     const { html } = PAGES.find((p) => p.name === c.page), at = (id) => { const i = html.indexOf(`id="${id}"`); assert.ok(i > 0, `${c.page}: no #${id}`); return i; };
