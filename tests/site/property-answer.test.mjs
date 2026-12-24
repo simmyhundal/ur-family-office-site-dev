@@ -48,5 +48,5 @@ test("the example loan rate follows home or rental; a typed rate stays", () => {
 test("the tax line shows the saving beyond the standard deduction", () => {
   assert.equal(A.taxLine(run(A.example("live")).first), "Income tax saved: about $20,000 in year one.");
   assert.equal(A.taxLine(run(A.example("live", { price: 200000, down: 200000, status: "mfj", state: "own", stateRate: 0 })).first), "Income tax saved: none in year one.");
-  assert.match(A.taxTip(A.example("live")), /\$16,600 for you/); assert.match(A.taxTip(A.example("live", { status: "mfj" })), /\$33,200 for you/);
+  assert.match(A.taxTip(A.example("live")), /a single person earning \$180,000.*\$16,600 federal for you; California/); assert.match(A.taxTip(A.example("live", { status: "mfj" })), /a married couple.*\$33,200 federal for you/);
 });

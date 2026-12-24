@@ -76,12 +76,12 @@ function errors() {
       if (p.fix != null) { const y = el("button", { type: "button", class: "link" }, `Use ${trim(p.fix)}%`); y.onclick = () => put(String(p.fix)); row.prepend(y); } n.append(row); }
     c.closest(".affix").after(n); c.setAttribute("aria-invalid", "true"); c.setAttribute("aria-describedby", "err-" + id); }
 }
-function segs(host, opts, val, set) { host.replaceChildren(...opts.map(([v, t]) => el("button", { type: "button", "data-v": v, "aria-pressed": String(v === val) }, t))); host.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of host.children) x.setAttribute("aria-pressed", String(x === b)); set(b.dataset.v); }; }
+function segs(host, opts, val, set) { host.replaceChildren(...opts.map(([v, t]) => el("button", { type: "button", "data-v": v, "aria-pressed": String(v === val) }, t))); host.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; for (const x of host.children) x.setAttribute("aria-pressed", String(x === b)); set(b.dataset.v); host.querySelector("[aria-pressed=true]")?.focus({ preventScroll: true }); }; }
 function box(id, unit, value) {
   const inp = el("input", { type: "text", id, inputmode: unit === "$" ? "numeric" : "decimal" }), sign = el("span", { class: unit === "$" ? "affix-pre" : "affix-suf", "aria-hidden": "true" }, unit); inp.value = value;
   return [inp, unit === "$" ? el("span", { class: "affix has-pre" }, sign, inp) : el("span", { class: "affix has-suf", style: `--sufw:${unit === "%" ? 34 : 24 + unit.length * 9}px` }, inp, sign)];
 }
-const head = (label, b) => el("span", { class: "lbl" }, label, " ", b);
+const head = (label, b) => (b.setAttribute("aria-label", `About: ${typeof label === "string" ? label : label.textContent}`), 0) || el("span", { class: "lbl" }, label, " ", b);
 
 function modeFields() {
   segs($("mode"), [["live", "Live in it"], ["rent", "Rent it out"]], S.mode, (v) => { if (v === S.mode) return; S.b.rate = A.rateOnSwitch(S.b.rate, S.rateTyped, v); S.mode = v; S.err.clear(); modeFields(); buildGroups(); changed(); }); fine();

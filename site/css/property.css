@@ -40,7 +40,7 @@ body.pinned { padding-bottom: 72px; }
 #results { margin-top: 32px; }
 .property .blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; } .property .effect.blur { filter: blur(4px); }
 .property .block { scroll-margin-top: 124px; outline: none; } .property .block + .block, .property .block + .stack { margin-top: 32px; }
-.property .block > h2 + p { margin: 10px 0 0; color: var(--ink-2); font-size: 1.05rem; } .property .block p { margin-bottom: 0; }
+.property .block > h2 + p, #taxsave { margin: 10px 0 0; color: var(--ink-2); font-size: 1.05rem; } #taxsave { margin-top: 6px; } .property .block p { margin-bottom: 0; }
 .property .exhibit { border-top: 2px solid var(--rule); padding-top: 14px; margin-top: 24px; } .property #chart-sub { margin: 0; }
 .property .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .property .star { color: var(--accent); font-weight: 650; text-decoration: none; padding: 0 .2em 0 .05em; position: relative; } .property .star::after { content: ""; position: absolute; inset: -.5em -.6em; min-height: 24px; } .property .star:hover { text-decoration: underline; }

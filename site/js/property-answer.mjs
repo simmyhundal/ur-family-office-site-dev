@@ -164,7 +164,7 @@ export function verdict(i, gap, be) {
 }
 /** What owning takes off the first year's income tax: only the part above what the household already deducts. */
 export const taxLine = (first) => { const saved = -first.tax; return saved >= 50 ? `Income tax saved: about ${big$(saved)} in year one.` : "Income tax saved: none in year one."; };
-export const taxTip = (i) => `Your income tax as a renter, minus your tax as an owner. Mortgage interest and property tax only help beyond the standard deduction, which everyone gets (${money(TABLES[FIRST_YEAR][i.status].std)} for you). Charity and other deductions can raise the saving; add them under Selling and tax.`;
+export const taxTip = (i) => `Your income tax as a renter, minus your tax as an owner, for ${i.status === "mfj" ? "a married couple" : "a single person"} earning ${money(i.income)}. Mortgage interest and property tax only help beyond the standard deduction, which everyone gets (${money(TABLES[FIRST_YEAR][i.status].std)} federal for you${isCA(i) ? "; California’s is lower, so you can save state tax even with no federal saving" : ""}). Charity and other deductions can raise the saving; add them under Selling and tax.`;
 /** The chart's title: who leads when, over the years drawn. A trailing * means "all other things being equal". */
 export function crossing(i, gaps) {
   const N = namesOf(i), last = gaps.length - 1, sw = []; for (let y = 2; y <= last; y++) if (gaps[y] > 0 !== gaps[y - 1] > 0) sw.push(y);
@@ -204,10 +204,12 @@ export const METHOD = [
   [rent, "Rent you collect is taxed after costs, interest and depreciation. Unused losses count when you sell."],
   [rent, `When you sell, past depreciation is taxed back at up to ${trim(R.recapture * 100)}% (called recapture).`],
   [rent, "A 1031 exchange lowers what the new property counts as having cost, so the old gain is taxed at the end."],
-  `Above ${$k(R.niitFrom.single)} of income (${$k(R.niitFrom.mfj)} married), the ${trim(R.niit * 100)}% net investment income tax is added.`,
+  `Above ${$k(R.niitFrom.single)} of income (${$k(R.niitFrom.mfj)} married), the ${trim(R.niit * 100)}% net investment income tax is added to investment gains and income.`,
   `Tax uses the ${FIRST_YEAR} federal tables. Your pay and the brackets both rise with inflation.`,
   [isCA, "California’s 2027 tax tables aren’t out yet, so this uses 2026’s. Its limit on itemized deductions is 2025’s, the latest published."],
-  "Checked against a second, independent calculation and public calculators, December 2026.",
+  "Checked against a second, independent calculation, December 2026.",
+  [rent, "Before tax, rental results match calculator.net."],
+  [live, "Some public calculators favor buying more than this one, partly because they count tax savings differently."],
 ];
 /** The rules with their sources, as in docs/property-model.md: [when, rule, where, link]. */
 export const SOURCES = [
