@@ -61,15 +61,14 @@ test("base_url: https only, always ends in a slash", async () => {
   assert.equal(baseUrl("javascript:alert(1)"), mergeConfig({}).base_url);
 });
 
-test("Teach is not in the top navigation; the instructor page stays reachable from the footer", async () => {
+test("Teach is not in the top navigation or the footer; the instructor page stays up (issue 1105)", async () => {
   const { NAV } = await import("../../site/js/config.mjs");
   assert.ok(!NAV.some(([k, label]) => k === "teach" || /teach/i.test(label)));
   for (const rel of PAGES) {
     const nav = (await read(rel)).match(/<nav class="main-nav"[\s\S]*?<\/nav>/)[0];
     assert.ok(!/teach/i.test(nav), `${rel || "home"}: Teach in the nav`);
   }
-  assert.match(await read(""), /<nav class="foot-col"[^>]*>[\s\S]*?href="teach\/">For instructors</);
-  assert.match(await read("try/"), /<nav class="foot-col"[^>]*>[\s\S]*?href="\.\.\/teach\/">For instructors</);
+  for (const rel of PAGES) assert.ok(!/foot-col[^\n]*teach\//.test(await read(rel)), `${rel || "home"}: For instructors in the footer`);
   assert.match(await read("teach/"), /<h1>For instructors<\/h1>/);
 });
 
@@ -99,16 +98,15 @@ test("Home shows the real Plus demo on a MacBook (not a phone) and links it as '
   assert.ok(!home.includes('href="signup/?plan=plus"'), "Home's Plus card opens the demo, not the purchase path (owner, 2026-11-27); the header has Get Plus");
 });
 
-test("Learn is not in the top navigation; the lessons stay reachable from the footer", async () => {
+test("Learn is not in the top navigation or the footer; the lessons stay up (issue 1105)", async () => {
   const { NAV } = await import("../../site/js/config.mjs");
   assert.ok(!NAV.some(([k, label]) => k === "learn" || /learn/i.test(label)));
   for (const rel of PAGES) {
     const nav = (await read(rel)).match(/<nav class="main-nav"[\s\S]*?<\/nav>/)[0];
     assert.ok(!/learn/i.test(nav), `${rel || "home"}: Learn in the nav`);
   }
-  assert.match(await read(""), /<nav class="foot-col"[^>]*>[\s\S]*?href="learn\/">Learn</);
-  assert.match(await read("try/"), /<nav class="foot-col"[^>]*>[\s\S]*?href="\.\.\/learn\/">Learn</);
-  assert.match(await read("learn/sharpe/"), /<nav class="foot-col"[^>]*>[\s\S]*?href="\.\.\/\.\.\/learn\/">Learn</);
+  for (const rel of PAGES) assert.ok(!/foot-col[^\n]*learn\//.test(await read(rel)), `${rel || "home"}: Learn in the footer`);
+  assert.match(await read("learn/"), /<h1>Learn<\/h1>/);
 });
 
 test("Plus is $67/year, tax included, with an 'Area 67' clearance tag that never reads as a code (issue 227)", async () => {
