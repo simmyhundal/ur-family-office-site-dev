@@ -163,9 +163,10 @@ let tips = null, later = 0;  // made once; their words follow the answer
 /** Redraws the answer. quick: the slider is moving, so the slower sections follow once it rests. */
 function render(quick) {
   const i = inputs(), N = A.namesOf(i), Q = run(i, S.xmax), y = i.years, gap = Q.gap[y], be = A.breakEven(i), v = A.verdict(i, gap, be);
-  tips ??= { be: named(infoTip("be", ""), "What did I enter?"), chart: infoTip("chart", "") };
+  tips ??= { be: named(infoTip("be", ""), "What did I enter?"), chart: infoTip("chart", ""), tax: named(infoTip("taxsaved", ""), "How is this worked out?") };
   tips.be[1].textContent = v.note; tips.chart[1].textContent = `Each point is a full sale that year: selling costs, the loan and tax are paid. Money not spent on the property goes into ${altOf(i).in}.`;
   $("verdict").replaceChildren(v.head.pre, el("span", { class: "key-figure" }, v.head.key), v.head.post); $("breakeven").replaceChildren(v.line, star(), ...tips.be);
+  $("taxsave").hidden = i.mode !== "live"; if (i.mode === "live") { tips.tax[1].textContent = A.taxTip(i); $("taxsave").replaceChildren(A.taxLine(Q.first) + " ", ...tips.tax); }
   const title = A.crossing(i, Q.gap); $("chart-h").replaceChildren(title.replace("*", ""), ...(title.endsWith("*") ? [star()] : []));
   $("chart-sub").replaceChildren("After tax, if sold that year ", ...tips.chart); $("xl-msg").textContent = ""; chart(Q, y, N);
   $("key").replaceChildren(...["buy", "alt"].map((k) => { const s = sv("svg", { viewBox: "0 0 26 8", "aria-hidden": "true" }); s.append(sv("line", { x1: 0, x2: 26, y1: 4, y2: 4, class: `ln ${k}` })); return el("li", {}, s, N[k]); }));

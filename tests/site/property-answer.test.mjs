@@ -44,3 +44,9 @@ test("the example loan rate follows home or rental; a typed rate stays", () => {
   assert.equal(A.rateOnSwitch("7.15", false, "rent"), A.EXAMPLE.rent.rate); assert.equal(A.rateOnSwitch("7.9", false, "live"), A.EXAMPLE.live.rate);
   assert.equal(A.rateOnSwitch("6.5", true, "rent"), "6.5"); assert.equal(A.rateOnSwitch("7.15", true, "rent"), "7.15"); assert.equal(A.rateOnSwitch("", false, "rent"), "");
 });
+
+test("the tax line shows the saving beyond the standard deduction", () => {
+  assert.equal(A.taxLine(run(A.example("live")).first), "Income tax saved: about $20,000 in year one.");
+  assert.equal(A.taxLine(run(A.example("live", { price: 200000, down: 200000, status: "mfj", state: "own", stateRate: 0 })).first), "Income tax saved: none in year one.");
+  assert.match(A.taxTip(A.example("live")), /\$16,600 for you/); assert.match(A.taxTip(A.example("live", { status: "mfj" })), /\$33,200 for you/);
+});

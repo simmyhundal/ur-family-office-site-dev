@@ -2,6 +2,7 @@
 // Both the page (property-ui.mjs) and the spreadsheet (property-excel.mjs) read from here, so a label or a rule is written once.
 import { run, gapAt, homeOf, rentUpOf, incomeTax, RULES, FIRST_YEAR } from "./property-model.mjs";
 import { money as plain } from "./util.mjs";
+import { TABLES } from "./roth-model.mjs";
 
 /* ---- numbers as words ---- */
 export const money = (v) => plain(v).replace("-", "−");
@@ -161,6 +162,9 @@ export function verdict(i, gap, be) {
   const note = [`You entered ${money(i.rent)}${be.kind === "at" && Math.abs(be.rent - i.rent) < 10 ? ", almost exactly the break-even" : ""}.`, ...(close ? [Math.abs(gap) < i.price * 0.01 ? "It’s a close call because the gap is small next to the price." : "It’s a close call because 1 point of home price growth a year would flip it."] : [])].join(" ");
   return { head, line, note, close, text: head.pre + head.key + head.post };
 }
+/** What owning takes off the first year's income tax: only the part above what the household already deducts. */
+export const taxLine = (first) => { const saved = -first.tax; return saved >= 50 ? `Income tax saved: about ${big$(saved)} in year one.` : "Income tax saved: none in year one."; };
+export const taxTip = (i) => `Your income tax as a renter, minus your tax as an owner. Mortgage interest and property tax only help beyond the standard deduction, which everyone gets (${money(TABLES[FIRST_YEAR][i.status].std)} for you). Charity and other deductions can raise the saving; add them under Selling and tax.`;
 /** The chart's title: who leads when, over the years drawn. A trailing * means "all other things being equal". */
 export function crossing(i, gaps) {
   const N = namesOf(i), last = gaps.length - 1, sw = []; for (let y = 2; y <= last; y++) if (gaps[y] > 0 !== gaps[y - 1] > 0) sw.push(y);
