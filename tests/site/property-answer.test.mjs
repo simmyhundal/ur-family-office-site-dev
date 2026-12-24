@@ -39,3 +39,8 @@ test("'Your rates' are worked out from the visitor's income and state", () => {
   const low = A.yourRates(A.example("live", { income: 60000 })), high = A.yourRates(A.example("live", { income: 900000 })), none = A.ratesLine(A.example("live", { state: "own", stateRate: 0 }));
   assert.ok(high.fed > low.fed && high.gains > low.gains, JSON.stringify([low, high])); assert.doesNotMatch(none, /NaN/); assert.match(A.ratesLine(A.example("live")), /California/);
 });
+
+test("the example loan rate follows home or rental; a typed rate stays", () => {
+  assert.equal(A.rateOnSwitch("7.15", false, "rent"), A.EXAMPLE.rent.rate); assert.equal(A.rateOnSwitch("7.9", false, "live"), A.EXAMPLE.live.rate);
+  assert.equal(A.rateOnSwitch("6.5", true, "rent"), "6.5"); assert.equal(A.rateOnSwitch("7.15", true, "rent"), "7.15"); assert.equal(A.rateOnSwitch("", false, "rent"), "");
+});

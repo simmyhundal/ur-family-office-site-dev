@@ -23,6 +23,8 @@ const isCA = (i) => i.state === "CA", caRent = (i) => isCA(i) && i.mode === "ren
 export const PTAX = { CA: 1.2, own: 1 }, ptaxOf = (i) => PTAX[i.state];
 
 /* ---- the main boxes ---- */
+/** Loans on rentals cost more, so the example rate follows the kind of purchase until someone types their own. */
+export const rateOnSwitch = (rate, typed, mode) => (rate && !typed ? EXAMPLE[mode].rate : rate);
 export const EXAMPLE = { live: { price: "1,200,000", down: "300,000", rate: "7.15", years: "10", rent: "4,800" }, rent: { price: "650,000", down: "195,000", rate: "7.9", years: "10", rent: "4,400" } };
 export const PLACES = [["CA", "California"], ["own", "Another state"]];
 export const RATE_TIP = { live: "The yearly interest on the mortgage. 7.15% was the average for a 30-year home loan in the week of December 17, 2026 (Freddie Mac).", rent: "The yearly interest on the mortgage. Homes averaged 7.15% in the week of December 17, 2026 (Freddie Mac). Rentals usually cost about 0.75 points more." };
@@ -200,7 +202,7 @@ export const METHOD = [
   [rent, "A 1031 exchange lowers what the new property counts as having cost, so the old gain is taxed at the end."],
   `Above ${$k(R.niitFrom.single)} of income (${$k(R.niitFrom.mfj)} married), the ${trim(R.niit * 100)}% net investment income tax is added.`,
   `Tax uses the ${FIRST_YEAR} federal tables. Your pay and the brackets both rise with inflation.`,
-  [isCA, "California’s 2027 tax tables aren’t out yet, so this uses 2026’s."],
+  [isCA, "California’s 2027 tax tables aren’t out yet, so this uses 2026’s. Its limit on itemized deductions is 2025’s, the latest published."],
   "Checked against a second, independent calculation and public calculators, December 2026.",
 ];
 /** The rules with their sources, as in docs/property-model.md: [when, rule, where, link]. */
@@ -221,6 +223,7 @@ export const sourcesFor = (i) => SOURCES.filter(([when]) => !when || when(i));
 /* >>> WHAT THIS LEAVES OUT: the model owner's list (2026-12-24) first, then what no model of this kind covers. Edit it here; the page and the spreadsheet both follow. <<< */
 export const LEFT_OUT = [
   [rent, "The 20% rental business deduction."],
+  [(i) => rent(i) && i.losses === "all", "The yearly limit on very large business losses, which can change the answer for real-estate professionals."],
   [isCA, "City transfer taxes. Add them to selling costs: San Francisco, Oakland, Berkeley, San Jose and Los Angeles charge extra."],
   [elsewhere, "City transfer taxes. Add them to selling costs."],
   [elsewhere, "State deductions outside California."],

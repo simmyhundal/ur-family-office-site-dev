@@ -84,9 +84,9 @@ function box(id, unit, value) {
 const head = (label, b) => el("span", { class: "lbl" }, label, " ", b);
 
 function modeFields() {
-  segs($("mode"), [["live", "Live in it"], ["rent", "Rent it out"]], S.mode, (v) => { if (v === S.mode) return; S.mode = v; S.err.clear(); modeFields(); buildGroups(); changed(); }); fine();
+  segs($("mode"), [["live", "Live in it"], ["rent", "Rent it out"]], S.mode, (v) => { if (v === S.mode) return; S.b.rate = A.rateOnSwitch(S.b.rate, S.rateTyped, v); S.mode = v; S.err.clear(); modeFields(); buildGroups(); changed(); }); fine();
   const put = (id, label, unit, val, ph, tip, set) => { const [b, t] = infoTip(id, tip), [inp, wrap] = box(id, unit, val); inp.placeholder = ph; $("f-" + id).replaceChildren(head(el("label", { for: id }, label), b), wrap, t); wire(inp, unit, set); };
-  put("rate", "Loan rate", "%", S.b.rate, EXAMPLE[S.mode].rate, A.RATE_TIP[S.mode], (v) => { S.b.rate = v; });
+  put("rate", "Loan rate", "%", S.b.rate, EXAMPLE[S.mode].rate, A.RATE_TIP[S.mode], (v) => { if (v !== S.b.rate) S.rateTyped = true; S.b.rate = v; });
   put("rent", A.RENT_LABEL[S.mode], "$", S.rent[S.mode], EXAMPLE[S.mode].rent, A.RENT_TIP[S.mode], (v) => { S.rent[S.mode] = v; });
   put("years", "Years you’d keep it", "years", S.b.years, EXAMPLE[S.mode].years, A.YEARS_TIP, (v) => { S.b.years = v; });
 }
@@ -270,7 +270,7 @@ function init() {
   const back = el("a", { href: "#answer", hidden: "" }, "Back to where you were"); $("same").append(A.SAME, " ", back); $("flip-h").append(star()); placeField();
   for (const k of ["price", "down"]) wire($(k), "$", (v) => { S.b[k] = v; });
   $("form").addEventListener("submit", (e) => e.preventDefault()); $("form").addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); show(); } });
-  $("example").onclick = () => { const { rent, ...b } = EXAMPLE[S.mode]; S.b = b; S.rent[S.mode] = rent; fill(); $("go").focus({ preventScroll: true }); };
+  $("example").onclick = () => { const { rent, ...b } = EXAMPLE[S.mode]; S.b = b; S.rateTyped = false; S.rent[S.mode] = rent; fill(); $("go").focus({ preventScroll: true }); };
   $("reset").onclick = () => { S.a = {}; S.err.clear(); buildGroups(); fine(); changed(); $("adjust").querySelector("summary").focus(); };
   $("go").onclick = show; $("xl").onclick = download;
   let from = null; document.addEventListener("click", (e) => { const a = e.target.closest(".star"); if (!a) return; e.preventDefault(); from = a; $("fine").open = true; back.hidden = false; $("same").scrollIntoView({ block: "center" }); $("same").focus({ preventScroll: true }); });
