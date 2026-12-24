@@ -9,7 +9,7 @@ import {NextSteps} from './NextSteps';
 import {Overview} from './Overview';
 import {Tax} from './Tax';
 import {COPY} from './copy';
-import {PeopleToggles,PeriodSelector,StatusMessage} from './ui/components';
+import {PeopleToggles,StatusMessage} from './ui/components';
 import {toggleOwner,ownIds,householdName} from './family-model';
 import {Family} from './Family';
 import {useDefinitions} from './ui/definitions';
@@ -21,10 +21,7 @@ declare global {interface Window {
   UFOBridge:{snapshot():Snapshot;benchmark(value:string):void;period(value:string):void;navigate(value:string):void;refresh?():void};
   UFOPilot:{ready():void;fail():void;select(mode:'legacy'|'react'):void};
 }}
-const filters=document.createElement('div');
-filters.className='plus-ui report-filters';
 function Pilot(){
-  const [comparison,setComparison]=useState<HTMLDivElement|null>(null);
   const [state,setState]=useState(()=>window.UFOBridge.snapshot());
   // One household selection for every tab.
   const review=document.documentElement.hasAttribute('data-family-review');
@@ -65,19 +62,14 @@ function Pilot(){
   const taxSupported=!multi||people.every(person=>own.includes(person.id)||!sel.on[person.id]);
   return <>
     {tip&&createPortal(tip,document.body)}
-    {review&&(!state.tab||state.tab==='main'||state.tab==='details')&&createPortal(
-      <div className="wr-overview"><div className="review-top">
-        {multi&&<PeopleToggles people={people} on={sel.on} onToggle={id=>setSel(s=>toggleOwner(s,id))}/>}
-        <PeriodSelector value={state.period} onChange={props.onPeriod}/>
-      </div></div>,filters)}
-    <Overview comparison={comparison} {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
+    <Overview {...props} explore={review?explore:undefined} firstView={!review} ready={!state.tab||state.tab==='main'}/>
     {family&&familyData&&createPortal(<Family data={familyData} names={(state.data as unknown as {planNames:{family:string;plus:string}}).planNames}/>,family)}
     {tax&&createPortal(<>
       {multi&&<div className="review-top"><PeopleToggles people={people} on={sel.on} onToggle={id=>setSel(s=>toggleOwner(s,id))}/></div>}
       {!taxSupported&&primary&&taxOwner?<StatusMessage kind="missing">
         {COPY.tax.scope(taxOwner)} <button type="button" className="review-link" onClick={()=>setSel({on:Object.fromEntries(people.map(p=>[p.id,own.includes(p.id)]))})}>{COPY.tax.switchTo(taxOwner)}</button>
       </StatusMessage>:<Tax key={visits.tax??0} owner={familyData?.couple?.label||primary?.sub} blank samplePreview={review&&!!(state.data as {demo?:unknown}).demo} data={taxData}/>}</>,tax)}
-    {details&&createPortal(<Details comparisonRef={setComparison} {...props} explore={review?explore:undefined}/>,details)}
+    {details&&createPortal(<Details {...props} explore={review?explore:undefined}/>,details)}
     {next&&createPortal(decisionPage
       ?<Decisions data={state.data} benchmark={state.benchmark} sel={sel} setSel={setSel} explore={explore}/>
       :<NextSteps sel={review?sel:undefined} scenario={choice} onReset={()=>setChoice(undefined)} key={visits.next??0} blank data={state.data}
@@ -87,6 +79,5 @@ function Pilot(){
 try{
   const node=document.getElementById('react-overview');
   if(!node)throw new Error('Missing Overview mount.');
-  (document.getElementById('tab-main')??node).before(filters);
   createRoot(node,{onUncaughtError:()=>window.UFOPilot.fail()}).render(<Pilot/>);
 }catch{window.UFOPilot.fail();}

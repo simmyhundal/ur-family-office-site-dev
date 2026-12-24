@@ -175,16 +175,6 @@ function lateYears() {
 
 function init() {
   $("roth-form").hidden = false;
-  document.dispatchEvent(new CustomEvent("roth-ready", {detail(fields) {
-    const status = fields.get("status");
-    if (!STATUSES.some(([v]) => v === status)) return;
-    for (const k of ["balance", "income"]) {
-      if (!/^[0-9]{1,12}$/.test(fields.get(k))) return;
-    }
-    A.status = status;
-    A.income = fields.get("income");
-    A.balance = fields.get("balance");
-  }}));
   const st = $("status");
   for (const [v, label] of STATUSES) st.append(el("button", { type: "button", "data-v": v, "aria-pressed": String(A.status === v) }, label));
   st.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; A.status = b.dataset.v; A.amount = null;
@@ -192,7 +182,7 @@ function init() {
     $("tip-income").textContent = incomeTip(A.status);  // the tip follows the filing status
     changed(); });
   for (const k of ["income", "balance", "lowincome", "gains", "basis", "k401"]) {
-    const i = $(k); if (A[k]) i.value = A[k]; i.placeholder = EXAMPLE[k] ?? "0";
+    const i = $(k); i.placeholder = EXAMPLE[k] ?? "0";
     i.addEventListener("input", () => {
       groupInput(i); A[k] = i.value;
       if (k === "income") lateHint();
@@ -205,7 +195,7 @@ function init() {
   $("go").addEventListener("click", show);
   $("go").addEventListener("mouseenter", () => { if (!ready()) hint(false); }); $("go").addEventListener("mouseleave", () => { if (!document.querySelector(".rh-missing")) $("go-hint").hidden = true; });
   $("roth-form").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); show(); } });
-  for (const [k, ph] of [["years", "20"], ["growth", "6"]]) { const i = $(k); if (A[k]) i.value = A[k]; i.placeholder = ph; i.addEventListener("input", () => { A[k] = i.value.replace(/[^\d.]/g, ""); i.value = A[k]; if (k === "years") lateYears(); changed(); }); }
+  for (const [k, ph] of [["years", "20"], ["growth", "6"]]) { const i = $(k); i.placeholder = ph; i.addEventListener("input", () => { A[k] = i.value.replace(/[^\d.]/g, ""); i.value = A[k]; if (k === "years") lateYears(); changed(); }); }
   for (const [k, text] of [["income", incomeTip(A.status)], ["low", LOW_TIP], ["lowincome", LATE_INCOME_TIP]]) { const [b, t] = infoTip(k, text); $(`${k}-tip`).append(b); $(`f-${k}`).append(t); }
   const low = $("low");
   for (const [v, label] of [["yes", "Yes"], ["no", "No"], ["unsure", "Not sure"]]) low.append(el("button", { type: "button", "data-v": v, "aria-pressed": String(A.low === v) }, label));

@@ -6,26 +6,6 @@ const list=(names:string[])=>names.length<3?names.join(' and '):names.slice(0,-1
 type Decade={name:string;from?:string;to?:string};
 const named=(rows:Decade[])=>rows.filter(r=>r.from&&r.to).map(r=>`${r.name}, ${year(r.from)}–${year(r.to)}`).join('; ');
 export const COPY={
- websiteRoth:{
-  privacy:'Link privacy',title:'Check a Roth conversion', question:'Fill in the website checker?',
-  fields:'Include filing status, income and traditional IRA balance. Review these estimates before calculating.',
-  private:'Only the numbers and filing status travel in the link, without names. The page clears them on arrival. Browser history or extensions may still see them.',
-  fill:'Open with my figures', blank:'Open a blank checker', cancel:'Cancel',
- },
- investments:{
-  title:(annual:boolean)=>annual?'Annualized return':'Period return',
-  byClass:'by asset class',compare:'What if we’d invested in an index?',
-  wealthBasis:'This comparison tracks total wealth, including cash. It excludes rent saved and forgone pay.',
-  gap:(value:number)=>Math.abs(value)<.00005?'0.00':(value>0?'+':'−')+(Math.abs(value)*100).toFixed(2),
-  explanation:(symbol:string)=>'Excess IRR is the economic return minus '+symbol+'’s return on the same dated cash flows, in percentage points.',
-  basis:'Economic returns include recorded rent saved and subtract forgone pay. Cash without interest history is excluded.',
-  partial:'Short holdings show period returns, marked *. A dash means the comparison is unavailable.',
-  excess:'Excess IRR',periodGap:'Excess return', accounts:'Account performance',cash:'Bank balances have no interest history.',
-  noReturn:'Insufficient history for a return.',missing:'Unavailable',
-  balance:'Balance',asset:'Asset class',rate:'Return',holding:'Holding',
-  year:'a year', period:'for the period',business:'Business opening value uses cost. Growth may include earlier years.',
- },
-
  sale:{
   equity:'Equity today',
   proceeds:(day:string|undefined,{proceeds,destination,deposit_date}:NonNullable<import('./family-model').FamilyAsset['sale']>)=>

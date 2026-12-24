@@ -147,12 +147,12 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const toggle=<SegmentedControl label="Looking back or ahead" options={[['back','Looking back'],['ahead','Looking ahead']]} value={mode} onChange={v=>onMode(v as 'back'|'ahead')}/>;
  // The Cash flow section (issue 494) is drawn into the page's one Fine print (`flowSlot`), from the same inputs as the results.
  let outcome:JSX=null;
- let basics:JSX=null,priced=true;
+ let basics:JSX=null,priced=true,homeProblem="";
  const layout=(outputs:JSX,assumptions?:JSX,wanted=shown,flow?:JSX,message=false)=>{
-  const payMissing=guided&&!sheltered&&!profile,priceMissing=guided&&!priced,ready=message||wanted&&!payMissing&&!priceMissing;
+  const payMissing=guided&&!sheltered&&!profile,priceMissing=guided&&(!priced||!!homeProblem),ready=message||wanted&&!payMissing&&!priceMissing;
   return <><Card className="ui-whatif" aria-labelledby="whatif-title">{guided&&outcome&&ready?<div className="review-outcome" aria-live="polite"><h2 id="whatif-title" ref={top0} tabIndex={-1}>{asset.name} · {asset.owner||"Household"} · {sheltered?COPY.decision.sheltered:'After tax'}</h2>{outcome}</div>:title}
   <InputsPanel heading={guided?COPY.decision.check:"Inputs"} level={3}>{toggle}{controls()}{!message&&basics}
-   {!ready&&<>{(payMissing||priceMissing)&&<p className="ui-caption" id="whatif-needs">{COPY.decision.needs(payMissing,priceMissing)}</p>}<button type="button" className="ui-panel-go" disabled={payMissing||priceMissing} aria-describedby={payMissing||priceMissing?'whatif-needs':undefined} onClick={show}>{COPY.decision.show}</button></>}
+   {!ready&&<>{(payMissing||priceMissing)&&<p className="ui-caption" id="whatif-needs">{homeProblem||COPY.decision.needs(payMissing,priceMissing)}</p>}<button type="button" className="ui-panel-go" disabled={payMissing||priceMissing} aria-describedby={payMissing||priceMissing?'whatif-needs':undefined} onClick={show}>{COPY.decision.show}</button></>}
    {guided&&assumptions?<Disclosure title={COPY.decision.adjust}>{assumptions}</Disclosure>:assumptions}</InputsPanel>
   <OutputsSection heading={guided?(mode==="ahead"?"Projected outcomes":"Historical comparison"):"Outputs"} level={3} ready={ready}>{outputs}</OutputsSection>
  </Card>{ready&&flow&&flowSlot?createPortal(flow,flowSlot):null}</>;};
@@ -185,13 +185,20 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const pctField=(text:string,v:number,set:(v:number)=>void,[min,max,step]:[number,number,number],tone:Tone,info?:JSX,name?:string,effect?:JSX)=><SliderField info={info} label={text} name={name} tone={tone} value={v*100} unit="%" min={min} max={max} step={step} onChange={x=>set(x/100)} effect={effect}/>;
  const RUN_COST_INFO=<Info title="Running costs a year">Property tax, insurance, repairs, management and HOA, as a share of the property’s value.</Info>;
  const top=Math.max(500000,Math.ceil(Math.max(0,cash)*4/100000)*100000),rentTop=(month:number)=>Math.max(5000,Math.ceil(month*3/1000)*1000);
+ if(guided&&live&&asset.kind==='account'){
+  homeProblem=cash<=0?'No proceeds remain after selling this account.':
+   price==null||price<=0||rent==null?'Enter the purchase price and monthly rent you would avoid.':
+   buyPrice>price+.01?'This model uses the entire account. Choose a smaller account or a higher purchase price.':
+   cash<=closingPaid?'Sale proceeds do not cover closing costs.':
+   resLoan>0&&rate==null?'Set the mortgage rate to compare borrowing costs.':'';
+ }
  priced=dest!==RES||startPrice!==0&&buyPrice>0&&Number.isFinite(buyPrice);
  const rateField=()=>pctField('Loan rate',res.rate,edit(setRate),[2,12,.125],'proposal',undefined,'Loan rate');
  const runField=()=>pctField('Running costs a year',res.runCost,edit(setResCost),[0,5,.1],'proposal',live?<Info title="Running costs a year">Property tax, insurance and upkeep, as a share of the home’s value. It is money you spend, not deducted as a rental’s would be; the property-tax part can lower your income tax, see Property tax a year.</Info>:RUN_COST_INFO,'Residential: running costs a year');
  const purchase=(priceEffect?:JSX)=><>
     <SliderField label="Purchase price" tone="proposal" prefix="$" step={10000} min={0} max={top} value={resPrice} onChange={edit(v=>{setPrice(v);setLoan(null);})} effect={priceEffect} info={<Info title="Purchase price">Cash down plus the loan. Change it and the loan follows; change the loan and the price follows.</Info>}/>
     <div className="ui-facts"><div><small>Cash down</small><b>{money(cash-closingPaid)}</b></div>{guided&&<div><small>Borrowed</small><b>{money(res.loan)}</b></div>}{closing>0&&<div><small>Closing costs<Info title="Closing costs paid">The closing-cost share of the price, paid out of the sale proceeds.</Info></small><b>{money(closingPaid)}</b></div>}</div>
-    {price!=null&&price*(1+closing)<cash&&<p className="ui-caption">All the cash goes into the {live?'home':'property'}, so this uses a price of {money(buyPrice)} and no loan.</p>}
+    {!homeProblem&&price!=null&&price*(1+closing)<cash&&<p className="ui-caption">All the cash goes into the {live?'home':'property'}, so this uses a price of {money(buyPrice)} and no loan.</p>}
     {!(keepingHome&&live)&&<SliderField label={live?'Rent you stop paying a month':'Rent a month'} name="Residential: rent a month" tone="proposal" prefix="$" step={100} min={0} max={rentTop(live?Math.max(rentMonth,3000):top*d.res.yield/12/3)} value={rentMonth} onChange={edit(setRent)} info={<Info title={live?'Rent you stop paying':'Residential rent'}>{live?'What you pay in rent now, a month. It is money you no longer spend, so it counts as a saving, not income: no tax on it. It rises by the yearly rent increase.':'Dollars a month before running costs, loan payments and tax. Starts at a typical yield on the purchase price until you set it.'}</Info>}/>}
    </>;
  const payFields=()=><RateFields previewBracket={!guided} id="whatif-pay" status={status} digits={pay} onStatus={edit(v=>{setStatus(v);setMarried(v==='mfj');setTax(t=>t?.state!=null?{state:t.state}:null);})} onDigits={edit(v=>{setPay(v);setTax(t=>t?.state!=null?{state:t.state}:null);})} onEnter={show}/>;

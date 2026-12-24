@@ -106,12 +106,6 @@ test('dev review opens the actual published page with the family selection intac
   const classes=data.family.views['par+sam+you'].windows['5y'].by_class;
   assert.equal(doc.querySelectorAll('.wr-bar').length,Object.keys(classes).length);
   assert.match(doc.querySelector('.wr-bar')!.textContent!,/Real estate/);
-  const first=doc.querySelector('.wr-bar')!;
-  const econ=classes.re.economic;
-  assert.equal(first.querySelector('strong')!.textContent,(econ.irr*100).toFixed(1)+'%');
-  const delta=(econ.irr-econ.bench.SPY)*100;
-  assert.equal(first.children[4].textContent,(delta<0?'−':'+')+Math.abs(delta).toFixed(2));
-  assert.equal(doc.querySelectorAll('.wr-bar')[3].children[4].textContent,'—');
   const notes=[...doc.querySelectorAll('.wr-row .ui-info')].map(b=>b.getAttribute('aria-description')).join(' ');
   assert.match(notes,/rent saved/);
   assert.match(notes,/forgone pay/);

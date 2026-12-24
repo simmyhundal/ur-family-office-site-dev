@@ -193,7 +193,7 @@ test('existing balances explain jumps in both charts and stay out of net additio
  const html=page('1y',withParts(p,s));
  assert.deepEqual(breakdowns(html).find(x=>x.label.includes('already yours'))?.lines,[15000]);
  assert.deepEqual(breakdowns(html).find(x=>x.label.includes('deposits'))?.lines,[100,50]);
- const review=renderToStaticMarkup(React.createElement(WealthReview,{w:{...one,value:s.value,sources:s},years:[]}));
+ const review=renderToStaticMarkup(React.createElement(WealthReview,{w:{...one,value:s.value,sources:s},years:[],compare:noop}));
  for(const out of [html,review])assert.match(out,/Already yours when added · \$15,000.*Jun.*excluded from deposits and gains/);
  assert.match(review,/Unchanged since/);
  assert.match(review,/Net additions <b>\$130/);
@@ -205,7 +205,7 @@ test('a withheld period names the account, and returns that stop early carry the
  const hand={label:'Typed 401(k)',kind:'account',no_opening:['1y'],windows:{'1y':null},values:[100]};
  const show=(win:object)=>renderToStaticMarkup(React.createElement(InvestmentsTab,{data:{schema_version:1,benchmark:'IDX',benchmarks:[['IDX','Index']],windows:[],entities:[hand],overview:{windows:{'1y':win}}} as never,benchmark:'IDX',period:'1y',onBenchmark:()=>{},onPeriod:()=>{},explore:()=>{}} as never));
  const late=show(w);
- assert.match(late,/Returns stop.*Jun 30, 2026/);assert.match(late,/because Old IRA has no newer balance/);assert.match(late,/entered by hand, with no balance/);
+ assert.match(late,/a year, to Jun 30, 2026/);assert.match(late,/because Old IRA has no newer balance/);assert.match(late,/entered by hand, with no balance/);
  const none=show({...w,irr:null,withheld:true,withheld_for:['Typed 401(k)']});
  assert.match(none,/Typed 401\(k\) has no reliable balance/);assert.doesNotMatch(none,/Investments earned|Returns stop/);
 });
@@ -229,7 +229,7 @@ test('money the activity does not explain is never shown as a gain',()=>{
  const s={opening:1000,deposits:100,withdrawals:0,gain:5050,value:6150,parts:[]};
  const w={...({start:'2025-12-14',end:'2026-12-14',annualized:true,irr:null,value:6150,months:['2025-12-14','2026-12-14'],values:[1000,6150],estimated:[true,true],benchmarks:{}}),sources:s,withheld:true,
   activity_gap:[{label:'Rollover IRA',between:[['2026-11-24','2026-12-14']]}]} as never;
- const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[]}));
+ const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:()=>{}}));
  assert.doesNotMatch(html,/5,050/);assert.match(html,/Recorded additions/);assert.match(html,/Rollover IRA: /);assert.doesNotMatch(html,/still shows the return/);
 });
 
@@ -239,19 +239,19 @@ test('an account older than its download says so and claims no gain',async()=>{
  assert.match(note,/Old IRA starts on Mar 5, 2024/);assert.match(note,/Check my numbers/);assert.doesNotMatch(note,/“All” still shows/);
 });
 
-test('wealth, comparison and investments omit routine dates and name stale exclusions',()=>{
+test('wealth, comparison and investments date the selected window and name stale exclusions',()=>{
  const w={...one,sources,current:{end:one.end,sources},excluded_stale:['Older savings']};
  const overview={...data.overview,windows:{'1y':w}};
  const account=(label:string,open_source:string)=>({label,kind:'account',windows:{'1y':{value:100,irr:.1,actual_start:one.start,thru:one.end,open_source}}});
  const entities=[account('First','statement'),account('Second','rebuilt'),{label:'New',kind:'account',as_of:'2026-12-12',windows:{'1y':null},window_reasons:{'1y':'History begins too late.'}}];
  const investments=renderToStaticMarkup(React.createElement(InvestmentsTab,{data:{...data,entities,overview},benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop} as never));
- const wealth=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[]}));
+ const wealth=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:noop}));
  for(const html of [wealth,page('1y',{overview}),investments]){
-  assert.doesNotMatch(html,/As of Nov 14, 2026/);
+  assert.match(html,/As of Nov 14, 2026/);
   assert.match(html,/balances are out of date: Older savings/);
   assert.doesNotMatch(html,/Returns stop/);
  }
- assert.doesNotMatch(investments,/Return covers Nov 14, 2025 to Nov 14, 2026/);
+ assert.match(investments,/Return covers Nov 14, 2025 to Nov 14, 2026/);
  assert.match(investments,/Starting value from a statement/);
  assert.match(investments,/Starting value rebuilt from holdings and prices/);
  assert.match(investments,/History begins too late.*As of Dec 12, 2026/);

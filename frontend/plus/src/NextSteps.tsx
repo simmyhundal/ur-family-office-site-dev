@@ -14,7 +14,7 @@ import {money,percent,ratio,formatDate} from './ui/format';
 import {FUND_NAMES,PRO_FEATURES,SHELVED,SHELVED_FEATURES,title,portfolios,defaultPortfolio,draftTrades,rollingSharpe,swappedHousehold,monthlyReturns,commonMonths,riskRow,type NextData,type NextPayload,type Mix,type Account,type Row} from './next-model';
 export type {NextData} from './next-model';
 
-const WRAPPER:Record<string,string>={taxable:'Taxable',roth_ira:'Roth IRA',traditional_ira:'Traditional IRA',hsa:'HSA','401k':'401(k)'};
+const WRAPPER:Record<string,string>={taxable:'Taxable',roth_ira:'Roth IRA',traditional_ira:'Traditional IRA',hsa:'HSA','401k':'401(k)','529':'529'};
 const tradeName=(s:string)=>FUND_NAMES[s]??s;
 
 /** The choice itself: portfolio and accounts. Nothing is pre-filled; it lives inside the gate's picker. */

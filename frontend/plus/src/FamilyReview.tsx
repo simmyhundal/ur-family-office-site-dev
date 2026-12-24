@@ -85,15 +85,19 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
  const market=marketFor(data,benchmark),assets=reviewAssets(data,sel);
  const [group,setGroup]=useState(''),[id,setId]=useState(''),[choice,setChoice]=useState('');
  const eligible=(key:string)=>assets.filter(a=>key==='liquid'?a.kind==='account'&&!a.buy:a.buy||!['cash','account'].includes(a.kind));
+ const fam=familyOf(data);
+ const unavailable=(data.nextSteps?.accounts??[]).filter(a=>
+  (!fam||!sel||accountShown(fam,sel.on,a.label))&&!accountMatch(data,a.label));
  const items=eligible(group),asset=items.find(a=>a.id===id)??items[0];
  const owner=familyOf(data)&&householdName(familyOf(data)!);
  const options=asset?.buy?[{value:HOME,label:'Rent or buy a home'}]:[
   ...(market?[{value:market.key,label:'Invest in '+Object.keys(market.weights)[0]}]:[]),
   ...(!asset?.sheltered&&!asset?.growth.startsWith('stock:')&&asset?.kind!=='business'?[{value:RES,label:'Buy a rental property'}]:[]),
+  ...(asset?.kind==='account'&&!asset.sheltered&&!asset.growth.startsWith('stock:')?[{value:HOME,label:'Buy a primary home'}]:[]),
  ];
  const dest=options.find(o=>o.value===choice)?.value??options[0]?.value;
  const available=startingPoints.filter(x=>eligible(x.key).length);
- const fam=familyOf(data),toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
+ const toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  return <CardStack><PageHeader title="Decisions"/>
  {fam&&sel&&setSel&&fam.people.length>1&&<div className="review-top"><PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/></div>}
  <Card className="family-review review-decisions">
@@ -103,6 +107,9 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
     <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={x.icon}/></svg>
     <strong>{x.title}</strong><span>{x.example}</span>
    </button>)}</div>:<p>No scenarios for this selection. Add someone above.</p>}
+  {(!group||group==='liquid')&&unavailable.length>0&&<p className="ui-caption">
+   Unavailable for comparison: {unavailable.map(a=>a.label).join(', ')}. Check account type, return history and cost basis for taxable holdings.
+  </p>}
   {group&&asset&&<div className="review-config">
    <SelectField label={group==='liquid'?'Investment account':'Starting asset'} value={asset.id} onChange={v=>{setId(v);setChoice('');}}
      options={items.map(a=>({value:a.id,label:[a.name,a.owner&&a.owner!=='You'?a.owner:owner].filter(Boolean).join(' · ')}))}/>

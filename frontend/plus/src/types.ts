@@ -10,16 +10,14 @@ export type Benchmark = {
 export type SourcePart = {label:string;owned_on?:string;already_owned?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number};
 export type Sources = {already_owned?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number;parts?:SourcePart[]};
 
-export type Economic = {irr?:number|null;bench?:Record<string,number>;annualized?:boolean;start?:string};
 export type OverviewWindow = {
-  economic?: Economic;
   excluded_stale?: string[];
   /** The latest balances, when returns stop earlier; `waiting_for` names the accounts with nothing newer. */
   current?: {end:string;sources:Sources;waiting_for?:string[]};
   sources?: Sources;
   /** Indices refer to this window's sources.parts in the same order. */
-  by_class?: Partial<Record<import('./family-model').Kind,{start?:string;annualized?:boolean;opening:number;value:number;irr:number|null;parts:number[];economic?:Economic;economic_parts?:Economic[];opening_at_cost?:boolean;prior_labor?:number;economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;
-  start: string; actual_start?:string; end: string; annualized: boolean; irr: number | null; value: number;
+  by_class?: Partial<Record<import('./family-model').Kind,{start?:string;annualized?:boolean;opening:number;value:number;irr:number|null;parts:number[];opening_at_cost?:boolean;prior_labor?:number;economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;
+  start: string; end: string; annualized: boolean; irr: number | null; value: number;
   /** Too much of the money has no trustworthy value near the start, so no return is claimed. */
   withheld?: boolean;
   /** The accounts without that value. */

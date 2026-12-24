@@ -217,3 +217,17 @@ export function buildChecklist(lots:LossLot[],year:number):Checklist{
  const items=groups.flatMap(g=>g.items);
  return {deadline,holdThroughDeadline:plus30(deadline),groups,stops:[...stops.values()].sort((a,b)=>a.account.localeCompare(b.account)||a.symbol.localeCompare(b.symbol)),loss:items.reduce((t,x)=>t+x.loss,0),lateCount:items.filter(x=>!x.inTime).length};
 }
+
+// This subtotal is for the current-year chart only. Other tools need complete income.
+export function partialIncome(i?:Investment){
+ if(!i||incomeOf(i))return null;
+ const labels={shortTerm:'short-term gains',longTerm:'long-term gains',ordinaryDividends:'ordinary dividends',qualifiedDividends:'qualified dividends'};
+ const keys=Object.keys(labels) as (keyof typeof labels)[];
+ const missing=keys.filter(k=>i[k]==null).map(k=>labels[k]);
+ const sales=i.realized;
+ const observed=sales&&sales.count>0&&(!i.asof||String(sales.year)===i.asof.slice(0,4))?sales:null;
+ if(missing.length===keys.length&&!observed)return null;
+ const subset={...i,shortTerm:i.shortTerm??observed?.shortTerm??0,longTerm:i.longTerm??observed?.longTerm??0,
+  ordinaryDividends:i.ordinaryDividends??0,qualifiedDividends:i.qualifiedDividends??0};
+ return {income:incomeOf(subset)!,missing,omitted:observed?.leftOut??0};
+}

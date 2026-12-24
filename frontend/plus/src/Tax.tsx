@@ -1,5 +1,5 @@
 import {DollarPlot,Insight} from './ui/Evidence';
-import {WebsiteRoth} from './WebsiteRoth';
+import {RothCheck} from './Roth';
 // Tax tab (layout mock v5, docs/mocks/tax-tab-v5.html): a rate picker first, then what depends on it. Information, not tax advice.
 // Read-only: nothing is sold or proposed. A figure the exports cannot give is shown as not available, never guessed.
 import {useMemo,useState} from 'react';
@@ -9,7 +9,7 @@ import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure}
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {COPY} from './copy';
-import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,
+import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,
  saleTaxEstimate,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
@@ -49,9 +49,14 @@ const NotAvailable=({label,children}:{label:string;children:string})=><Card data
 // ---- Exhibits ----
 function TaxThisYear({r,inv,investment}:{r:Rate;inv:Income;investment?:Investment}){
  const c=useMemo(()=>compute(r,inv),[r,inv]),[ref,w]=useWidth(),B=c.base,yr=yearOf(investment);
+ const partial=partialIncome(investment);
  const alt=c.sources.map(s=>`${s.name}: ${s.sub}, ${dollars(s.tax)} tax`).join('. ')+`. Before surtax ${dollars(B.regularTax)}.`;
  return <Card data-label="Tax this year">
-  <Takeaway>{`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
+  <Takeaway>{partial?<>Estimated tax on recorded income only {dollars(c.total)}<a href="#tax-coverage" aria-label="Missing tax information" onClick={e=>{
+   const note=e.currentTarget.closest('.tax2')?.querySelector<HTMLElement>('#tax-coverage');
+   const details=note?.closest('details');
+   if(note&&details){e.preventDefault();details.open=true;note.focus();}
+  }}>*</a></>:`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
   <p className="ui-caption">{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
   {inv.shortTerm>=0&&inv.longTerm>=0&&<div className="sk">
    <div className="sk-wide" ref={ref} role="img" aria-label={alt}><SankeyWide c={c} width={w}/></div>
@@ -206,8 +211,10 @@ function Where({t}:{t:TaxData['whereTaxesApply']}){
 
 function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
  const i=data.investment,span=i?.from&&i.asof?`${formatDate(i.from,'day')} to ${formatDate(i.asof,'day')}`:'this year';
+ const partial=partialIncome(i);
  const pos=data.gains.accounts.find(a=>a.asof)?.asof;
  return <Disclosure variant="card" title="Fine print"><ul>
+  {partial&&<li id="tax-coverage" tabIndex={-1}>* Missing or incomplete: {partial.missing.join(', ')}. {partial.omitted>0&&`${partial.omitted} sales omitted. `}The full estimate may rise with additional income or fall with losses. Check your broker’s realized gains and dividend breakdown.</li>}
   <li><b>Tax this year</b><ul>
    {r&&<li>{`Federal tax only. From your filing status and pay (${statusWords(r.status)}, about ${dollars(r.pay)}), less the 2026 standard deduction (${dollars(STD[r.status])}). This year's investment income is added on top: short-term gains and ordinary dividends at ordinary rates; long-term gains and qualified dividends at 0%, 15% or 20%, by the band they land in.`}</li>}
    <li>{`From this year's sales and payouts in your taxable accounts, ${span}.`}</li>
@@ -248,9 +255,10 @@ export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax 
  const pay=digits?+digits:null,ok=!!status&&pay!=null,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);
  const confirm=()=>{if(!ok)return;const x={status:status!,pay:pay!};setRate(x);setEditing(false);};
  const why=data.investment?.status||'This year’s sales and dividends are not in your exports.';
+ const chartIncome=inv??partialIncome(data.investment)?.income;
  const exhibits=(r:Rate)=><>
-  {inv?<TaxThisYear r={r} inv={inv} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
-  <WebsiteRoth rate={r} accounts={data.roth?.accounts??[]}/>
+  {chartIncome?<TaxThisYear r={r} inv={chartIncome} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
+  {data.roth&&<RothCheck key={r.status+":"+r.pay} data={data.roth} rate={r} inv={inv}/> }
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   <LossComparison r={r} inv={inv} investment={data.investment}/>
   <SellAll r={r} inv={inv} data={data}/>
