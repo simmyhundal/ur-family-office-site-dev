@@ -40,7 +40,7 @@ body.pinned { padding-bottom: 72px; }
 #results { margin-top: 32px; }
 .property .blur { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; } .property .effect.blur { filter: blur(4px); }
 .property .block { scroll-margin-top: 124px; outline: none; } .property .block + .block, .property .block + .stack { margin-top: 32px; }
-.property .block > h2 + p, #taxsave { margin: 10px 0 0; color: var(--ink-2); font-size: 1.05rem; } #taxsave { margin-top: 6px; } .property .block p { margin-bottom: 0; }
+.property .block > h2 + p { margin: 10px 0 0; color: var(--ink-2); font-size: 1.05rem; } .property .block p { margin-bottom: 0; }
 .property .exhibit { border-top: 2px solid var(--rule); padding-top: 14px; margin-top: 24px; } .property #chart-sub { margin: 0; }
 .property .dl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; }
 .property .star { color: var(--accent); font-weight: 650; text-decoration: none; padding: 0 .2em 0 .05em; position: relative; } .property .star::after { content: ""; position: absolute; inset: -.5em -.6em; min-height: 24px; } .property .star:hover { text-decoration: underline; }
@@ -49,7 +49,7 @@ body.pinned { padding-bottom: 72px; }
 .property .chart { margin-top: 8px; }
 .property .chart .zero { stroke: var(--ink-3); } .property .chart .tick { fill: var(--ink-2); font-size: 12px; } .property .chart .at { stroke: var(--ink-3); stroke-dasharray: 2 3; }
 .property .ln { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .property .ln.buy { stroke: var(--proposal); } .property .ln.alt { stroke: var(--bench); stroke-dasharray: 7 5; stroke-linecap: butt; }
-.property .drop { stroke-width: 2.5; stroke-dasharray: 4 3; } .property .drop.buy { stroke: var(--proposal); } .property .drop.alt { stroke: var(--bench); } .property .event { fill: var(--ink-2); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
+.property .drop { stroke-width: 3; stroke-dasharray: 5 5; } .property .drop.buy { stroke: var(--proposal); } .property .drop.alt { stroke: var(--bench); } .property .event { fill: var(--ink-2); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 7px; stroke-linejoin: round; }
 .property .dot.buy { fill: var(--proposal); } .property .dot.alt { fill: var(--bench); }
 .property .val { font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; } .property .val.buy { fill: var(--proposal); } .property .val.alt { fill: var(--bench); }
 .property .key { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-sm); } .property .key li > span { display: block; padding-left: 34px; } .property .key svg { width: 26px; height: 8px; margin-right: 8px; vertical-align: 2px; }

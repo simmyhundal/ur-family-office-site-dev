@@ -163,15 +163,14 @@ let tips = null, later = 0;  // made once; their words follow the answer
 /** Redraws the answer. quick: the slider is moving, so the slower sections follow once it rests. */
 function render(quick) {
   const i = inputs(), N = A.namesOf(i), Q = run(i, S.xmax), y = i.years, gap = Q.gap[y], be = A.breakEven(i), v = A.verdict(i, gap, be);
-  tips ??= { be: named(infoTip("be", ""), "What did I enter?"), chart: infoTip("chart", ""), tax: named(infoTip("taxsaved", ""), "How is this worked out?") };
-  tips.be[1].textContent = v.note; tips.chart[1].textContent = A.chartTip(i);
+  tips ??= { be: named(infoTip("be", ""), "What did I enter?") };
+  tips.be[1].textContent = v.note + (i.mode === "live" ? " " + A.taxLine(Q.first) : "");
   $("verdict").replaceChildren(v.head.pre, el("span", { class: "key-figure" }, v.head.key), v.head.post); $("breakeven").replaceChildren(v.line, star(), ...tips.be);
-  $("taxsave").hidden = i.mode !== "live"; if (i.mode === "live") { tips.tax[1].textContent = A.taxTip(i); $("taxsave").replaceChildren(A.taxLine(Q.first) + " ", ...tips.tax); }
   const E = A.events(Q, y), title = A.crossing(i, Q.gap); $("chart-h").textContent = A.chartTitle(i, E, y); $("lead").replaceChildren(title.replace("*", ""), ...(title.endsWith("*") ? [star()] : []));
-  $("chart-sub").replaceChildren("Each drop is costs and tax ", ...tips.chart); $("xl-msg").textContent = ""; chart(Q, y, N, E);
+  $("xl-msg").textContent = ""; chart(Q, y, N, E);
   $("key").replaceChildren(...["buy", "alt"].map((k) => { const s = sv("svg", { viewBox: "0 0 26 8", "aria-hidden": "true" }); s.append(sv("line", { x1: 0, x2: 26, y1: 4, y2: 4, class: `ln ${k}` })); return el("li", {}, s, N[k], el("span", { class: "muted" }, A.saleWords(E.sale[k]))); }));
   const st = $("stay"); st.max = S.xmax; st.value = y; st.setAttribute("aria-valuetext", plural(y)); $("stay-v").textContent = plural(y);
-  const rest = () => { flipTable(i, gap, N); effects(i, gap); monthly(i, Q); grid(i, gap, N); stress(i, gap, N); sums(i, Q, y, N); };
+  const rest = () => { fine(); flipTable(i, gap, N); effects(i, gap); monthly(i, Q); grid(i, gap, N); stress(i, gap, N); sums(i, Q, y, N); };
   clearTimeout(later); if (quick) later = setTimeout(rest, 140); else rest();
 }
 const BASIC = { price: { t: "Price", u: "$" }, down: { t: "Cash down", u: "$" }, rate: { t: "Loan rate", u: "%" }, state: { t: "State" } };
@@ -190,11 +189,13 @@ function chart(Q, year, N, E) {
   const X = (x) => m.l + (x / n) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - y0) / (y1 - y0)) * (H - m.t - m.b), s = sv("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
   for (let k = 0; k <= Math.round((y1 - y0) / step); k++) { const v = y0 + k * step, zero = Math.abs(v) < step / 1e6; s.append(sv("line", { class: zero ? "zero" : "grid", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }), sv("text", { class: "tick", x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, zero ? "$0" : short$(v))); }
   const xs = [5, 10, 20].find((q) => X(q) - X(0) >= 72) || 20; for (let x = 0; x <= n; x += xs) s.append(sv("text", { class: "tick", x: X(x), y: H - 6, "text-anchor": x === 0 ? "start" : x === n ? "end" : "middle" }, x === 0 ? "Today" : `Year ${x}`));
-  s.append(sv("line", { class: "at", x1: X(year), x2: X(year), y1: m.t, y2: H - m.b }));
-  const off = { buy: -4, alt: 4 }, drop = (k, x, from, to) => { if (Math.abs(Y(from) - Y(to)) >= 1) s.append(sv("line", { class: `drop ${k}`, x1: x, x2: x, y1: Y(from), y2: Y(to) })); };
-  for (const k of ["alt", "buy"]) { const at = X(year) + off[k]; // side by side at the sale, so one drop never hides the other
-    s.append(sv("polyline", { class: `ln ${k}`, points: E.held[k].slice(0, year + 1).map((v, x) => `${(X(x) + (off[k] * x) / year).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") }));
-    drop(k, X(0), E.start, E.held[k][0]); drop(k, at, E.held[k][year], Q[k][year]); s.append(sv("circle", { class: `dot ${k}`, cx: at, cy: Y(Q[k][year]), r: 5 })); }
+  s.append(sv("line", { class: "at", x1: X(year), x2: X(year), y1: Y(Math.min(Q.buy[year], Q.alt[year])), y2: H - m.b }));  // from the lower dot down to the slider
+  // both drops sit on the same year; their dashes take turns, so where they overlap both colours show
+  const drop = (k, x, from, to) => { const a = Math.min(Y(from), Y(to)), b = Math.max(Y(from), Y(to)); if (b - a >= 1) s.append(sv("line", { class: `drop ${k}`, x1: x, x2: x, y1: a, y2: b, "stroke-dashoffset": (a % 10) + (k === "alt" ? 5 : 0) })); };
+  for (const k of ["alt", "buy"]) { const at = X(year);
+    s.append(sv("polyline", { class: `ln ${k}`, points: E.held[k].slice(0, year + 1).map((v, x) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") }));
+    drop(k, X(0), E.start, E.held[k][0]); drop(k, at, E.held[k][year], Q[k][year]); }
+  for (const k of ["alt", "buy"]) s.append(sv("circle", { class: `dot ${k}`, cx: X(year), cy: Y(Q[k][year]), r: 5 }));
   const lab = ["buy", "alt"].map((k) => ({ k, v: Q[k][year], y: Y(Q[k][year]) + 5 })).sort((a, b) => a.y - b.y), gapY = 18 - (lab[1].y - lab[0].y); if (gapY > 0) { lab[0].y -= gapY / 2; lab[1].y += gapY / 2; }
   for (const l of lab) s.append(sv("text", { class: `val ${l.k}`, x: X(year) + 13, y: Math.min(H - m.b - 4, l.y) }, short$(l.v)));
   // the first drop's words sit under both lines, or above them when there is no room below
@@ -258,7 +259,7 @@ function goTo(id) {
 }
 function fine() {
   const i = inputs(), li = (x) => el("li", {}, x); $("advice").textContent = A.ADVICE;
-  $("method").replaceChildren(...A.linesFor(A.METHOD, i).map(li)); $("missing").replaceChildren(...A.linesFor(A.LEFT_OUT, i).map(li));
+  $("method").replaceChildren(...[...A.linesFor(A.METHOD, i), A.chartTip(i), ...(i.mode === "live" ? [A.taxTip(i)] : [])].map(li)); $("missing").replaceChildren(...A.linesFor(A.LEFT_OUT, i).map(li));
   $("sources").replaceChildren(...A.sourcesFor(i).map(([, rule, who, href]) => el("li", {}, `${rule}: `, el("a", { href, rel: "noopener" }, who))));
 }
 
