@@ -50,3 +50,16 @@ test("the tax line shows the saving beyond the standard deduction", () => {
   assert.equal(A.taxLine(run(A.example("live", { price: 200000, down: 200000, status: "mfj", state: "own", stateRate: 0 })).first), "Income tax saved: none in year one.");
   assert.match(A.taxTip(A.example("live")), /a single person earning \$180,000.*\$16,600 federal for you; California/); assert.match(A.taxTip(A.example("live", { status: "mfj" })), /a married couple.*\$33,200 federal for you/);
 });
+
+test("the chart's drops add up: day one, and the sale on both sides", () => {
+  const cases = [A.example("live"), A.example("live", { status: "mfj", years: 5 }), A.example("live", { source: "invest", gain: 40 }), A.example("rent"), A.example("rent", { state: "own", source: "exchange", deferred: 100000 })];
+  for (const i of cases) { const Q = run(i), y = i.years, E = A.events(Q, y);
+    for (const k of ["buy", "alt"]) {
+      assert.ok(Math.abs(E.start - E.day1[k].cost - E.day1[k].tax - E.held[k][0]) < 0.01, `${k} day one`);
+      assert.ok(Math.abs(E.held[k][y] - E.sale[k].cost - E.sale[k].tax - Q[k][y]) < 0.01, `${k} sale`); } }
+  const inv = A.events(run(cases[2]), 10), ex = A.events(run(cases[4]), 10); assert.ok(inv.day1.buy.tax > 1000 && Math.abs(inv.day1.alt.tax) < 0.01); assert.ok(ex.day1.alt.tax > 1000 && Math.abs(ex.day1.buy.tax) < 0.01);
+});
+test("a home gain under the exclusion is not taxed after 2 years, and is before", () => {
+  const i = (years) => A.example("live", { price: 400000, down: 400000, rate: 0, home: 12, sell: 0, closing: 0, years, state: "own", stateRate: 0 }), tax = (y) => A.events(run(i(y)), y).sale.buy.tax;
+  assert.ok(tax(1) > 1000); const held = run(i(2)), pot = held.rows[2].pot; assert.ok(pot > 0 || tax(2) < 0.01); assert.ok(tax(2) < tax(1));
+});

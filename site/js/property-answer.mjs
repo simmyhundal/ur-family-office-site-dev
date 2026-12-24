@@ -165,7 +165,22 @@ export function verdict(i, gap, be) {
 /** What owning takes off the first year's income tax: only the part above what the household already deducts. */
 export const taxLine = (first) => { const saved = -first.tax; return saved >= 50 ? `Income tax saved: about ${big$(saved)} in year one.` : "Income tax saved: none in year one."; };
 export const taxTip = (i) => `Your income tax as a renter, minus your tax as an owner, for ${i.status === "mfj" ? "a married couple" : "a single person"} earning ${money(i.income)}. Mortgage interest and property tax only help beyond the standard deduction, which everyone gets (${money(TABLES[FIRST_YEAR][i.status].std)} federal for you${isCA(i) ? "; California’s is lower, so you can save state tax even with no federal saving" : ""}). Charity and other deductions can raise the saving; add them under Selling and tax.`;
-/** The chart's title: who leads when, over the years drawn. A trailing * means "all other things being equal". */
+/** What each side holds before anything is sold, and what buying (day one) and selling (year y) take out of it: the chart's drops. */
+export function events(Q, y) {
+  const r = Q.rows[y], r0 = Q.rows[0], held = { buy: Q.rows.map((x) => x.val - x.bal + x.pot), alt: Q.rows.map((x) => x.altPotEnd) };
+  return { held, start: Q.start,
+    day1: { buy: { cost: Q.cash0 - held.buy[0], tax: Q.start - Q.cash0 }, alt: { cost: 0, tax: Q.start - r0.altPotEnd } },
+    sale: { buy: { cost: r.cost, tax: r.tax_ }, alt: { cost: 0, tax: r.altTax } } };
+}
+const took = (e) => e.cost + e.tax;
+export const chartTitle = (i, E, y) => `Selling in year ${y} takes ${big$(took(E.sale.buy))} from the ${i.mode === "live" ? "home" : "rental"}, ${took(E.sale.alt) < 50 ? "nothing" : big$(took(E.sale.alt))} from the investments`;
+const taxPart = (t) => (t >= 50 ? `${short$(t)} tax` : t <= -50 ? `${short$(-t)} tax back` : "no tax");
+/** The words beside each line's name: what its drop at the sale is made of. */
+export const saleWords = (e) => `At sale: ${e.cost >= 50 ? `${short$(e.cost)} costs, ` : ""}${taxPart(e.tax)}`;
+/** The label at the first drop. */
+export const dayOneWords = (E) => { const b = E.day1.buy, a = E.day1.alt; return [...(took(b) >= 50 ? [`Buying costs${b.tax >= 50 ? " and tax" : ""}: ${short$(took(b))}`] : []), ...(a.tax >= 50 ? [`Tax if not exchanged: ${short$(a.tax)}`] : [])]; };
+export const chartTip = (i) => `The lines are what each side holds: ${i.mode === "live" ? "the home" : "the rental"} less the loan, or the investments. The first drop is closing, ${i.mode === "live" ? "moving and " : ""}fixing up, plus tax on anything sold to pay for it. The last drop is selling costs and tax.${i.mode === "live" ? ` After 2 years in a home, the first ${$k(R.exclusion[i.status])} of gain isn’t taxed.` : " It includes tax on past depreciation."}`;
+/** The line under the slider: who leads when, over the years drawn. A trailing * means "all other things being equal". */
 export function crossing(i, gaps) {
   const N = namesOf(i), last = gaps.length - 1, sw = []; for (let y = 2; y <= last; y++) if (gaps[y] > 0 !== gaps[y - 1] > 0) sw.push(y);
   const who = (g) => (g > 0 ? "Buying" : N.altDoes);
@@ -197,7 +212,7 @@ export const CALIFORNIA = [
 export const METHOD = [
   "Both sides spend the same money. Whoever pays less for housing in a year invests the difference in the same place, on either side.",
   "Not buying means the cash down, closing, moving and fix-up money is invested on day one.",
-  "Every point on the chart is a full sale that year: selling costs, the loan and tax are paid on the property, and tax is paid on the investments.",
+  "The answer assumes a full sale that year: selling costs, the loan and tax are paid on the property, and tax is paid on the investments. The chart’s drops show those costs.",
   "Assumes the investor sells everything in one year; spreading it out can cut their tax, most of all after 25 years or more.",
   [live, `Mortgage interest (on up to ${$k(R.debtCap)} of the loan) and state and property tax (up to about ${$k(Math.round(salt.cap * (1 + salt.grow) / 100) * 100)}, then ${$k(salt.floor)} from ${salt.until + 1}) save federal tax only above the standard deduction.`],
   [live, `Up to ${$k(R.exclusion.single)} of home gain (${$k(R.exclusion.mfj)} married) is left out of tax after 2 years of living there. Big repairs lower the gain.`],

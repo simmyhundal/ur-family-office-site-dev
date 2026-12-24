@@ -164,12 +164,12 @@ let tips = null, later = 0;  // made once; their words follow the answer
 function render(quick) {
   const i = inputs(), N = A.namesOf(i), Q = run(i, S.xmax), y = i.years, gap = Q.gap[y], be = A.breakEven(i), v = A.verdict(i, gap, be);
   tips ??= { be: named(infoTip("be", ""), "What did I enter?"), chart: infoTip("chart", ""), tax: named(infoTip("taxsaved", ""), "How is this worked out?") };
-  tips.be[1].textContent = v.note; tips.chart[1].textContent = `Each point is a full sale that year: selling costs, the loan and tax are paid. Money not spent on the property goes into ${altOf(i).in}.`;
+  tips.be[1].textContent = v.note; tips.chart[1].textContent = A.chartTip(i);
   $("verdict").replaceChildren(v.head.pre, el("span", { class: "key-figure" }, v.head.key), v.head.post); $("breakeven").replaceChildren(v.line, star(), ...tips.be);
   $("taxsave").hidden = i.mode !== "live"; if (i.mode === "live") { tips.tax[1].textContent = A.taxTip(i); $("taxsave").replaceChildren(A.taxLine(Q.first) + " ", ...tips.tax); }
-  const title = A.crossing(i, Q.gap); $("chart-h").replaceChildren(title.replace("*", ""), ...(title.endsWith("*") ? [star()] : []));
-  $("chart-sub").replaceChildren("After tax, if sold that year ", ...tips.chart); $("xl-msg").textContent = ""; chart(Q, y, N);
-  $("key").replaceChildren(...["buy", "alt"].map((k) => { const s = sv("svg", { viewBox: "0 0 26 8", "aria-hidden": "true" }); s.append(sv("line", { x1: 0, x2: 26, y1: 4, y2: 4, class: `ln ${k}` })); return el("li", {}, s, N[k]); }));
+  const E = A.events(Q, y), title = A.crossing(i, Q.gap); $("chart-h").textContent = A.chartTitle(i, E, y); $("lead").replaceChildren(title.replace("*", ""), ...(title.endsWith("*") ? [star()] : []));
+  $("chart-sub").replaceChildren("Each drop is costs and tax ", ...tips.chart); $("xl-msg").textContent = ""; chart(Q, y, N, E);
+  $("key").replaceChildren(...["buy", "alt"].map((k) => { const s = sv("svg", { viewBox: "0 0 26 8", "aria-hidden": "true" }); s.append(sv("line", { x1: 0, x2: 26, y1: 4, y2: 4, class: `ln ${k}` })); return el("li", {}, s, N[k], el("span", { class: "muted" }, A.saleWords(E.sale[k]))); }));
   const st = $("stay"); st.max = S.xmax; st.value = y; st.setAttribute("aria-valuetext", plural(y)); $("stay-v").textContent = plural(y);
   const rest = () => { flipTable(i, gap, N); effects(i, gap); monthly(i, Q); grid(i, gap, N); stress(i, gap, N); sums(i, Q, y, N); };
   clearTimeout(later); if (quick) later = setTimeout(rest, 140); else rest();
@@ -183,20 +183,25 @@ function flipTable(i, gap, N) {
     const near = (z) => (f.u === "$" ? money(Math.round(z / 1000) * 1000) : trim(z, Math.abs(x.at - x.now) < 0.1 ? 2 : 1) + "%"); return tr([b, f.u === "$" ? money(x.now) : trim(x.now) + "%", `${x.at > x.now ? "above" : "below"} ${near(x.at)}`]);
   })) : el("p", { class: "muted" }, "No single change within a normal range flips it."));
 }
-function chart(Q, year, N) {
-  const host = $("chart"), W = Math.max(260, Math.round(host.clientWidth || 600)), H = W < 480 ? 250 : 290, m = { l: 50, r: 56, t: 16, b: 28 }, n = Q.n, all = [...Q.buy, ...Q.alt], max = Math.max(...all, 1), min = Math.min(...all, 0);
-  const raw = (max - min) / 4, pw = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].find((k) => k * pw >= raw) * pw, y0 = Math.floor(min / step) * step, y1 = Math.ceil(max / step) * step;
+/** Each side's money up to the sale, with a dashed drop (as on the Roth check) wherever costs or tax come out. */
+function chart(Q, year, N, E) {
+  const host = $("chart"), W = Math.max(260, Math.round(host.clientWidth || 600)), H = W < 480 ? 290 : 320, m = { l: 50, r: 72, t: 16, b: 28 }, n = Q.n, all = [...E.held.buy.slice(0, year + 1), ...E.held.alt.slice(0, year + 1), E.start, Q.buy[year], Q.alt[year]], max = Math.max(...all, 1), min = Math.min(...all, 0);
+  const raw = (max - min) / 6, pw = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].find((k) => k * pw >= raw) * pw, y0 = Math.floor(min / step) * step, y1 = Math.ceil(max / step) * step;
   const X = (x) => m.l + (x / n) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - y0) / (y1 - y0)) * (H - m.t - m.b), s = sv("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
   for (let k = 0; k <= Math.round((y1 - y0) / step); k++) { const v = y0 + k * step, zero = Math.abs(v) < step / 1e6; s.append(sv("line", { class: zero ? "zero" : "grid", x1: m.l, x2: W - m.r, y1: Y(v), y2: Y(v) }), sv("text", { class: "tick", x: m.l - 6, y: Y(v) + 4, "text-anchor": "end" }, zero ? "$0" : short$(v))); }
   const xs = [5, 10, 20].find((q) => X(q) - X(0) >= 72) || 20; for (let x = 0; x <= n; x += xs) s.append(sv("text", { class: "tick", x: X(x), y: H - 6, "text-anchor": x === 0 ? "start" : x === n ? "end" : "middle" }, x === 0 ? "Today" : `Year ${x}`));
   s.append(sv("line", { class: "at", x1: X(year), x2: X(year), y1: m.t, y2: H - m.b }));
-  for (const k of ["alt", "buy"]) s.append(sv("polyline", { class: `ln ${k}`, points: Q[k].map((v, x) => `${X(x).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") }));
-  const lab = ["buy", "alt"].map((k) => ({ k, v: Q[k][year], y: Y(Q[k][year]) })).sort((a, b) => a.y - b.y);
-  // the higher value's label sits above its dot, the lower one's below, so neither hides a line crossing
-  lab[0].ty = lab[0].y - 12; lab[1].ty = lab[1].y + 20; if (lab[1].ty > H - m.b - 4) lab[1].ty = H - m.b - 6; if (lab[0].ty < 12) lab[0].ty = 12; if (lab[1].ty - lab[0].ty < 18) lab[0].ty = lab[1].ty - 18;
-  for (const l of lab) { const left = l === lab[0] && X(year) > m.l + 64; s.append(sv("circle", { class: `dot ${l.k}`, cx: X(year), cy: l.y, r: 5 }), sv("text", { class: `val ${l.k}`, x: X(year) + (left ? -9 : 9), y: l.ty, "text-anchor": left ? "end" : "start" }, short$(l.v))); }
+  const off = { buy: -4, alt: 4 }, drop = (k, x, from, to) => { if (Math.abs(Y(from) - Y(to)) >= 1) s.append(sv("line", { class: `drop ${k}`, x1: x, x2: x, y1: Y(from), y2: Y(to) })); };
+  for (const k of ["alt", "buy"]) { const at = X(year) + off[k]; // side by side at the sale, so one drop never hides the other
+    s.append(sv("polyline", { class: `ln ${k}`, points: E.held[k].slice(0, year + 1).map((v, x) => `${(X(x) + (off[k] * x) / year).toFixed(1)},${Y(v).toFixed(1)}`).join(" ") }));
+    drop(k, X(0), E.start, E.held[k][0]); drop(k, at, E.held[k][year], Q[k][year]); s.append(sv("circle", { class: `dot ${k}`, cx: at, cy: Y(Q[k][year]), r: 5 })); }
+  const lab = ["buy", "alt"].map((k) => ({ k, v: Q[k][year], y: Y(Q[k][year]) + 5 })).sort((a, b) => a.y - b.y), gapY = 18 - (lab[1].y - lab[0].y); if (gapY > 0) { lab[0].y -= gapY / 2; lab[1].y += gapY / 2; }
+  for (const l of lab) s.append(sv("text", { class: `val ${l.k}`, x: X(year) + 13, y: Math.min(H - m.b - 4, l.y) }, short$(l.v)));
+  // the first drop's words sit under both lines, or above them when there is no room below
+  const words = A.dayOneWords(E), reach = [0, 1, 2, 3, 4, 5, 6].filter((x) => x <= year && X(x) < X(0) + 190), low = Math.max(...["buy", "alt"].flatMap((k) => reach.map((x) => Y(E.held[k][x])))), high = Math.min(Y(E.start), ...["buy", "alt"].flatMap((k) => reach.map((x) => Y(E.held[k][x]))));
+  const roomy = X(year) - X(0) > 190 || lab[1].y + 14 < low, topY = roomy ? high : Math.min(high, lab[0].y - 12), under = roomy && low + 20 + 16 * (words.length - 1) <= H - m.b - 6; words.forEach((t, n) => s.append(sv("text", { class: "event", x: X(0) + 8, y: under ? low + 20 + 16 * n : topY - 12 - 16 * (words.length - 1 - n) }, t)));
   const sl = $("stay"); sl.style.marginLeft = X(1) - 8 + "px"; sl.style.width = X(n) - X(1) + 16 + "px";  // the slider's thumb sits right under the marker
-  host.replaceChildren(s); host.setAttribute("aria-label", `Line chart of what you would walk away with. If sold after ${plural(year)}: ${N.buy}, ${short$(Q.buy[year])}; ${N.alt}, ${short$(Q.alt[year])}. ${$("chart-h").textContent.replace("*", "")}.`);
+  host.replaceChildren(s); host.setAttribute("aria-label", `Line chart of what each side holds, with drops for costs and tax. ${words.length ? words.join(". ") + ". " : ""}Sold after ${plural(year)}: ${N.buy}, ${short$(E.held.buy[year])} before the sale, ${short$(Q.buy[year])} after; ${N.alt}, ${short$(E.held.alt[year])} before, ${short$(Q.alt[year])} after.`);
 }
 /** Under each assumption: how far the answer moves between the two ends of a normal range, all bars on one scale. */
 function effects(i, gap) {

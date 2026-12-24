@@ -49,10 +49,11 @@ body.pinned { padding-bottom: 72px; }
 .property .chart { margin-top: 8px; }
 .property .chart .zero { stroke: var(--ink-3); } .property .chart .tick { fill: var(--ink-2); font-size: 12px; } .property .chart .at { stroke: var(--ink-3); stroke-dasharray: 2 3; }
 .property .ln { fill: none; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; } .property .ln.buy { stroke: var(--proposal); } .property .ln.alt { stroke: var(--bench); stroke-dasharray: 7 5; stroke-linecap: butt; }
+.property .drop { stroke-width: 2.5; stroke-dasharray: 4 3; } .property .drop.buy { stroke: var(--proposal); } .property .drop.alt { stroke: var(--bench); } .property .event { fill: var(--ink-2); font-size: 12px; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; }
 .property .dot.buy { fill: var(--proposal); } .property .dot.alt { fill: var(--bench); }
 .property .val { font-size: 14px; font-weight: 700; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; } .property .val.buy { fill: var(--proposal); } .property .val.alt { fill: var(--bench); }
-.property .key { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-sm); } .property .key svg { width: 26px; height: 8px; margin-right: 8px; vertical-align: 2px; }
-.property .stay { margin-top: 14px; } .property .stay label { font-size: .9rem; } .property .stay b { color: var(--ink); } .property .stay input { width: 100%; height: 40px; accent-color: var(--accent); margin: 0; }
+.property .key { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: var(--t-sm); } .property .key li > span { display: block; padding-left: 34px; } .property .key svg { width: 26px; height: 8px; margin-right: 8px; vertical-align: 2px; }
+.property .stay { margin-top: 14px; } .property .stay p { margin-top: 0; } .property .stay label { font-size: .9rem; } .property .stay b { color: var(--ink); } .property .stay input { width: 100%; height: 40px; accent-color: var(--accent); margin: 0; }
 
 /* tables */
 .property th, .property td { padding: 10px 8px; vertical-align: middle; } .property th:first-child, .property td:first-child { padding-left: 0; } .property th:last-child, .property td:last-child { padding-right: 0; }
