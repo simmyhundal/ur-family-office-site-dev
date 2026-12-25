@@ -24,11 +24,16 @@ export function buildSignupPayload(f = {}) {
   };
 }
 
+/** What to fix in an email address, "" when it looks right. */
+export function emailError(email) {
+  if (!email) return "Enter your email address.";
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? "" : "That email address looks incomplete. Check for a missing @ or domain.";
+}
+
 // -> { field: message }. Messages say what to fix.
 export function validateSignup(p) {
   const e = {};
-  if (!p.email) e.email = "Enter your email address.";
-  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(p.email)) e.email = "That email address looks incomplete. Check for a missing @ or domain.";
+  if (emailError(p.email)) e.email = emailError(p.email);
   if (!ROLES.includes(p.role)) e.role = "Choose the role that fits you best.";
   if (!PLANS.includes(p.plan)) e.plan = "Choose a plan you are interested in.";
   if (!p.consent) e.consent = "Tick the box so we can email you.";
@@ -38,13 +43,15 @@ export function validateSignup(p) {
 /** The exact body posted: the five fields plus the honeypot (empty for people). */
 export const signupBody = (payload, gotcha = "") => ({ ...buildSignupPayload(payload), _gotcha: String(gotcha ?? "") });
 
-// Sends nothing without an https endpoint. Reads Formspree's JSON reply: { ok: true } on success, { errors: [...] } on
+export const submitSignup = (payload, endpoint, fetchFn = globalThis.fetch, gotcha = "") => postForm(signupBody(payload, gotcha), endpoint, fetchFn);
+
+// The one way a form is posted (sign-up and survey). Sends nothing without an https endpoint. Reads Formspree's JSON reply: { ok: true } on success, { errors: [...] } on
 // failure. Returns { sent, reason? }; a network failure throws (the page shows a retry message).
-export async function submitSignup(payload, endpoint, fetchFn = globalThis.fetch, gotcha = "") {
+export async function postForm(body, endpoint, fetchFn = globalThis.fetch) {
   if (!endpoint || !/^https:\/\//.test(endpoint)) return { sent: false, reason: "no-endpoint" };
   const res = await fetchFn(endpoint, {
     method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(signupBody(payload, gotcha)),
+    body: JSON.stringify(body),
   });
   let reply = null;
   try { reply = await res.json(); } catch { /* a reply that is not JSON */ }
