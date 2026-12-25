@@ -7,7 +7,7 @@ import type {BreakdownItem} from './ui/format';
 /** The household's own accounts and their current values, from any period's breakdown (a value does not change with the period). */
 function accountValues(windows?:Record<string,OverviewWindow>):BreakdownItem[]{
  const w=windows?.inception??Object.values(windows??{}).find(x=>x.sources?.parts?.length);
- return w?.sources?.parts?.map(p=>({label:p.label,value:p.value}))??[];
+ return (w?.current?.sources??w?.sources)?.parts?.map(p=>({label:p.label,value:p.value}))??[];
 }
 /** For each group of the money map (kind key), its lines. A person whose accounts are not listed in the page data (another household's)
  * is one line with their account count. A kind whose lines do not add up to its total is left out by the breakdown itself. */

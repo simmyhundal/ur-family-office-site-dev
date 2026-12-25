@@ -276,3 +276,23 @@ test('a move with one side in the period stays in that account\'s gain line, so 
  assert.deepEqual(breakdowns(html).find(x=>x.label.includes('investment gain'))?.lines.slice().sort((a,b)=>a-b),[-10,60]);
  assert.doesNotMatch(html,/Moved between/);
 });
+
+test('class balances are every account at the latest day; returns keep the dates and accounts they cover (issue 1164)',async()=>{
+ const part=(label:string,value:number)=>({label,value,opening:value,deposits:0,withdrawals:0,gain:0});
+ const sources=(parts:ReturnType<typeof part>[])=>{const value=parts.reduce((n,p)=>n+p.value,0);return {opening:value,deposits:0,withdrawals:0,gain:0,value,parts};};
+ const covered=sources([part('Brokerage',36955)]),latest=sources([part('Brokerage',36963),part('Savings bonds',5300)]);
+ const w={...one,sources:covered,by_class:{pub:{opening:36955,value:36955,irr:.05,parts:[0],part_returns:[.05]}},
+  current:{end:'2026-12-23',sources:latest,by_class:{pub:{value:42263,parts:[0,1],part_returns:[.05,null]}}}} as never;
+ const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[],compare:noop}));
+ assert.match(html,/aria-label="Balance \$42,263"/);assert.match(html,/<strong>\+?5\.0%<\/strong>/);
+ const {kindBreakdowns}=await import('../src/overview-breakdown');
+ const d={people:[{id:'you',name:'You',sub:'',accts:2}],base:{you:{pub:42263,cash:0,cry:0}},homes:[]} as never;
+ assert.deepEqual(kindBreakdowns(d,{on:{you:true}},{inception:w}).pub.map(x=>x.value),[36963,5300]);
+});
+
+test('an account too new to measure is called that on Investments, not a gap in its history (issue 1163)',()=>{
+ const why='too new to measure; returns start after 2026-12-31';
+ const entities=[{label:'Newbie',kind:'account',history_incomplete:why,too_new:true,statement_value:5151,as_of:'2026-12-23'}];
+ const html=renderToStaticMarkup(React.createElement(InvestmentsTab,{data:{...data,entities},benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop} as never));
+ assert.match(html,/Too new to measure/);assert.doesNotMatch(html,/History incomplete|complete history/);
+});

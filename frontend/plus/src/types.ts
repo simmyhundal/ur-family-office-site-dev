@@ -14,7 +14,9 @@ export type OverviewWindow = {
   excluded_stale?: string[];
   /** The latest balances, when returns stop earlier; `waiting_for` names the accounts with nothing newer. */
   /** `start` and `opening_by_class`: every account's, when `by_class` above leaves out accounts with old balances. */
-  current?: {end:string;sources:Sources;waiting_for?:string[];start?:string;opening_by_class?:Partial<Record<import('./family-model').Kind,number>>};
+  current?: {end:string;sources:Sources;waiting_for?:string[];start?:string;opening_by_class?:Partial<Record<import('./family-model').Kind,number>>;
+    /** Every account's balance by class at `end`; `parts` index into `sources.parts` here, and a return is null where none covers the row. */
+    by_class?:Partial<Record<import('./family-model').Kind,{value:number;parts:number[];part_returns:(number|null)[]}>>};
   sources?: Sources;
   /** Indices refer to this window's sources.parts in the same order. */
   by_class?: Partial<Record<import('./family-model').Kind,{start?:string;annualized?:boolean;opening:number;value:number;irr:number|null;parts:number[];opening_at_cost?:boolean;prior_labor?:number;economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;

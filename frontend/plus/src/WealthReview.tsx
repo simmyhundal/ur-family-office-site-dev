@@ -35,15 +35,18 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const points=snapshots(w,years);
  const cols=yearColumns(points,fam)??[];
  const top=Math.max(1,...cols.map(c=>c.segments.reduce((n,v)=>n+v.value,0)));
- const classes=kinds(fam).filter(t=>w.by_class?.[t.k]).map(t=>({...t,...w.by_class![t.k]!})).sort((a,b)=>b.value-a.value);
+ // Balances run to the latest day for every account; returns can stop earlier and leave some out.
+ const latest=w.current?.by_class,z=w.sources,funds=w.current?.sources??z;
+ const classes=kinds(fam).filter(t=>w.by_class?.[t.k]||latest?.[t.k]).map(t=>({...t,irr:null,...w.by_class?.[t.k],...(latest?.[t.k]??w.by_class![t.k]!)})).sort((a,b)=>b.value-a.value);
+ const balances=latest?funds?.parts:z?.parts;
  const rates=classes.map(x=>x.irr??0);
  const low=Math.min(0,...rates),high=Math.max(0,...rates),scale=high-low||1;
- const chosen=classes.find(c=>c.k===picked),z=w.sources;
- const funds=w.current?.sources??z,balance=w.current?.sources.value??w.value;
+ const chosen=classes.find(c=>c.k===picked);
+ const balance=w.current?.sources.value??w.value;
  const delta=funds&&!w.starts_late?.length?balance-funds.opening-(funds.already_owned??0):null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
  const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
- const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0)+(z?.parts?.[i]?.transfers??0),0)}))
+ const driver=kinds(fam).filter(t=>w.by_class?.[t.k]).map(c=>({name:c.name,gain:w.by_class![c.k]!.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0)+(z?.parts?.[i]?.transfers??0),0)}))
   .sort((a,b)=>Math.abs(b.gain)-Math.abs(a.gain))[0];
  function economic(c:typeof classes[number]){
   if(c.k!=='re'&&c.k!=='biz')return null;
@@ -87,7 +90,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
     </div>)}</div>
    {chosen&&<div className="wr-details"><div className="wr-line"><strong>{chosen.name}</strong><b>{money(chosen.value)}</b></div>
     <div className="wr-item"><span>Holding</span><span>{w.annualized?'Annualized return':'Period return'}</span><span>Balance</span></div>
-    {chosen.parts.map((i,index)=>{const p=z?.parts?.[i];return p&&<div className="wr-item" key={i}><span>{p.label}</span><span>{percent(chosen.part_returns?.[index])}</span><b>{money(p.value)}</b></div>})}
+    {chosen.parts.map((i,index)=>{const p=balances?.[i];return p&&<div className="wr-item" key={i}><span>{p.label}</span><span>{percent(chosen.part_returns?.[index])}</span><b>{money(p.value)}</b></div>})}
     {chosen.economic_irr!=null&&<p>Economic return including {chosen.k==='re'?'estimated rent saved':'forgone pay'} <b>{percent(chosen.economic_irr)}{w.annualized?' a year':' for the period'}</b></p>}
     {chosen.irr==null&&<p>{chosen.k==='cash'?'Bank balances have no interest history.':'Insufficient history for a return.'}</p>}</div>}
    <p className="wr-note">{!classes.length?'Class returns unavailable. ':''}Estimated · {formatDate(w.months[0],'day')} – {formatDate(w.end,'day')}{classes.some(c=>c.irr==null||c.part_returns?.includes(null))?' · — means unavailable':''}{excluded.length?' · '+COPY.overview.excludes(excluded):''}</p>

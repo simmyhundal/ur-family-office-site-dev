@@ -25,7 +25,7 @@ export type Stats = {
 export type AltStats = { bench_irr: number | null; excess: number | null; bench_end: number | null; bench: number[] };
 export type Entity = {
   label: string; kind: string; groupKind?: string; error?: string; flags?: string[]; type?: string; owner?: string;
-  brokerage?: string; closed?: boolean; market?: boolean; /** Periods without a return because the account was typed in by hand, with no balance near their start. */no_opening?: string[]; history_incomplete?: string;
+  brokerage?: string; closed?: boolean; market?: boolean; /** Periods without a return because the account was typed in by hand, with no balance near their start. */no_opening?: string[]; history_incomplete?: string; /** Younger than its first month end: also sets `history_incomplete`. */too_new?: boolean;
   excluded?: string[]; members?: string[];
   /** A stock-plan account (RSUs, issue 552): the holding in the family block (`family.stock`) it stands for. */stock?: { p: string; ticker: string };
   statement_value?: number; as_of?: string; stale?: string | boolean; unreconciled?: string | boolean;
