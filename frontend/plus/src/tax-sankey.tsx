@@ -51,7 +51,7 @@ export function SankeyList({c}:{c:Computed}){
  return <>{G.map(g=>{const col=g.kind==='ord'?'var(--tx-ord)':'var(--tx-lt)';
   return <div className="skn-group" key={g.g}><div className="skn-head"><span><i style={{background:col}}/>{g.rate===0&&g.tax===0&&g.label==="Standard deduction"?"Covered by the standard deduction":`At the ${g.label}`}</span><span>{dollars(g.tax)}</span></div>
    {S.filter(s=>!s.missing).flatMap(s=>s.flows.filter(f=>f.group===g).map(f=><div className="skn-row" key={`${g.g}-${s.k}`}>
-    <span data-def={s.k} tabIndex={0}>{s.name}</span><small>{`${dollars(f.income)} × ${pct(g.rate)}`}</small><b>{dollars(f.tax)}</b>
+    <span data-def={s.k} tabIndex={0}>{s.name}</span><small>{`${dollars(f.income)} × ${pct(g.rate)}${s.sub.endsWith('(estimate)')?' (estimate)':''}`}</small><b>{dollars(f.tax)}</b>
     <span className="bar"><i style={{width:`${TOTAL?(f.tax/TOTAL*100).toFixed(1):0}%`,background:col}}/></span></div>))}</div>;})}
   <div className="skn-total"><span>Bracket tax</span><span>{dollars(TOTAL)}</span></div></>;
 }

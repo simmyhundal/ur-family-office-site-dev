@@ -9,7 +9,7 @@ import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure}
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {COPY} from './copy';
-import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,missingIncome,uncoveredSales,
+import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,missingIncome,uncoveredSales,untypedDividends,
  saleTaxEstimate,type SrcKey,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
@@ -52,7 +52,10 @@ const INCOME:Partial<Record<SrcKey,'shortTerm'|'ordinaryDividends'|'longTerm'|'q
 function TaxThisYear({r,inv,investment}:{r:Rate;inv:Income;investment?:Investment}){
  const computed=useMemo(()=>compute(r,inv),[r,inv]),[ref,w]=useWidth(),B=computed.base,yr=yearOf(investment);
  const partial=partialIncome(investment),absent=partial?.absent??[],gaps=partial?.missing??[];
- const c={...computed,sources:computed.sources.map(s=>absent.some(k=>k===INCOME[s.k])?{...s,missing:true,sub:COPY.tax.notRecorded}:s)};
+ // Dividends with no type are counted as ordinary: said as an estimate, and "qualified $0" is never stated as fact.
+ const untyped=untypedDividends(investment);
+ const c={...computed,sources:computed.sources.map(s=>absent.some(k=>k===INCOME[s.k])?{...s,missing:true,sub:COPY.tax.notRecorded}
+  :untyped&&s.k==='qd'&&!s.income?{...s,missing:true,sub:COPY.tax.noneQualified}:untyped&&s.k==='od'?{...s,sub:`${s.sub} (estimate)`}:s)};
  const alt=c.sources.map(s=>s.missing?`${s.name}: ${s.sub}`:`${s.name}: ${s.sub}, ${dollars(s.tax)} tax`).join('. ')+`. Before surtax ${dollars(B.regularTax)}.`;
  // Bands cannot show a loss: then the recorded figures are drawn as they are, gains and losses on one axis.
  const loss=inv.shortTerm<0||inv.longTerm<0,recorded=partial?.recorded??investment;
@@ -62,7 +65,7 @@ function TaxThisYear({r,inv,investment}:{r:Rate;inv:Income;investment?:Investmen
    const details=note?.closest('details');
    if(note&&details){e.preventDefault();details.open=true;note.focus();}
   }}>*</a></>:inv.conversion?`Your ${yr?`${yr} `:''}investment and conversion tax is estimated at ${dollars(c.total)}`:`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
-  <p className="ui-caption">{gaps.length>0&&COPY.tax.partial(gaps)}{inv.conversion?COPY.tax.assumed:''}{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
+  <p className="ui-caption">{gaps.length>0&&COPY.tax.partial(gaps)}{untyped>0&&COPY.tax.untyped(dollars(untyped))}{inv.conversion?COPY.tax.assumed:''}{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
   {loss?<DollarPlot label={COPY.tax.recorded} rows={c.sources.filter(s=>!s.missing).map(s=>({name:s.name,role:'portfolio' as const,value:(INCOME[s.k]&&recorded?.[INCOME[s.k]!])??s.income}))}/>:<div className="sk">
    <div className="sk-wide" ref={ref} role="img" aria-label={alt}><SankeyWide c={c} width={w}/></div>
    <div className="sk-narrow"><SankeyList c={c}/></div>
@@ -112,6 +115,7 @@ function LossComparison({r,inv,investment}:{r:Rate;inv:Income|null;investment?:I
    {o&&` Including any carryover, these would cancel ${dollars(o.againstGains)} of this year’s ${dollars(Math.max(o.gains,0))} in gains${o.againstOrdinary>0?` and lower other income by ${dollars(o.againstOrdinary)} (limit ${dollars(h!.limit)})`:''}.`}
    {o&&o.room>=1&&` About ${dollars(o.room)} more in losses would still count this year.`}</p>}
   {!inv&&<StatusMessage kind="missing">{COPY.tax.incomplete(missingIncome(investment))}</StatusMessage>}
+  {!!investment?.washUnchecked?.length&&<StatusMessage kind="missing">{COPY.tax.washUnchecked(investment.washUnchecked)}</StatusMessage>}
   <div className="wi"><div className="wi-list" role="group" aria-label="Holdings at a loss">
    <div className="wi-hd" aria-hidden="true"><span/><span>Holding</span><span>Loss</span><span>Saved alone</span></div>
    {lots.map((l,index)=>{
@@ -120,7 +124,7 @@ function LossComparison({r,inv,investment}:{r:Rate;inv:Income|null;investment?:I
     const detail=[account,!l.detail.toLowerCase().includes(TERM[l.term].toLowerCase())&&TERM[l.term],l.detail.replace(l.account?l.account+', ':'','')].filter(Boolean).join(' · ');
     const help=[DEFS.wash[1],l.wash,l.avoid?.length?`Check for purchases of ${l.avoid.join(', ')}.`:'',...l.forward?.map(f=>f.text)??[]].filter(Boolean).join(' ');
     const status=l.wash?`Wash sale${l.washClears?` · Blocked until ${formatDate(l.washClears,'day')}`:''}`:
-     `${l.forward?.length?'Check automatic purchases':'No wash sale found'}${l.holdUntil?` · Check through ${formatDate(l.holdUntil,'day')}`:''}`;
+     `${l.forward?.length?'Check automatic purchases':investment?.washUnchecked?.length?'No wash sale found in the accounts checked':'No wash sale found'}${l.holdUntil?` · Check through ${formatDate(l.holdUntil,'day')}`:''}`;
     return <div className="ui-check-row" data-tone="portfolio" key={l.lotId}>
      <input id={`tax-lot-${index}`} type="checkbox" disabled={!!l.wash||!inv} aria-label={`Compare ${l.symbol} lot ${index+1}, ${detail}, loss ${dollars(l.loss)}`} aria-describedby={`wash-${index}`}
       checked={on.has(l.lotId)} onChange={()=>setOn(s=>{const t=new Set(s);if(t.has(l.lotId))t.delete(l.lotId);else t.add(l.lotId);return t;})}/>
@@ -187,7 +191,7 @@ function Lots({data}:{data:TaxData}){
   // One source of truth (owner, 2026-12-13): when the estimate above runs on the year-to-date figures from the tax-year file and the activity history finds no sale this year to rebuild, this card shows those same figures, not a $0 from a history that has nothing to say. A rebuild that did count sales keeps its own figures and its first-in-first-out note.
   fromFile=!!inv&&!!rz&&rz.count===0&&inv.shortTerm!=null&&inv.longTerm!=null&&inv.sources?.shortTerm!=='history'&&inv.sources?.longTerm!=='history',
   flags=[...(rz?.flags??[]),...data.gains.accounts.flatMap(a=>a.lotsFlags??[]).filter(f=>!rz?.flags.some(x=>x.endsWith(f)))].filter(f=>!(fromFile&&/first in first out/.test(f)));
- if(!rz&&!rows.length)return <NotAvailable label="Realized gains and lots">Your exports do not list tax lots. Add Fidelity’s Realized Gain/Loss download or an activity history to see them.</NotAvailable>;
+ if(!rz&&!rows.length)return <NotAvailable label="Realized gains and lots">Your exports do not list tax lots. Add an activity history, Fidelity’s Realized Gain/Loss download or your broker’s sales to see them.</NotAvailable>;
  const st=fromFile?inv!.shortTerm!:rz?.shortTerm??0,lt=fromFile?inv!.longTerm!:rz?.longTerm??0,year=rz?.year??'';
  // Counted sales are shown even when they are not all of them; the gap is then named (issue 1166).
  // A history that stops early is partial even when the file supplies the gains: the figures shown here are the history's own.
@@ -196,7 +200,8 @@ function Lots({data}:{data:TaxData}){
  const lot=(l:OpenLot,i:number)=><tr key={i}><td>{l.acquired?formatDate(l.acquired,'day'):'Not in your history'}</td><td>{shares(l.quantity)}</td><td>{l.cost==null?'—':dollars(l.cost)}</td>
   <td data-direction={l.gain==null?undefined:l.gain<0?'down':'up'}>{l.gain==null?'—':`${l.gain<0?'':'+'}${dollars(l.gain)}`}</td><td>{TERM[l.term]}</td></tr>;
  return <Card data-label="Realized gains and lots"><Takeaway>{sold}</Takeaway>
-  {fromFile?<p className="ui-caption">The same year-to-date figures as Tax this year, above.</p>:rz&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (no cost in your history)`:''}.`}</p>}
+  {fromFile?<p className="ui-caption">The same year-to-date figures as Tax this year, above.</p>:!!rz&&(rz.count>0||rz.leftOut>0)&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (${rz.left?rz.left.map(x=>COPY.tax.leftOut(x.count,x.account,x.what)).join('; '):'no cost in your history'})`:''}.`}</p>}
+  {!fromFile&&!!rz?.distributions&&<p className="ui-caption">{COPY.tax.distributions(dollars(rz.distributions))}</p>}
   {gaps.length>0&&<StatusMessage kind="missing">{COPY.tax.incomplete(gaps)}</StatusMessage>}
   {flags.map(f=><StatusMessage key={f} kind="estimated">{f}</StatusMessage>)}
   {rows.length>0&&<Disclosure variant="card" title={`Lots in ${rows.length} holding${rows.length===1?'':'s'}`}>
@@ -227,6 +232,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
   <li><b>Tax this year</b><ul>
    {r&&<li>{`Federal tax only. From your filing status and pay (${statusWords(r.status)}, about ${dollars(r.pay)}), less the 2026 standard deduction (${dollars(STD[r.status])}). This year's investment income is added on top: short-term gains and ordinary dividends at ordinary rates; long-term gains and qualified dividends at 0%, 15% or 20%, by the band they land in.`}</li>}
    <li>{`From this year's sales and payouts in your taxable accounts, ${span}.`}</li>
+   <li>Dividends come from your activity history or your account file. A reinvested dividend counts once. One with no type is counted as ordinary, the higher tax, as an estimate. Bank and bond interest and other income are not counted.</li>
    {!!i?.rothConversion?.amount&&<li>{`The Roth conversion of ${dollars(i.rothConversion.amount)} is from your activity history, added to ordinary income as if all of it was pre-tax money. After-tax money in the account would lower the tax. An estimate, not advice.`}</li>}
    {i?.status&&<li>{i.status}</li>}
    <li>Federal estimates include a 3.8% tax on the smaller of net investment income or modified adjusted gross income above $250,000 for joint filers and $200,000 for single or head-of-household filers. We approximate that income using pay and net investment income.</li>
@@ -246,7 +252,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    {data.gains.accounts.some(a=>a.holdings.some(h=>h.shortGain!=null&&!h.lots))&&<li>Vested company shares: each lot's cost is its value when it vested, already taxed as pay, so only the rise since is a gain. Lots held a year or less are taxed at your ordinary rate, the rest at the long-term rate. The same figures as the Company stock card.</li>}
    <li>Nothing is taxed until you sell.</li></ul></li>
   <li><b>Realized gains and lots</b><ul>
-   <li>A sale counts as Fidelity’s own closed lot when its Realized Gain/Loss download is in your history folder. Otherwise it is rebuilt first in first out from your activity history, which may not match the lots you chose to sell.</li>
+   <li>A sale counts as your broker’s own when your account file lists it, or when Fidelity’s Realized Gain/Loss download is in your history folder. Otherwise it is rebuilt first in first out from your activity history, which may not match the lots you chose to sell.</li>
    <li>Shares bought before your history starts, or moved in from another account, have no date or cost in it. They are shown as not in your history and left out of the gains, never guessed.</li></ul></li>
   <li><b>Where taxes apply</b><ul><li>From the account type you set for each account.</li></ul></li>
  </ul></Disclosure>;

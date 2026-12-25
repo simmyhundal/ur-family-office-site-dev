@@ -10,8 +10,10 @@ export type OpenLot={acquired:string|null;quantity:number;cost:number|null;value
 /** `term` is 'st', 'lt', 'mixed' or 'unknown'. `lots` are estimated from the activity history (or the broker's closed lots); `lotsNote` says what is missing. */
 export type TaxHolding={symbol:string;name:string;value:number;basis:number|null;gain:number|null;gainPct:number|null;term:string;shortGain?:number|null;lots?:OpenLot[];lotsNote?:string};
 /** This year's realized sales (issue 757). `source` 'broker' is Fidelity's own closed lot; 'estimated' is first in first out from the history. */
-export type RealizedSale={symbol:string;sold:string;acquired:string|null;quantity:number;proceeds:number;cost:number;gain:number;term:'st'|'lt';source:'broker'|'estimated';account?:string};
-export type Realized={year:number;shortTerm:number;longTerm:number;count:number;brokerCount:number;estimatedCount:number;leftOut:number;covered:boolean;/** Accounts whose history stops before this year (issue 1166); absent in older reports. */uncovered?:{account:string;through:string|null}[];complete:boolean;asof:string|null;flags:string[];label:string;sales:RealizedSale[]};
+export type RealizedSale={symbol:string;sold:string;acquired:string|null;quantity:number;proceeds:number;cost:number;gain:number;term:'st'|'lt';source:'broker'|'estimated'|'file';account?:string};
+export type Realized={year:number;shortTerm:number;longTerm:number;count:number;brokerCount:number;estimatedCount:number;leftOut:number;covered:boolean;/** Accounts whose history stops before this year (issue 1166); absent in older reports. */uncovered?:{account:string;through:string|null}[];complete:boolean;asof:string|null;flags:string[];label:string;sales:RealizedSale[];/** Sales left out, per account and reason. */left?:{account:string;what:'cost'|'term'|'shares';count:number}[];/** Long-term capital gain distributions, not sales. */distributions?:number};
+/** This year's dividends in taxable accounts (issue 1173). `ordinary` includes `untyped`: dividends with no type in the files, counted as ordinary (an estimate). */
+export type Dividends={year:number;ordinary:number;qualified:number;untyped:number;count:number;complete:boolean;uncovered:{account:string;through:string|null}[]};
 /** One lot sold at a loss would realize. `term` is known only when the source says so. */
 export type LossLot={lotId:string;symbol:string;detail:string;loss:number;term:'st'|'lt';wash?:string;/** Funds not to buy for 30 days after a sale: the fund first, then funds tracking the same index. */avoid?:string[];/** The day a recent purchase stops causing a wash sale (ISO date). */washClears?:string;/** The account the lot sits in, and whose it is (shown when the household has more than one owner). */account?:string;owner?:string;
  /** Issue 760: the first sale day that keeps the loss (today, or the day a recent purchase clears) and the last day a purchase would still count (30 days later), ISO dates. */
@@ -26,7 +28,7 @@ export type Harvest={lots:LossLot[];count:number;washCount:number;shortTerm:numb
  carryover:{shortTerm:number;longTerm:number}|null;
  offset:{gains:number;losses:number;againstGains:number;againstOrdinary:number;carriedForward:number;room:number}|null};
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
-export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null;/** This year's Roth conversions from the activity (absent: none). `unvalued` moves have no amount in any file. */rothConversion?:{amount:number;unvalued:number}};
+export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null;dividends?:Dividends|null;/** Accounts whose recent purchases the files cannot show. */washUnchecked?:string[];/** This year's Roth conversions from the activity (absent: none). `unvalued` moves have no amount in any file. */rothConversion?:{amount:number;unvalued:number}};
 export type TaxData={
  whereTaxesApply:{total:number;groups:TaxGroup[]};
  gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[];lotsFlags?:string[]}[];noPositions:string[];cashOmitted:number;term:string;
@@ -223,24 +225,36 @@ export function buildChecklist(lots:LossLot[],year:number):Checklist{
 
 // ---- What is recorded and what is missing (issue 1166): the one answer for the chart, the gains and loss cards, the title and Fine print. ----
 const INCOME_KEYS=['shortTerm','longTerm','ordinaryDividends','qualifiedDividends'] as const;
-/** This year's sales counted from the activity, when there are any. */
+/** This year's sales or capital gain distributions counted from the accounts, when there are any. */
 function observedSales(i:Investment){
  const sales=i.realized;
- return sales&&sales.count>0&&(!i.asof||String(sales.year)===i.asof.slice(0,4))?sales:null;
+ return sales&&(sales.count>0||!!sales.distributions)&&(!i.asof||String(sales.year)===i.asof.slice(0,4))?sales:null;
 }
-/** The accounts whose sales the history cannot cover this year, named. */
+/** Dividends counted from the accounts that do not yet add up to a complete figure, or complete ones: not used when the tax-year file gives its own. */
+function observedDividends(i:Investment){
+ const d=i.dividends,own=(k:'ordinaryDividends'|'qualifiedDividends')=>i[k]!=null&&i.sources?.[k]!=='history';
+ return d&&d.count>0&&!own('ordinaryDividends')&&!own('qualifiedDividends')?d:null;
+}
+/** The dividends counted as ordinary only because no type is given; 0 when the figures in use have none. */
+export const untypedDividends=(i?:Investment)=>(i&&observedDividends(i)?.untyped)||0;
+/** The accounts whose sales do not reach this year, named. */
 export function uncoveredSales(i?:Investment){
  const sales=i?.realized;
  if(!sales||sales.covered)return [];
  return sales.uncovered?.length?sales.uncovered.map(x=>x.through?COPY.tax.salesAfter(x.account,formatDate(x.through,'day')):COPY.tax.salesIn(x.account)):[COPY.tax.salesStopped(sales.year)];
 }
-/** Everything this year's figures leave out, in words; empty when nothing is missing. */
+/** Everything this year's figures leave out, in words; empty when nothing is missing. The one list every card uses. */
 export function missingIncome(i?:Investment){
  if(!i)return INCOME_KEYS.map(k=>COPY.tax.kinds[k]);
- const seen=observedSales(i),gains=(k:string)=>k==='shortTerm'||k==='longTerm';
- const out:string[]=INCOME_KEYS.filter(k=>i[k]==null&&!(seen&&gains(k))).map(k=>COPY.tax.kinds[k]);
- // Gains counted from only part of the sales: say which part is left out.
- if(seen&&(i.shortTerm==null||i.longTerm==null))out.push(...uncoveredSales(i),...(seen.leftOut?[COPY.tax.sales(seen.leftOut)]:[]));
+ const sales=observedSales(i),dividends=observedDividends(i);
+ const out:string[]=INCOME_KEYS.filter(k=>i[k]==null&&!(k==='shortTerm'?sales&&sales.count>0:k==='longTerm'?sales:dividends)).map(k=>COPY.tax.kinds[k]);
+ // Say which account or sale is left out, whether or not anything else was counted.
+ if(i.realized&&(i.shortTerm==null||i.longTerm==null)){
+  const left=i.realized.left?i.realized.left.map(x=>COPY.tax.leftOut(x.count,x.account,x.what)):i.realized.leftOut?[COPY.tax.sales(i.realized.leftOut)]:[];
+  out.push(...uncoveredSales(i),...left);
+ }
+ if(i.dividends&&(i.ordinaryDividends==null||i.qualifiedDividends==null))
+  out.push(...i.dividends.uncovered.map(x=>x.through?COPY.tax.dividendsAfter(x.account,formatDate(x.through,'day')):COPY.tax.dividendsIn(x.account)));
  if(i.rothConversion?.unvalued)out.push(COPY.tax.noValue);
  return out;
 }
@@ -248,11 +262,11 @@ export function missingIncome(i?:Investment){
 // This subtotal is for the current-year chart only. Other tools need complete income.
 export function partialIncome(i?:Investment){
  if(!i||incomeOf(i))return null;
- const observed=observedSales(i),converted=i.rothConversion;
- if(INCOME_KEYS.every(k=>i[k]==null)&&!observed&&!converted)return null;
- const subset={...i,shortTerm:i.shortTerm??observed?.shortTerm??0,longTerm:i.longTerm??observed?.longTerm??0,
-  ordinaryDividends:i.ordinaryDividends??0,qualifiedDividends:i.qualifiedDividends??0,...(converted?{rothConversion:{amount:converted.amount,unvalued:0}}:{})};
- // Recorded nowhere, not even by the sales: never shown as $0.
- const absent=INCOME_KEYS.filter(k=>i[k]==null&&!(observed&&(k==='shortTerm'||k==='longTerm')));
+ const sales=observedSales(i),dividends=observedDividends(i),converted=i.rothConversion;
+ if(INCOME_KEYS.every(k=>i[k]==null)&&!sales&&!dividends&&!converted)return null;
+ const subset={...i,shortTerm:i.shortTerm??sales?.shortTerm??0,longTerm:i.longTerm??(sales?sales.longTerm+(sales.distributions??0):0),
+  ordinaryDividends:i.ordinaryDividends??dividends?.ordinary??0,qualifiedDividends:i.qualifiedDividends??dividends?.qualified??0,...(converted?{rothConversion:{amount:converted.amount,unvalued:0}}:{})};
+ // Recorded nowhere: never shown as $0.
+ const absent=INCOME_KEYS.filter(k=>i[k]==null&&!(k==='shortTerm'?sales&&sales.count>0:k==='longTerm'?sales:dividends));
  return {income:incomeOf(subset)!,missing:missingIncome(i),absent,recorded:subset};
 }
