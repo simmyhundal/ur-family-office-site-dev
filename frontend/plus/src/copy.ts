@@ -48,6 +48,13 @@ export const COPY={
   events:(now:number,outside:boolean,later:number,year:number)=>`Convert: ${money(now)} tax today, ${outside?'paid from savings':'taken from the conversion'}. Keep: ${money(later)} tax when you withdraw in ${year}.`,
  },
  decision:{
+  payment:'Mortgage payment a month',
+  paymentInfo:'Interest and principal only, without property tax or insurance. Not saved.',
+  mortgageRate:'Mortgage rate',
+  mortgageRateInfo:(start:string)=>`Starts at ${start}. Set it to your loan’s rate. Not saved.`,
+  paymentNeeded:'Add the mortgage payment to compare housing costs.',
+  pastPayments:'Past loan payments are unavailable. Choose Looking ahead.',
+  paymentLow:(interest:string)=>`That is no more than a month’s interest, ${interest}, so the loan would never be paid down.`,
   projection:(asset:string,dest:string,gap:number,amount:string,years:number)=>
    Math.abs(gap)<500?`Keeping ${asset} or switching to ${dest} could end about even in ${years} years`:
    gap<0?`Keeping ${asset} is projected to leave you ${amount} ahead in ${years} years`:
@@ -73,7 +80,13 @@ export const COPY={
   assumed:'Assumes the Roth conversion was all pre-tax. ',
   noValue:'a Roth conversion with no value',
   unvalued:'A Roth conversion this year has no value in your files.',
-  partial:(missing:string[],omitted:number)=>{const left=[...missing,...(omitted?[`${omitted} ${omitted===1?'sale':'sales'}`]:[])];return left.length?`Partial. Not counted: ${left.join(', ')}. `:'Partial. ';},
+  partial:(missing:string[])=>`Partial. Not counted: ${missing.join(', ')}. `,
+  incomplete:(missing:string[])=>`Missing or incomplete: ${missing.join(', ')}.`,
+  kinds:{shortTerm:'short-term gains',longTerm:'long-term gains',ordinaryDividends:'ordinary dividends',qualifiedDividends:'qualified dividends'},
+  sales:(n:number)=>`${n} ${n===1?'sale':'sales'}`,
+  salesAfter:(account:string,date:string)=>`sales in ${account} after ${date}`,
+  salesIn:(account:string)=>`sales in ${account}`,
+  salesStopped:(year:number)=>`sales in accounts whose activity history stops before ${year}`,
   scope:(name:string)=>`Tax records are available for ${name} only. Select that household to review its taxes.`,
   switchTo:(name:string)=>`Show only ${name}`,
   owner:(who:string)=>`Taxes for ${who}`,

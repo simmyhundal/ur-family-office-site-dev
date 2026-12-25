@@ -9,7 +9,7 @@ import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure}
 import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {COPY} from './copy';
-import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,
+import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,missingIncome,uncoveredSales,
  saleTaxEstimate,type SrcKey,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
@@ -51,18 +51,18 @@ const NotAvailable=({label,children}:{label:string;children:string})=><Card data
 const INCOME:Partial<Record<SrcKey,'shortTerm'|'ordinaryDividends'|'longTerm'|'qualifiedDividends'>>={st:'shortTerm',od:'ordinaryDividends',lt:'longTerm',qd:'qualifiedDividends'};
 function TaxThisYear({r,inv,investment}:{r:Rate;inv:Income;investment?:Investment}){
  const computed=useMemo(()=>compute(r,inv),[r,inv]),[ref,w]=useWidth(),B=computed.base,yr=yearOf(investment);
- const partial=partialIncome(investment),absent=partial?.absent??[];
+ const partial=partialIncome(investment),absent=partial?.absent??[],gaps=partial?.missing??[];
  const c={...computed,sources:computed.sources.map(s=>absent.some(k=>k===INCOME[s.k])?{...s,missing:true,sub:COPY.tax.notRecorded}:s)};
  const alt=c.sources.map(s=>s.missing?`${s.name}: ${s.sub}`:`${s.name}: ${s.sub}, ${dollars(s.tax)} tax`).join('. ')+`. Before surtax ${dollars(B.regularTax)}.`;
  // Bands cannot show a loss: then the recorded figures are drawn as they are, gains and losses on one axis.
  const loss=inv.shortTerm<0||inv.longTerm<0,recorded=partial?.recorded??investment;
  return <Card data-label="Tax this year">
-  <Takeaway>{partial?<>Estimated tax on recorded income only {dollars(c.total)}<a href="#tax-coverage" aria-label="Missing tax information" onClick={e=>{
+  <Takeaway>{gaps.length?<>Estimated tax on recorded income only {dollars(c.total)}<a href="#tax-coverage" aria-label="Missing tax information" onClick={e=>{
    const note=e.currentTarget.closest('.tax2')?.querySelector<HTMLElement>('#tax-coverage');
    const details=note?.closest('details');
    if(note&&details){e.preventDefault();details.open=true;note.focus();}
   }}>*</a></>:inv.conversion?`Your ${yr?`${yr} `:''}investment and conversion tax is estimated at ${dollars(c.total)}`:`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
-  <p className="ui-caption">{partial&&COPY.tax.partial([...c.sources.filter(s=>s.missing).map(s=>s.name.toLowerCase()),...(partial.unvalued?[COPY.tax.noValue]:[])],partial.omitted)}{inv.conversion?COPY.tax.assumed:''}{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
+  <p className="ui-caption">{gaps.length>0&&COPY.tax.partial(gaps)}{inv.conversion?COPY.tax.assumed:''}{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
   {loss?<DollarPlot label={COPY.tax.recorded} rows={c.sources.filter(s=>!s.missing).map(s=>({name:s.name,role:'portfolio' as const,value:(INCOME[s.k]&&recorded?.[INCOME[s.k]!])??s.income}))}/>:<div className="sk">
    <div className="sk-wide" ref={ref} role="img" aria-label={alt}><SankeyWide c={c} width={w}/></div>
    <div className="sk-narrow"><SankeyList c={c}/></div>
@@ -111,7 +111,7 @@ function LossComparison({r,inv,investment}:{r:Rate;inv:Income|null;investment?:I
   {eligible.length>0&&<p className="ui-caption">{`${dollars(losses)} of eligible losses across ${eligible.length} lot${eligible.length===1?'':'s'}.`}
    {o&&` Including any carryover, these would cancel ${dollars(o.againstGains)} of this year’s ${dollars(Math.max(o.gains,0))} in gains${o.againstOrdinary>0?` and lower other income by ${dollars(o.againstOrdinary)} (limit ${dollars(h!.limit)})`:''}.`}
    {o&&o.room>=1&&` About ${dollars(o.room)} more in losses would still count this year.`}</p>}
-  {!inv&&<StatusMessage kind="missing">This year’s gains or dividends are missing.</StatusMessage>}
+  {!inv&&<StatusMessage kind="missing">{COPY.tax.incomplete(missingIncome(investment))}</StatusMessage>}
   <div className="wi"><div className="wi-list" role="group" aria-label="Holdings at a loss">
    <div className="wi-hd" aria-hidden="true"><span/><span>Holding</span><span>Loss</span><span>Saved alone</span></div>
    {lots.map((l,index)=>{
@@ -189,11 +189,15 @@ function Lots({data}:{data:TaxData}){
   flags=[...(rz?.flags??[]),...data.gains.accounts.flatMap(a=>a.lotsFlags??[]).filter(f=>!rz?.flags.some(x=>x.endsWith(f)))].filter(f=>!(fromFile&&/first in first out/.test(f)));
  if(!rz&&!rows.length)return <NotAvailable label="Realized gains and lots">Your exports do not list tax lots. Add Fidelity’s Realized Gain/Loss download or an activity history to see them.</NotAvailable>;
  const st=fromFile?inv!.shortTerm!:rz?.shortTerm??0,lt=fromFile?inv!.longTerm!:rz?.longTerm??0,year=rz?.year??'';
- const sold=fromFile||(rz&&rz.covered)?`Realized so far in ${year}: ${st<0?'−':''}${dollars(Math.abs(st))} short-term, ${lt<0?'−':''}${dollars(Math.abs(lt))} long-term`:`Realized gains for ${year||'this year'} are not available`;
+ // Counted sales are shown even when they are not all of them; the gap is then named (issue 1166).
+ // A history that stops early is partial even when the file supplies the gains: the figures shown here are the history's own.
+ const short=!fromFile&&!!rz&&(!rz.covered||inv?.shortTerm==null||inv?.longTerm==null),shown=fromFile||!!rz&&(rz.count>0||rz.covered&&!rz.leftOut),gaps=short?uncoveredSales(inv):[];
+ const sold=shown?`Realized so far in ${year}${short&&(!rz!.covered||rz!.leftOut>0)?', partial':''}: ${st<0?'−':''}${dollars(Math.abs(st))} short-term, ${lt<0?'−':''}${dollars(Math.abs(lt))} long-term`:`Realized gains for ${year||'this year'} are not available`;
  const lot=(l:OpenLot,i:number)=><tr key={i}><td>{l.acquired?formatDate(l.acquired,'day'):'Not in your history'}</td><td>{shares(l.quantity)}</td><td>{l.cost==null?'—':dollars(l.cost)}</td>
   <td data-direction={l.gain==null?undefined:l.gain<0?'down':'up'}>{l.gain==null?'—':`${l.gain<0?'':'+'}${dollars(l.gain)}`}</td><td>{TERM[l.term]}</td></tr>;
  return <Card data-label="Realized gains and lots"><Takeaway>{sold}</Takeaway>
   {fromFile?<p className="ui-caption">The same year-to-date figures as Tax this year, above.</p>:rz&&<p className="ui-caption">{`${rz.label} ${rz.count} sale${rz.count===1?'':'s'} counted${rz.leftOut?`, ${rz.leftOut} left out (no cost in your history)`:''}.`}</p>}
+  {gaps.length>0&&<StatusMessage kind="missing">{COPY.tax.incomplete(gaps)}</StatusMessage>}
   {flags.map(f=><StatusMessage key={f} kind="estimated">{f}</StatusMessage>)}
   {rows.length>0&&<Disclosure variant="card" title={`Lots in ${rows.length} holding${rows.length===1?'':'s'}`}>
    {rows.map(({a,h})=><div key={`${a}${h.symbol}`}><p className="ui-caption"><b>{h.symbol}</b>{` · ${a} · ${TERM[h.term]}`}{h.lotsNote?` · ${h.lotsNote}`:''}</p>
@@ -219,7 +223,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
  const partial=partialIncome(i);
  const pos=data.gains.accounts.find(a=>a.asof)?.asof;
  return <Disclosure variant="card" title="Fine print"><ul>
-  {partial&&<li id="tax-coverage" tabIndex={-1}>* Missing or incomplete: {partial.missing.join(', ')}. {partial.omitted>0&&`${partial.omitted} sales omitted. `}The full estimate may rise with additional income or fall with losses. Check your broker’s realized gains and dividend breakdown.</li>}
+  {!!partial?.missing.length&&<li id="tax-coverage" tabIndex={-1}>* {COPY.tax.incomplete(partial.missing)} The full estimate may rise with additional income or fall with losses. Check your broker’s realized gains and dividend breakdown.</li>}
   <li><b>Tax this year</b><ul>
    {r&&<li>{`Federal tax only. From your filing status and pay (${statusWords(r.status)}, about ${dollars(r.pay)}), less the 2026 standard deduction (${dollars(STD[r.status])}). This year's investment income is added on top: short-term gains and ordinary dividends at ordinary rates; long-term gains and qualified dividends at 0%, 15% or 20%, by the band they land in.`}</li>}
    <li>{`From this year's sales and payouts in your taxable accounts, ${span}.`}</li>
@@ -260,7 +264,8 @@ export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax 
  if(!data)return <CardStack className="tax2"><PageHeader title="Tax"/><Card><StatusMessage kind="missing">The tax view is not available for this report. Refresh it in the UFO app.</StatusMessage></Card></CardStack>;
  const pay=digits?+digits:null,ok=!!status&&pay!=null,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);
  const confirm=()=>{if(!ok)return;const x={status:status!,pay:pay!};setRate(x);setEditing(false);};
- const why=data.investment?.rothConversion?.unvalued?COPY.tax.unvalued:data.investment?.status||'This year’s sales and dividends are not in your exports.';
+ const gaps=inv?[]:missingIncome(data.investment);
+ const why=data.investment?.rothConversion?.unvalued?`${COPY.tax.unvalued}${gaps.length>1?' '+COPY.tax.incomplete(gaps):''}`:`${data.investment?.status||'This year’s sales and dividends are not in your exports.'}${gaps.length?' '+COPY.tax.incomplete(gaps):''}`;
  const chartIncome=inv??partialIncome(data.investment)?.income;
  const exhibits=(r:Rate)=><>
   {chartIncome?<TaxThisYear r={r} inv={chartIncome} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}

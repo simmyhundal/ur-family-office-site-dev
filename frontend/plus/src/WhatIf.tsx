@@ -78,6 +78,7 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const [id,setId]=useState(initialAsset??assets[0]?.id??''),[back,setBack]=useState(''),[horizon,setHorizon]=useState(10);
  // A sample rate and this year's investment income belong to the primary household. Another household's assets start blank.
  const isPrimary=(a?:WhatIfAsset)=>!primaryOwner||a?.owner===primaryOwner,rateOf=(a?:WhatIfAsset)=>isPrimary(a)?sample:undefined,sampleRate=rateOf(assets.find(a=>a.id===id)??assets[0]);
+ const [paid,setPaid]=useState<number|null>(null),[paidRate,setPaidRate]=useState<number|null>(null);
  const [mids,setMids]=useState<Partial<Record<Key,number>>>({}),[married,setMarried]=useState(sampleRate?.status==='mfj');
  const [status,setStatus]=useState<Status|null>(sampleRate?.status??null);
  const [pay,setPay]=useState(sampleRate?String(sampleRate.pay):'');
@@ -92,7 +93,10 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const [loan,setLoan]=useState<number|null>(null),[price,setPrice]=useState<number|null>(null),[rate,setRate]=useState<number|null>(null),[term,setTerm]=useState<number|null>(null),[rent,setRent]=useState<number|null>(null),[income,setIncome]=useState<number|null>(null),[rentUp,setRentUp]=useState<number|null>(null),[resRentUp,setResRentUp]=useState<number|null>(null),[refiOn,setRefi]=useState(false),[keepCost,setKeepCost]=useState<number|null>(null),[resCost,setResCost]=useState<number|null>(null),[divIn,setDiv]=useState<number|null>(null),[sellIn,setSell]=useState<number|null>(null),[closeIn,setClose]=useState<number|null>(null),[exOn,setEx]=useState(false),[lossUse,setLoss]=useState<LossUse>(LOSS_USE),[segOn,setSegOn]=useState(false),[segIn,setSegIn]=useState<number|null>(null),[cashIn,setCashIn]=useState<number|null>(null),[pmiIn,setPmi]=useState<number|null>(null),[movingIn,setMoving]=useState<number|null>(null),[propIn,setProp]=useState<number|null>(null),[insIn,setIns]=useState<number|null>(null),[depIn,setDep]=useState<number|null>(null);
  const title=<div className="ui-card-header"><div><h2 id="whatif-title">What if</h2></div></div>;
  if(!data||!assets.length)return <Card>{title}<StatusMessage kind="missing">Add a property or business to compare choices.</StatusMessage></Card>;
- const asset=assets.find(a=>a.id===id)??assets[0],d=data.defaults,sheltered=!!asset.sheltered;
+ // A home or rental with a loan and no saved payment (issues 1167, 1187): the payment typed here, a month, is used for this visit, never assumed; the
+ // loan rate starts at the report's figure and can be changed to the loan's own.
+ const picked=assets.find(a=>a.id===id)??assets[0],asksPayment=picked.loan>0&&!picked.payment;
+ const asset=asksPayment?{...picked,payment:paid?paid*12:picked.payment,rate:paidRate??picked.rate}:picked,d=data.defaults,sheltered=!!asset.sheltered;
  // Taking money out of a retirement account to buy a property is not modelled, so the S&P 500 stands in for residential there (issue 681).
  // A home you will live in (the first-home story) is the residential purchase with `primary` on; an asset that carries `buy` opens on it.
  const want=(pick&&(pick===RES||pick===HOME||mixes.some(m=>m.key===pick))?pick:'')||(asset.buy?HOME:RES),sellable=!(sheltered&&(want===RES||want===HOME)),live=want===HOME&&sellable,dest=!sellable?(mixes.some(m=>m.key===SPY_KEY)?SPY_KEY:mixes[0]?.key??SPY_KEY):live?RES:want,mix=mixes.find(m=>m.key===dest);
@@ -134,7 +138,7 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const label:Record<Key,string>={keep:asset.name,dest:dest===RES?live?'Home you live in':'Residential investment property':dest===SPY_KEY?'S&P 500':mix?.name.split(' · ')[0]??'Portfolio',spy:'S&P 500'};
  // What the S&P 500 holds (issue 547), the same (i) the Overview uses, wherever it is named.
  const holds=(k:Key)=>bench&&(k==='spy'||(k==='dest'&&dest===SPY_KEY))?<BenchmarkInfo symbol="SPY" data={bench}/>:null;
- const pickAsset=(v:string)=>{const a=assets.find(x=>x.id===v),next=rateOf(a);setId(v);setMids({});if(a?.owner!==asset.owner){setTax(null);setStatus(next?.status??null);setMarried(next?.status==='mfj');setPay(next?String(next.pay):'');}setBack('');setLoan(null);setPrice(null);setRent(null);setIncome(null);setKeepCost(null);if(a)onAsset?.(a);};
+ const pickAsset=(v:string)=>{const a=assets.find(x=>x.id===v),next=rateOf(a);setId(v);setMids({});if(a?.owner!==asset.owner){setTax(null);setStatus(next?.status??null);setMarried(next?.status==='mfj');setPay(next?String(next.pay):'');}setBack('');setLoan(null);setPrice(null);setRent(null);setIncome(null);setKeepCost(null);setPaid(null);setPaidRate(null);if(a)onAsset?.(a);};
  // A home you will live in (issue 774): how long you stay is a base input with its own effect curve (set once the inputs are known).
  let stayEffect:JSX=null;
  const controls=()=><div className="ui-whatif-controls">
@@ -143,6 +147,8 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
   {mode==='back'?<SelectField label="Start" value={past?String(past.back):''} onChange={setBack} options={pasts.map(p=>({value:String(p.back),label:`${p.back} years ago (${Math.floor(p.year)})`}))}/>
    :live?<SliderField label="Years you’ll stay" tone="proposal" unit="years" min={1} max={30} value={horizon} onChange={v=>setHorizon(Math.min(30,Math.max(1,Math.round(v))))} effect={stayEffect} info={<Info title="Years you’ll stay">How long you live in the home before selling. Selling costs come off at the end, so a short stay favors renting.</Info>}/>
    :<div className="ui-whatif-horizon"><span className="ui-label">Years ahead</span><SegmentedControl label="Years ahead" options={d.horizons.map(y=>[String(y),`${y} years`] as const)} value={String(horizon)} onChange={v=>setHorizon(+v)}/></div>}
+  {asksPayment&&mode==='ahead'&&<SliderField label={COPY.decision.payment} tone="portfolio" prefix="$" step={50} min={0} max={Math.max(10000,Math.ceil(asset.loan*.03/1000)*1000)} value={paid??NaN} onChange={edit(setPaid)} info={<Info title={COPY.decision.payment}>{COPY.decision.paymentInfo}</Info>}/>}
+  {asksPayment&&mode==='ahead'&&<SliderField label={COPY.decision.mortgageRate} tone="portfolio" unit="%" min={0} max={15} step={.125} value={asset.rate*100} onChange={edit((v:number)=>setPaidRate(v/100))} info={<Info title={COPY.decision.mortgageRate}>{COPY.decision.mortgageRateInfo(pct(picked.rate))}</Info>}/>}
  </div>;
  const toggle=<SegmentedControl label="Looking back or ahead" options={[['back','Looking back'],['ahead','Looking ahead']]} value={mode} onChange={v=>onMode(v as 'back'|'ahead')}/>;
  // The Cash flow section (issue 494) is drawn into the page's one Fine print (`flowSlot`), from the same inputs as the results.
@@ -163,7 +169,8 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
  const missing=(msg:string)=>layout(<StatusMessage kind="missing">{msg}</StatusMessage>,undefined,true,undefined,true);
  if(asset.growth.startsWith('stock:'))return missing('No company price history is available for a fair single-stock range or crash test. We can’t compare keeping these shares with selling them.');
  if(keepingHome&&mode==='back')return missing('Historical housing costs and rent saved are unavailable. Choose Looking ahead to adjust them.');
- if(keepingHome&&asset.loan>0&&!asset.payment)return missing('Add the mortgage payment to compare housing costs.');
+ if(mode==='ahead'&&asset.loan>0&&!asset.payment)return missing(COPY.decision.paymentNeeded);
+ if(asksPayment&&asset.payment<=asset.loan*asset.rate)return missing(COPY.decision.paymentLow(money(asset.loan*asset.rate/12)));
  if(asset.growth.startsWith('own:')&&!data.growth[asset.growth]&&mode==='ahead')return missing('No matched account and S&P 500 payment history is available for this estimate.');
  const first=source.spy?.from?.slice(0,7),last=source.spy?.to?.slice(0,7);
  const span=first&&last?(Number(last.slice(0,4))-Number(first.slice(0,4)))*12+Number(last.slice(5))-Number(first.slice(5)):0;
@@ -210,6 +217,8 @@ export function WhatIf({investment,primaryOwner,sampleRate:sample,initialAsset,d
 
  if(mode==='back'){
   if(!past)return missing(asset.kind==='account'&&!asset.growth.startsWith('stock:')?'Its replay is below: check the account and show results.':'No purchase history to replay for this asset.');
+  // A past loan balance is worked out from the saved payment; without one the replay would pay $0 (issue 1187).
+  if(!picked.payment&&(picked.loan>0||past.loan>0))return missing(COPY.decision.pastPayments);
   const n=past.back,actual:Record<Key,number|undefined>={keep:Math.pow(asset.value/past.value,1/n)-1,dest:source.dest?.back?.[String(n)],spy:source.spy?.back?.[String(n)]};
   if(keys.some(k=>actual[k]==null||!Number.isFinite(actual[k]!)))return missing(`Not enough history to look back ${n} years for this choice.`);
   const inp:Inputs={asset:base,horizon:n,tax,res,rentGrowth:d.rentGrowth,dividend,lossUse,cashReturn:0};
