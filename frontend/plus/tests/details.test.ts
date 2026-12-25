@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {selectedStats,selectedRisk,latestValue,mixLine,BENCHMARK_MIX,type Entity,type DetailsData} from '../src/details-model';
+import {selectedStats,selectedRisk,scopedRisk,latestValue,mixLine,BENCHMARK_MIX,type Entity,type DetailsData} from '../src/details-model';
 const stats={value:200,irr:.1,excess:.02,bench_irr:.08,bench_end:190,twr:.09,sharpe:.7,dd:-.1};
 const entity:Entity={label:'Example account',kind:'account',months:['2025-01-01','2026-01-01'],values:[100,200],bench:[100,190],windows:{inception:stats,'1y':stats},bm:{ALT:{inception:{bench_irr:.12,excess:-.02,bench_end:220,bench:[100,220]},'1y':{bench_irr:.12,excess:-.02,bench_end:220,bench:[100,220]}}}};
 test('existing account figures stay fixed while selected benchmark changes',()=>{
@@ -189,4 +189,18 @@ test('money moved between accounts counts for each account and not for the total
 test('a move with only one side in the period leaves the investments total as it was',()=>{
  const w={sources:{gain:925,parts:[{label:'Old IRA',gain:-5},{label:'New Roth',gain:30,transfers:895}]}} as unknown as import('../src/types').OverviewWindow;
  assert.equal(earnings(w,false)!.gain,925);
+});
+
+// Issue 1194: accounts known only from statement balances are left out of the combined risk, and the page says so.
+test('a combined risk point worked out without an account is shown for the rest, labelled, with the reason',()=>{
+ const why='UFO has only statement balances for Old plan, so it cannot measure ups and downs.';
+ const point={label:'Your portfolio (without Old plan)',kind:'all',vol:.2,ret:.1,sharpe:.4,estimated:true,accounts:1,without:['Old plan'],note:why};
+ const held={...entity,label:'Funds'},old={...entity,label:'Old plan',market:false};
+ const data={...base,entities:[held,old],risk:{'1y':{points:[{label:'Funds',kind:'account',vol:.2,ret:.1,sharpe:.4}],left_off:[['Old plan',why,'account','']],bm:{}}},estimatedPortfolioRisk:{'1y':{point,benchmarks:{IDX:{...point,label:'IDX',kind:'benchmark'}},without:['Old plan'],note:why}}};
+ const risk=scopedRisk(data as never,'1y','IDX',[held,old],true,[]);
+ assert.equal(risk.portfolio?.label,'Your portfolio (without Old plan)');assert.equal(risk.note,why);
+ const render=(d:unknown)=>renderToStaticMarkup(React.createElement(Details,{data:d as never,benchmark:'IDX',period:'1y',onBenchmark:noop,onPeriod:noop,onNavigate:noop}));
+ const h=render(data);assert.match(h,/Your portfolio \(without Old plan\) \(1 account\)/);assert.match(h,new RegExp(why));
+ const none=render({...data,entities:[old],risk:{'1y':{points:[],left_off:[['Old plan',why,'account','']],bm:{}}},estimatedPortfolioRisk:{'1y':{point:null,benchmarks:{},without:['Old plan'],note:why}}});
+ assert.match(none,new RegExp('Combined risk is unavailable for this selection\\. '+why));assert.doesNotMatch(none,/Missing comparable monthly history|Portfolio Sharpe/);
 });

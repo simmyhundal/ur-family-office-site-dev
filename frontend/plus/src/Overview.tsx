@@ -96,7 +96,7 @@ export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,
  // Sharpe for the same window, from Python. A real household's view carries its own (the whole line: accounts, business, bank, homes);
  // the demo's family views do not, so there it stays the accounts' (the risk chart's whole-portfolio point) and says so.
  const own_=fv?.windows?.[period==='all'?'inception':period] as {sharpe?:number|null}|undefined,wholeLine=!!own_&&'sharpe' in own_;
- const sharpe=old?null:wholeLine?own_!.sharpe??null:(fam&&sel&&!ownAllOn(fam,sel.on))?null:selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio?.sharpe??null;
+ const sharpe=old?null:wholeLine?own_!.sharpe??null:(fam&&sel&&!ownAllOn(fam,sel.on))?null:(p=>p&&!p.without?p.sharpe??null:null)(selectedRisk(data as DashboardData&DetailsData,period,benchmark).portfolio);
  const ownLabel=who?.title??'Your portfolio',benchValues=old?nothing?.values:view.series[1]?.values;
  const diff=own.irr!=null&&bench.irr!=null?own.irr-bench.irr:null;
  const comparison=diff==null?'Comparison unavailable':Math.abs(diff)<.0005?'even with '+against:

@@ -71,18 +71,20 @@ function RiskReturn({n,mix,chosen,accounts,benchmark}:{n:NextPayload;mix?:Mix;ch
  const funds=mix.name.split(' · ').at(-1)??mix.name,name=(id:string)=>accounts.find(a=>a.id===id)?.label??id;
  const point=(key:string,label:string,markerLabel:string,role:'portfolio'|'proposal'|'benchmark',rets:(number|null)[],marker:'dot'|'ring'='dot'):ScatterPoint|null=>{
   const r=riskRow(rets,g.rf,months);return r.ret==null||r.vol==null?null:{key,label,markerLabel,role,marker,x:r.vol,y:r.ret,sharpe:r.sharpe};};
- const points=[point('yours','Your portfolio','Yours','portfolio',asIs),moved?point('changed',`With the change (${swap!.used.length===1?name(swap!.used[0]):swap!.used.length+' accounts'} in ${funds})`,'With the change','proposal',moved,'ring'):null,
+ const points=[g.risk_note?null:point('yours','Your portfolio','Yours','portfolio',asIs),moved&&!g.risk_note?point('changed',`With the change (${swap!.used.length===1?name(swap!.used[0]):swap!.used.length+' accounts'} in ${funds})`,'With the change','proposal',moved,'ring'):null,
   point('proposed',`${title(mix)} alone`,funds,'proposal',mix.grid_returns),bench?point('bench',`${benchmark} (benchmark)`,benchmark,'benchmark',bench):null].filter((p):p is ScatterPoint=>p!=null);
  return <Card id="evidence"><CardHeader title="Risk versus return" caption={months.length?`Past replay · ${formatDate(g.months[months[0]])} – ${formatDate(g.months[months.at(-1)!])}`:'Past replay'}/>
  {months.length<12?<StatusMessage kind="missing">Needs at least 12 months that every point shares.</StatusMessage>:<>
-  <RiskScatterChart inspect key={mix.key+chosen.join()+benchmark} points={points} label={`Yearly return versus volatility: your portfolio, ${title(mix)}${moved?', the household with the change':''}${bench?` and ${benchmark}`:''}`} xTitle="Volatility / year" yTitle="Return / year"/>
-  {(!chosen.length||!bench)&&<p className="small">{!chosen.length?'Check an account to add the household with the change.':''}{!bench?` ${benchmark} has no prices for these months.`:''}</p>}</>}
+  <RiskScatterChart inspect key={mix.key+chosen.join()+benchmark} points={points} label={`Yearly return versus volatility: ${g.risk_note?'':'your portfolio, '}${title(mix)}${moved?', the household with the change':''}${bench?` and ${benchmark}`:''}`} xTitle="Volatility / year" yTitle="Return / year"/>
+  {g.risk_note&&<p className="small">{g.risk_note}</p>}
+  {(!chosen.length&&!g.risk_note||!bench)&&<p className="small">{!chosen.length&&!g.risk_note?'Check an account to add the household with the change.':''}{!bench?` ${benchmark} has no prices for these months.`:''}</p>}</>}
  </Card>;
 }
 
 function SharpeOverTime({n,mix,chosen,accounts}:{n:NextPayload;mix?:Mix;chosen:string[];accounts:Account[]}){
  const g=n.grid;
  if(!g||g.months.length<2)return <Card><CardHeader title="Sharpe ratio over time"/><StatusMessage kind="missing">Needs a household total with monthly values.</StatusMessage></Card>;
+ if(g.risk_note)return <Card><CardHeader title="Sharpe ratio over time"/><StatusMessage kind="missing">{g.risk_note}</StatusMessage></Card>;
  const asIs=rollingSharpe(g.values,g.net,g.weighted,g.rf,g.window);
  const swap=mix?swappedHousehold(g,n.moves??{},mix.key,chosen):undefined;
  const moved=swap?.used.length?rollingSharpe(swap.values,g.net,g.weighted,g.rf,g.window):undefined;

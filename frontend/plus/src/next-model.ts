@@ -18,7 +18,7 @@ export type Mix={key:string;name:string;group?:string;weights:Record<string,numb
  forward?:import('./whatif-model').Range&{label?:string}};
 export type Today={total:number;funds:{symbol:string;name?:string;weight:number;value:number;cash?:boolean}[];lines:{label:string;value:number;weight:number}[]};
 /** The household's month-ends, with what the page needs to recompute the total for any set of swapped accounts. */
-export type Grid={months:string[];values:number[];net:number[];weighted:number[];rf:number[];window:number;members:string[];actual:Record<string,number[]>;
+export type Grid={risk_note?:string;months:string[];values:number[];net:number[];weighted:number[];rf:number[];window:number;members:string[];actual:Record<string,number[]>;
  /** Each comparison index's monthly return on the same month-ends (null where it has no price). */
  bench?:Record<string,(number|null)[]>};
 export type NextPayload={adoptionTracking?:AdoptionTracking;error?:string;asof?:string;estimated?:boolean;

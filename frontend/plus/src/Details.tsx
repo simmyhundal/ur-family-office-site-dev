@@ -20,7 +20,7 @@ type Props={explore?:Explore;data:DashboardData&DetailsData;benchmark:string;per
 const asOfWords=(asOf:string,today:string)=>formatDate(asOf,'day').replace(asOf.slice(0,4)===today.slice(0,4)?/,? \d{4}$/:/$^/,'');
 function valueChart(stats:Stats,label:string,benchmark:string):RoiChart|null{const c=stats.chart;return c?{label:`${label} value and ${benchmark} comparison over time`,dates:c.months,ownLabel:label,own:c.values,estimated:c.estimated,quality:c.estimated?undefined:'estimated',benchKey:benchmark,benchLabel:benchmark,bench:c.bench}:null;}
 function RiskChart({risk,benchmark}:{risk:ReturnType<typeof scopedRisk>;benchmark:string}){
- const {accounts,portfolio,benchmark:bp,excluded,missing}=risk;
+ const {accounts,portfolio,benchmark:bp,excluded,missing,note}=risk;
  const points=[...accounts,...(portfolio?[portfolio]:[]),...(bp?[bp]:[])];
  const plotted:ScatterPoint[]=accounts.map((q,i)=>({key:q.label,label:q.label,markerLabel:String(i+1),sharpe:q.sharpe,x:q.vol,y:q.ret,role:'portfolio'}));
  if(portfolio)plotted.push({key:'portfolio',label:portfolio.label,markerLabel:'P',marker:'ring',sharpe:portfolio.sharpe,x:portfolio.vol,y:portfolio.ret,role:'portfolio'});
@@ -29,10 +29,11 @@ function RiskChart({risk,benchmark}:{risk:ReturnType<typeof scopedRisk>;benchmar
  const lede=!Number.isFinite(gap)?null:gap===0?`Your Sharpe ratio matched ${benchmark}’s.`:
   `Your Sharpe ratio was ${Math.abs(gap)<.005?'less than 0.01':groupedNumber(Math.abs(gap),2)} ${gap>0?'higher':'lower'} than ${benchmark}’s.`;
  return <Card className="details-risk">{lede&&<Takeaway>{lede}</Takeaway>}<CardHeader title="Risk versus return"/>
- {!portfolio&&<StatusMessage kind="missing">Combined risk is unavailable for this selection.{missing.length>0&&` Missing comparable monthly history for ${missing.join(', ')}.`}</StatusMessage>}
+ {!portfolio&&<StatusMessage kind="missing">Combined risk is unavailable for this selection.{note?` ${note}`:missing.length>0&&` Missing comparable monthly history for ${missing.join(', ')}.`}</StatusMessage>}
+ {portfolio?.without&&<p className="ui-caption">{note}</p>}
  {!!accounts.length&&<><p className="ui-caption">{COPY.returns.riskBasis}</p><RiskScatterChart inspect points={plotted} label="Annual return versus volatility" xTitle="Volatility / year" yTitle={COPY.returns.riskAxis}/>
  <Legend items={[{label:'Accounts',role:'portfolio',marker:'dot'},...(portfolio?[{label:portfolio.label,role:'portfolio' as const,marker:'ring' as const}]:[]),...(bp?[{label:benchmark,role:'benchmark' as const,marker:'dot' as const}]:[])]}/>
- {lede&&portfolio&&<><h3>Portfolio Sharpe</h3><DivergingBars label="Whole portfolio Sharpe compared with the selected benchmark" rows={[{label:`Your portfolio${portfolio.accounts?` (${portfolio.accounts} ${portfolio.accounts===1?'account':'accounts'})`:''}`,value:portfolio.sharpe,role:'portfolio'},{label:benchmark,value:bp?.sharpe??null,role:'benchmark'}]}/></>}
+ {lede&&portfolio&&<><h3>Portfolio Sharpe</h3><DivergingBars label="Whole portfolio Sharpe compared with the selected benchmark" rows={[{label:`${portfolio.without?portfolio.label:'Your portfolio'}${portfolio.accounts?` (${portfolio.accounts} ${portfolio.accounts===1?'account':'accounts'})`:''}`,value:portfolio.sharpe,role:'portfolio'},{label:benchmark,value:bp?.sharpe??null,role:'benchmark'}]}/></>}
  {portfolio&&!lede&&<StatusMessage kind="missing">Sharpe comparison unavailable for this period.</StatusMessage>}
  <Disclosure title="How this is measured"><DataTable label="Risk and return points"><thead><tr><th>Account</th><th>Return / year</th><th>Volatility / year</th><th>Sharpe</th></tr></thead><tbody>{points.map(q=><tr key={q.label}><th scope="row">{q.kind==='benchmark'?benchmark:q.kind==='account'?`${accounts.findIndex(a=>a.label===q.label)+1}. ${q.label}`:`P. ${q.label}`}</th><td className={q.kind==='benchmark'?'benchmark-value':'own-value'}>{percent(q.ret,true)}</td><td>{percent(q.vol)}</td><td>{ratio(q.sharpe)}</td></tr>)}</tbody></DataTable></Disclosure></>}
  {!!excluded.length&&<Disclosure title={`Data not included (${excluded.length})`}><ul>{excluded.map(q=><li key={q[0]}>{q[0]}: {q[1]}</li>)}</ul></Disclosure>}
