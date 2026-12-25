@@ -35,7 +35,7 @@ export function SankeyWide({c,width}:{c:Computed;width:number}){
    <rect x={xL} y={a.y} width={NW} height={a.h} className={s.kind}/>
    <text x={xL-8} y={cy-3} textAnchor="end" className="sk-name" data-def={s.k} tabIndex={0}>{s.name}</text>
    <text x={xL-8} y={cy+13} textAnchor="end">{s.sub}</text>
-   <text x={xL+NW+8} y={cy+4} className="sk-tax">{`= ${dollars(s.tax)}`}</text></g>;})}
+   {!s.missing&&<text x={xL+NW+8} y={cy+4} className="sk-tax">{`= ${dollars(s.tax)}`}</text>}</g>;})}
   {G.map(g=>{const m=M[g.g];return <g key={g.g}>
    <rect x={xM} y={m.y} width={NW} height={m.h} className={g.kind}/>
    <text x={xM+NW+8} y={m.y+m.h/2-3} className="sk-name">{g.label}</text>
@@ -50,7 +50,7 @@ export function SankeyList({c}:{c:Computed}){
  const {sources:S,groups:G,base:{regularTax:TOTAL}}=c;
  return <>{G.map(g=>{const col=g.kind==='ord'?'var(--tx-ord)':'var(--tx-lt)';
   return <div className="skn-group" key={g.g}><div className="skn-head"><span><i style={{background:col}}/>{g.rate===0&&g.tax===0&&g.label==="Standard deduction"?"Covered by the standard deduction":`At the ${g.label}`}</span><span>{dollars(g.tax)}</span></div>
-   {S.flatMap(s=>s.flows.filter(f=>f.group===g).map(f=><div className="skn-row" key={`${g.g}-${s.k}`}>
+   {S.filter(s=>!s.missing).flatMap(s=>s.flows.filter(f=>f.group===g).map(f=><div className="skn-row" key={`${g.g}-${s.k}`}>
     <span data-def={s.k} tabIndex={0}>{s.name}</span><small>{`${dollars(f.income)} × ${pct(g.rate)}`}</small><b>{dollars(f.tax)}</b>
     <span className="bar"><i style={{width:`${TOTAL?(f.tax/TOTAL*100).toFixed(1):0}%`,background:col}}/></span></div>))}</div>;})}
   <div className="skn-total"><span>Bracket tax</span><span>{dollars(TOTAL)}</span></div></>;

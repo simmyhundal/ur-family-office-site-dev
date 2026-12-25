@@ -68,6 +68,12 @@ export const COPY={
   chart:'Lines show what you hold, less loans. Each drop is a sale, after tax and costs.',
  },
  tax:{
+  recorded:'Recorded income this year',
+  notRecorded:'not counted',
+  assumed:'Assumes the Roth conversion was all pre-tax. ',
+  noValue:'a Roth conversion with no value',
+  unvalued:'A Roth conversion this year has no value in your files.',
+  partial:(missing:string[],omitted:number)=>{const left=[...missing,...(omitted?[`${omitted} ${omitted===1?'sale':'sales'}`]:[])];return left.length?`Partial. Not counted: ${left.join(', ')}. `:'Partial. ';},
   scope:(name:string)=>`Tax records are available for ${name} only. Select that household to review its taxes.`,
   switchTo:(name:string)=>`Show only ${name}`,
   owner:(who:string)=>`Taxes for ${who}`,

@@ -26,7 +26,7 @@ export type Harvest={lots:LossLot[];count:number;washCount:number;shortTerm:numb
  carryover:{shortTerm:number;longTerm:number}|null;
  offset:{gains:number;losses:number;againstGains:number;againstOrdinary:number;carriedForward:number;room:number}|null};
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
-export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null};
+export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null;/** This year's Roth conversions from the activity (absent: none). `unvalued` moves have no amount in any file. */rothConversion?:{amount:number;unvalued:number}};
 export type TaxData={
  whereTaxesApply:{total:number;groups:TaxGroup[]};
  gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[];lotsFlags?:string[]}[];noPositions:string[];cashOmitted:number;term:string;
@@ -81,11 +81,11 @@ export function saleRoom({status,pay}:Rate){
 /** The same for a sale today, on top of this year's other investment income, so Decisions and Taxes agree. */
 export function saleRoomToday(r:Rate,inv:Income){
  const B=scenario(r.status,r.pay,inv),{niitRoom,brackets}=saleRoom(r);
- return {niitRoom:Math.max(0,niitRoom-(B.ordInv+B.pref)),brackets:{...brackets,base:brackets.base+inv.ordinaryDividends,year:{short:inv.shortTerm,long:inv.longTerm,carried:inv.longCarried??0,qualified:inv.qualifiedDividends}}};
+ return {niitRoom:Math.max(0,niitRoom-(B.ordInv+B.pref)),brackets:{...brackets,base:brackets.base+inv.ordinaryDividends+(inv.conversion??0),year:{short:inv.shortTerm,long:inv.longTerm,carried:inv.longCarried??0,qualified:inv.qualifiedDividends}}};
 }
 export const LOSS_CAP=3000;
 export type Slice=[rate:number,amount:number];
-export type Income={shortTerm:number;ordinaryDividends:number;longTerm:number;qualifiedDividends:number;/** The part of `longTerm` that is a loss carried in from earlier years, when there is one. */longCarried?:number};
+export type Income={shortTerm:number;ordinaryDividends:number;longTerm:number;qualifiedDividends:number;/** A Roth conversion, assumed all pre-tax: ordinary income, not investment income. */conversion?:number;/** The part of `longTerm` that is a loss carried in from earlier years, when there is one. */longCarried?:number};
 
 /** Ordinary income fills the brackets from $0: the slices of `amt` that sit on top of `base`. */
 export function ordSlices(st:Status,base:number,amt:number):Slice[]{
@@ -110,7 +110,7 @@ export function scenario(st:Status,pay:number,inv:Income,stL=0,ltL=0,extraLT=0,e
  if(nST<0){loss-=nST;nST=0;} if(nLT<0){loss-=nLT;nLT=0;}
  const ded=Math.min(loss,LOSS_CAP),carry=loss-ded;
  // `net` is pay less the standard deduction. Below zero, the unused deduction covers ordinary investment income first, then long-term.
- const net=pay-STD[st],ordInv=nST+inv.ordinaryDividends-ded,ordBase=Math.max(0,net+Math.min(0,ordInv)),ordTop=Math.max(0,net+ordInv),ordAmt=Math.max(0,ordTop-ordBase);
+ const net=pay-STD[st],ordInv=nST+inv.ordinaryDividends+(inv.conversion??0)-ded,ordBase=Math.max(0,net+Math.min(0,ordInv)),ordTop=Math.max(0,net+ordInv),ordAmt=Math.max(0,ordTop-ordBase);
  const pref=nLT+inv.qualifiedDividends,top=Math.max(0,net+ordInv+pref),freeOrd=Math.max(0,ordInv)-ordAmt,freePref=pref-(top-ordTop),left=Math.max(0,-(net+ordInv+pref));
  const oS=ordSlices(st,ordBase,ordAmt),lS=ltSlices(st,ordTop,top-ordTop);
  const regularTax=taxOf(ordSlices(st,0,ordBase))-taxOf(ordSlices(st,0,payT))+taxOf(oS)+taxOf(lS);
@@ -123,9 +123,9 @@ export const words2=(sl:Slice[])=>[...new Set(sl.map(x=>pct(x[0])))].join(' to '
 
 /** The four income kinds when all are available; null when any is missing. */
 export function incomeOf(i?:Investment):Income|null{
- if(!i||i.shortTerm==null||i.ordinaryDividends==null||i.longTerm==null||i.qualifiedDividends==null)return null;
+ if(!i||i.shortTerm==null||i.ordinaryDividends==null||i.longTerm==null||i.qualifiedDividends==null||i.rothConversion?.unvalued)return null;
  const carry=i.harvest?.carryover??i.carryover;
- return {shortTerm:i.shortTerm-(carry?.shortTerm??0),ordinaryDividends:i.ordinaryDividends,longTerm:i.longTerm-(carry?.longTerm??0),qualifiedDividends:i.qualifiedDividends,...(carry?.longTerm?{longCarried:carry.longTerm}:{})};
+ return {shortTerm:i.shortTerm-(carry?.shortTerm??0),ordinaryDividends:i.ordinaryDividends,longTerm:i.longTerm-(carry?.longTerm??0),qualifiedDividends:i.qualifiedDividends,...(i.rothConversion?.amount?{conversion:i.rothConversion.amount}:{}),...(carry?.longTerm?{longCarried:carry.longTerm}:{})};
 }
 
 export type Rate={status:Status;pay:number};
@@ -136,11 +136,11 @@ export function parseRate(raw:string|null|undefined):Rate|null{
  return null;
 }
 
-export type SrcKey='st'|'od'|'lt'|'qd';
+export type SrcKey='st'|'od'|'lt'|'qd'|'rc';
 export type Kind='ord'|'lt';
 export type Group={g:string;kind:Kind;rate:number;income:number;tax:number;label:string};
 export type Flow={group:Group;income:number;tax:number};
-export type Source={k:SrcKey;name:string;kind:Kind;income:number;tax:number;sub:string;flows:Flow[]};
+export type Source={k:SrcKey;name:string;kind:Kind;income:number;tax:number;sub:string;flows:Flow[];/** No figure in the files: shown as such, never as $0. */missing?:boolean};
 const SRC:{k:SrcKey;name:string;kind:Kind}[]=[{k:'st',name:'Short-term gains',kind:'ord'},{k:'od',name:'Ordinary dividends',kind:'ord'},{k:'lt',name:'Long-term gains',kind:'lt'},{k:'qd',name:'Qualified dividends',kind:'lt'}];
 export type Computed={base:Scenario;total:number;groups:Group[];sources:Source[]};
 /** Splits the base scenario into tax-by-source-by-rate (the Sankey). Bands show regular tax. The surtax is calculated once on net investment income. */
@@ -149,8 +149,9 @@ export function compute(r:Rate,inv:Income):Computed{
  const groups:Group[]=[...B.oS.map(([rate,x],n)=>({g:`o${n}`,kind:'ord' as Kind,rate,income:x,tax:0,label:`${pct(rate)} ordinary rate`})),
   ...B.lS.map(([rate,x],n)=>({g:`l${n}`,kind:'lt' as Kind,rate,income:x,tax:0,label:`${pct(rate)} long-term rate`})),
   ...([['o','ord',B.freeOrd],['l','lt',B.freePref]] as [string,Kind,number][]).filter(x=>x[2]>.5).map(([k,kind,income])=>({g:`${k}free`,kind,rate:0,income,tax:0,label:'Standard deduction'}))];
- const amount={st:inv.shortTerm,od:inv.ordinaryDividends,lt:inv.longTerm,qd:inv.qualifiedDividends};
- const sources=SRC.map(s=>{
+ const amount={st:inv.shortTerm,od:inv.ordinaryDividends,lt:inv.longTerm,qd:inv.qualifiedDividends,rc:inv.conversion??0};
+ const lines=inv.conversion?[...SRC.slice(0,2),{k:'rc' as SrcKey,name:'Roth conversion',kind:'ord' as Kind},...SRC.slice(2)]:SRC;
+ const sources=lines.map(s=>{
   const income=amount[s.k],pool=s.kind==='ord'?B.ordAmt+B.freeOrd:B.pref,flows:Flow[]=[];
   groups.filter(G=>G.kind===s.kind).forEach(G=>{const x=pool>0?G.income*income/pool:0,t=x*G.rate;flows.push({group:G,income:x,tax:t});G.tax+=t;});
   const tax=flows.reduce((a,f)=>a+f.tax,0);
@@ -175,7 +176,7 @@ export function niitOf(st:Status,pay:number,inv:Income,stL=0,ltL=0):number{
  if(nST<0&&nLT>0){nLT+=nST;nST=0;}else if(nLT<0&&nST>0){nST+=nLT;nLT=0;}
  const loss=(nST<0?-nST:0)+(nLT<0?-nLT:0),ded=Math.min(loss,LOSS_CAP);
  const nii=Math.max(0,Math.max(nST,0)+Math.max(nLT,0)+inv.ordinaryDividends+inv.qualifiedDividends-ded);
- return NIIT_RATE*Math.min(nii,Math.max(0,pay+nii-NIIT_AT[st]));
+ return NIIT_RATE*Math.min(nii,Math.max(0,pay+(inv.conversion??0)+nii-NIIT_AT[st]));  // a conversion raises income, not investment income
 }
 /** Incremental federal liability relative to pay alone, with sales included in investment income. */
 export function saleTaxEstimate(r:Rate,inv:Income,long=0,short=0){
@@ -226,8 +227,11 @@ export function partialIncome(i?:Investment){
  const missing=keys.filter(k=>i[k]==null).map(k=>labels[k]);
  const sales=i.realized;
  const observed=sales&&sales.count>0&&(!i.asof||String(sales.year)===i.asof.slice(0,4))?sales:null;
- if(missing.length===keys.length&&!observed)return null;
+ const converted=i.rothConversion,unvalued=!!converted?.unvalued;
+ if(missing.length===keys.length&&!observed&&!converted)return null;
  const subset={...i,shortTerm:i.shortTerm??observed?.shortTerm??0,longTerm:i.longTerm??observed?.longTerm??0,
-  ordinaryDividends:i.ordinaryDividends??0,qualifiedDividends:i.qualifiedDividends??0};
- return {income:incomeOf(subset)!,missing,omitted:observed?.leftOut??0};
+  ordinaryDividends:i.ordinaryDividends??0,qualifiedDividends:i.qualifiedDividends??0,...(converted?{rothConversion:{amount:converted.amount,unvalued:0}}:{})};
+ // Recorded nowhere, not even by the sales: never shown as $0.
+ const absent=keys.filter(k=>i[k]==null&&!(observed&&(k==='shortTerm'||k==='longTerm')));
+ return {income:incomeOf(subset)!,missing:unvalued?[...missing,'Roth conversion value']:missing,unvalued,absent,recorded:subset,omitted:observed?.leftOut??0};
 }

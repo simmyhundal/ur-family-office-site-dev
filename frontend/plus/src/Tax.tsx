@@ -10,13 +10,14 @@ import {money,percent,formatDate} from './ui/format';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {COPY} from './copy';
 import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,
- saleTaxEstimate,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
+ saleTaxEstimate,type SrcKey,type TaxData,type Rate,type Status,type Income,type Investment,type LossLot,type OpenLot} from './tax-model';
 
 const DEFS:Record<string,[string,string]>={
  st:['Short-term gains','Profit on shares sold within a year of buying them. Taxed at your ordinary rate, like your pay.'],
  lt:['Long-term gains','Profit on shares held more than a year before selling. Taxed at 0%, 15% or 20%, depending on income.'],
  od:['Ordinary dividends','Dividends that don’t qualify for the lower rate, such as most bond-fund and money-market payouts. Taxed like your pay.'],
  qd:['Qualified dividends','Most stock-fund dividends, if you held the shares more than 60 days around the payout. Taxed at the lower long-term rate.'],
+ rc:['Roth conversion','Money moved from a pre-tax account into a Roth this year, taxed like your pay. Assumes all of it was pre-tax money: after-tax money in the account would lower the tax.'],
  wash:['Wash sale','A purchase of substantially identical securities within 30 days before or after a loss sale can disallow the loss. Check other accounts, including a spouse’s accounts, IRAs and reinvested dividends. The model excludes the entire flagged lot.'],
  ltcg:['Long-term capital gains tax','What you’d owe if you sold today and every lot had been held over a year, with the gains added on top of this year’s income. A loss lowers it.'],
  cgt:['Capital gains tax','What you’d owe if you sold today, with the gains added on top of this year’s income. Shares held a year or less are taxed at your ordinary rate, longer at the long-term rate. Shares with no purchase date in your files count as long-term. A loss lowers it.'],
@@ -47,18 +48,22 @@ export function RateFields({status,digits,onStatus,onDigits,onEnter,previewBrack
 const NotAvailable=({label,children}:{label:string;children:string})=><Card data-label={label}><Takeaway>{`${label}: not available`}</Takeaway><StatusMessage kind="missing">{children}</StatusMessage></Card>;
 
 // ---- Exhibits ----
+const INCOME:Partial<Record<SrcKey,'shortTerm'|'ordinaryDividends'|'longTerm'|'qualifiedDividends'>>={st:'shortTerm',od:'ordinaryDividends',lt:'longTerm',qd:'qualifiedDividends'};
 function TaxThisYear({r,inv,investment}:{r:Rate;inv:Income;investment?:Investment}){
- const c=useMemo(()=>compute(r,inv),[r,inv]),[ref,w]=useWidth(),B=c.base,yr=yearOf(investment);
- const partial=partialIncome(investment);
- const alt=c.sources.map(s=>`${s.name}: ${s.sub}, ${dollars(s.tax)} tax`).join('. ')+`. Before surtax ${dollars(B.regularTax)}.`;
+ const computed=useMemo(()=>compute(r,inv),[r,inv]),[ref,w]=useWidth(),B=computed.base,yr=yearOf(investment);
+ const partial=partialIncome(investment),absent=partial?.absent??[];
+ const c={...computed,sources:computed.sources.map(s=>absent.some(k=>k===INCOME[s.k])?{...s,missing:true,sub:COPY.tax.notRecorded}:s)};
+ const alt=c.sources.map(s=>s.missing?`${s.name}: ${s.sub}`:`${s.name}: ${s.sub}, ${dollars(s.tax)} tax`).join('. ')+`. Before surtax ${dollars(B.regularTax)}.`;
+ // Bands cannot show a loss: then the recorded figures are drawn as they are, gains and losses on one axis.
+ const loss=inv.shortTerm<0||inv.longTerm<0,recorded=partial?.recorded??investment;
  return <Card data-label="Tax this year">
   <Takeaway>{partial?<>Estimated tax on recorded income only {dollars(c.total)}<a href="#tax-coverage" aria-label="Missing tax information" onClick={e=>{
    const note=e.currentTarget.closest('.tax2')?.querySelector<HTMLElement>('#tax-coverage');
    const details=note?.closest('details');
    if(note&&details){e.preventDefault();details.open=true;note.focus();}
-  }}>*</a></>:`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
-  <p className="ui-caption">{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
-  {inv.shortTerm>=0&&inv.longTerm>=0&&<div className="sk">
+  }}>*</a></>:inv.conversion?`Your ${yr?`${yr} `:''}investment and conversion tax is estimated at ${dollars(c.total)}`:`Your ${yr?`${yr} `:''}investment tax so far is estimated at ${dollars(c.total)}`}</Takeaway>
+  <p className="ui-caption">{partial&&COPY.tax.partial([...c.sources.filter(s=>s.missing).map(s=>s.name.toLowerCase()),...(partial.unvalued?[COPY.tax.noValue]:[])],partial.omitted)}{inv.conversion?COPY.tax.assumed:''}{`${dollars(B.regularTax)} in bracket tax plus ${dollars(B.niit)} in net investment income tax. Federal only.`}</p>
+  {loss?<DollarPlot label={COPY.tax.recorded} rows={c.sources.filter(s=>!s.missing).map(s=>({name:s.name,role:'portfolio' as const,value:(INCOME[s.k]&&recorded?.[INCOME[s.k]!])??s.income}))}/>:<div className="sk">
    <div className="sk-wide" ref={ref} role="img" aria-label={alt}><SankeyWide c={c} width={w}/></div>
    <div className="sk-narrow"><SankeyList c={c}/></div>
    <div className="sk-key sk-wide" aria-hidden="true"><span><i style={{background:'var(--tx-ord)'}}/><span>{B.oS.length?`Ordinary rates (${words2(B.oS)})`:'Ordinary income'}</span></span>
@@ -218,6 +223,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
   <li><b>Tax this year</b><ul>
    {r&&<li>{`Federal tax only. From your filing status and pay (${statusWords(r.status)}, about ${dollars(r.pay)}), less the 2026 standard deduction (${dollars(STD[r.status])}). This year's investment income is added on top: short-term gains and ordinary dividends at ordinary rates; long-term gains and qualified dividends at 0%, 15% or 20%, by the band they land in.`}</li>}
    <li>{`From this year's sales and payouts in your taxable accounts, ${span}.`}</li>
+   {!!i?.rothConversion?.amount&&<li>{`The Roth conversion of ${dollars(i.rothConversion.amount)} is from your activity history, added to ordinary income as if all of it was pre-tax money. After-tax money in the account would lower the tax. An estimate, not advice.`}</li>}
    {i?.status&&<li>{i.status}</li>}
    <li>Federal estimates include a 3.8% tax on the smaller of net investment income or modified adjusted gross income above $250,000 for joint filers and $200,000 for single or head-of-household filers. We approximate that income using pay and net investment income.</li>
    <li>In the chart, band width shows tax dollars, not income.</li></ul></li>
@@ -254,7 +260,7 @@ export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax 
  if(!data)return <CardStack className="tax2"><PageHeader title="Tax"/><Card><StatusMessage kind="missing">The tax view is not available for this report. Refresh it in the UFO app.</StatusMessage></Card></CardStack>;
  const pay=digits?+digits:null,ok=!!status&&pay!=null,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);
  const confirm=()=>{if(!ok)return;const x={status:status!,pay:pay!};setRate(x);setEditing(false);};
- const why=data.investment?.status||'This year’s sales and dividends are not in your exports.';
+ const why=data.investment?.rothConversion?.unvalued?COPY.tax.unvalued:data.investment?.status||'This year’s sales and dividends are not in your exports.';
  const chartIncome=inv??partialIncome(data.investment)?.income;
  const exhibits=(r:Rate)=><>
   {chartIncome?<TaxThisYear r={r} inv={chartIncome} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
