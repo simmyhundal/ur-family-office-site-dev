@@ -129,3 +129,12 @@ svg [data-def]{outline:none}
 }
 :root:root .plus-ui .tax2 section.ui-card[data-label]::before{color:var(--accent);font-size:12px;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
 :root:root .plus-ui .tax2 section.ui-card[data-label]{border-top:1px solid var(--line);padding-top:18px;min-width:0}
+/* Estimated federal tax payment (issue 1175): the answer, then its few inputs, two across where there is room */
+.est-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:6px 32px;align-items:start}
+.est-rows,.est-scope{grid-column:1/-1}
+.est-row{display:flex;flex-wrap:wrap;align-items:end;gap:0 20px}
+.est-row>fieldset{flex:0 1 230px}
+.est-date{box-sizing:border-box;width:100%;min-height:48px;padding:0 12px;border:1px solid var(--line-2);border-radius:2px;background:var(--surface);color:var(--ink);font:inherit;font-size:17px}
+.est-link{border:0;background:none;min-height:44px;padding:0;font:inherit;font-size:14px;font-weight:650;color:var(--accent);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.est-rows .est-link:not(.est-row *){margin-top:8px}
+.fineprint a,.tax2 .ui-disclosure li a{color:var(--accent)}

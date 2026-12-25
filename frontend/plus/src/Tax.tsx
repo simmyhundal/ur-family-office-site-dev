@@ -5,8 +5,10 @@ import {RothCheck} from './Roth';
 import {useMemo,useState} from 'react';
 import {ChoiceGate} from './ui/ChoiceGate';
 import {useDefinitions,Info} from './ui/definitions';
-import {Card,CardStack,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
+import {Card,CardStack,ChoiceButtons,MoneyInput,SelectField,PageHeader,Takeaway,StatusMessage,Disclosure} from './ui/components';
 import {money,percent,formatDate} from './ui/format';
+import {EstimatedFinePrint,EstimatedPayment,NO_ANSWERS} from './EstimatedTax';
+import {localToday} from './estimated-tax-model';
 import {SankeyWide,SankeyList,useWidth} from './tax-sankey';
 import {COPY} from './copy';
 import {STATUSES,STD,LTT,ORD,dollars,pct,words2,federalRates,ordRateAt,compute,lotCut,harvestSaving,incomeOf,partialIncome,missingIncome,uncoveredSales,untypedDividends,
@@ -35,11 +37,9 @@ const yearOf=(i?:Investment)=>i?.asof?i.asof.slice(0,4):'';
 export function RateFields({status,digits,onStatus,onDigits,onEnter,previewBracket=true,id='tax-pay'}:{previewBracket?:boolean;id?:string;status:Status|null;digits:string;onStatus(s:Status):void;onDigits(d:string):void;onEnter():void}){
  const pay=digits?+digits:null,ok=!!status&&pay!=null;
  return <div className="tax-pick">
-  <fieldset><legend>Filing status</legend>
-   <div className="seg">{STATUSES.map(s=><button type="button" key={s.value} aria-pressed={status===s.value} onClick={()=>onStatus(s.value)}>{s.label}</button>)}</div></fieldset>
+  <ChoiceButtons legend="Filing status" options={STATUSES} value={status} onChange={onStatus}/>
   <fieldset><label className="lab" htmlFor={id}>Household pay, before tax</label>
-   <div className="money"><span>$</span><input id={id} inputMode="numeric" autoComplete="off" placeholder="180,000" value={digits?(+digits).toLocaleString('en-US'):''}
-    onChange={e=>onDigits(e.target.value.replace(/\D/g,'').slice(0,8))} onKeyDown={e=>{if(e.key==='Enter'&&ok)onEnter();}}/></div>
+   <MoneyInput id={id} placeholder="180,000" value={digits} onChange={onDigits} onEnter={()=>{if(ok)onEnter();}}/>
    <p className="hint">{COPY.tax.payHint}</p></fieldset>
   {previewBracket&&<p className={`pick-res${ok?'':' wait'}`} aria-live="polite">{ok?`That puts you in the ${pct(federalRates({status:status!,pay:pay!}).ordinary)} bracket before any investment income.`:'Pick both to see your rates.'}</p>}
  </div>;
@@ -223,7 +223,7 @@ function Where({t}:{t:TaxData['whereTaxesApply']}){
    <small>{g.accounts.map(a=>a.label+(a.nonMarket?' (non-market)':'')).join(', ')}</small></li>)}</ul></Card>;
 }
 
-function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
+function FinePrint({r,data,today}:{r:Rate|null;data:TaxData;today:string}){
  const i=data.investment,span=i?.from&&i.asof?`${formatDate(i.from,'day')} to ${formatDate(i.asof,'day')}`:'this year';
  const partial=partialIncome(i);
  const pos=data.gains.accounts.find(a=>a.asof)?.asof;
@@ -237,6 +237,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
    {i?.status&&<li>{i.status}</li>}
    <li>Federal estimates include a 3.8% tax on the smaller of net investment income or modified adjusted gross income above $250,000 for joint filers and $200,000 for single or head-of-household filers. We approximate that income using pay and net investment income.</li>
    <li>In the chart, band width shows tax dollars, not income.</li></ul></li>
+  {data.estimatedTax&&<EstimatedFinePrint rules={data.estimatedTax} today={today}/>}
   <li><b>Room in your tax brackets</b><ul>
    <li>Assumes the standard deduction. If you itemize, or put pay into a pre-tax 401(k) beyond what W-2 box 1 leaves out, your taxable income is lower.</li>
    <li>Losses first cancel this year's gains. Up to $3,000 more ($1,500 if married filing separately) comes off other income; the rest carries forward with no time limit.</li>
@@ -258,7 +259,7 @@ function FinePrint({r,data}:{r:Rate|null;data:TaxData}){
  </ul></Disclosure>;
 }
 
-export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax this is. */owner?:string;samplePreview?:boolean;data?:TaxData;initialRate?:Rate|null;blank?:boolean}){
+export function Tax({owner,data,initialRate,blank,samplePreview,today=localToday()}:{/** The reader's own day, not the day the report was built. */today?:string;/** Whose tax this is. */owner?:string;samplePreview?:boolean;data?:TaxData;initialRate?:Rate|null;blank?:boolean}){
  // `blank` (the dashboard): the form starts empty on every visit, with nothing pre-filled or remembered. Otherwise the invented
  // demo households carry a sample rate, which wins over a rate left in this browser by an earlier visit.
  const sample=blank&&!samplePreview?null:data?.sampleRate??null,start=blank?sample:initialRate??sample;
@@ -266,6 +267,8 @@ export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax 
  const [editing,setEditing]=useState(blank||!initialRate);
  const [status,setStatus]=useState<Status|null>(start?.status??null);
  const [digits,setDigits]=useState(start?String(start.pay):'');
+ // Held here, not in the card, so changing the filing status or pay keeps them. In memory only, like the rate: leaving Taxes clears both.
+ const [answers,setAnswers]=useState(NO_ANSWERS);
  const tip=useDefinitions(DEFS);
  if(!data)return <CardStack className="tax2"><PageHeader title="Tax"/><Card><StatusMessage kind="missing">The tax view is not available for this report. Refresh it in the UFO app.</StatusMessage></Card></CardStack>;
  const pay=digits?+digits:null,ok=!!status&&pay!=null,confirmed=!!rate&&!editing,inv=incomeOf(data.investment);
@@ -275,12 +278,13 @@ export function Tax({owner,data,initialRate,blank,samplePreview}:{/** Whose tax 
  const chartIncome=inv??partialIncome(data.investment)?.income;
  const exhibits=(r:Rate)=><>
   {chartIncome?<TaxThisYear r={r} inv={chartIncome} investment={data.investment}/>:<NotAvailable label="Tax this year">{why}</NotAvailable>}
+  {data.estimatedTax&&<EstimatedPayment rules={data.estimatedTax} status={r.status} today={today} answers={answers} onAnswers={setAnswers}/>}
   {data.roth&&<RothCheck key={r.status+":"+r.pay} data={data.roth} rate={r} inv={inv}/> }
   {inv?<Room r={r} inv={inv}/>:<NotAvailable label="Room in your tax brackets">{why}</NotAvailable>}
   <LossComparison r={r} inv={inv} investment={data.investment}/>
   <SellAll r={r} inv={inv} data={data}/>
   <div className="demoted"><Lots data={data}/><Where t={data.whereTaxesApply}/></div>
-  <FinePrint r={r} data={data}/></>;
+  <FinePrint r={r} data={data} today={today}/></>;
  // The bracket named in the summary is the one the last dollar of ordinary income lands in, investments included.
  const bracket=rate?pct((top=>top>0?ordRateAt(rate.status,top):0)(inv?compute(rate,inv).base.ordTop:rate.pay-STD[rate.status])):'';
  return <CardStack className="tax2"><PageHeader title="Tax"/>

@@ -1,5 +1,5 @@
 // Tax tab data and engine (issues 385, 386; decision 0017). Facts from the user's own exports, plus a federal estimate from the
-// filing status and pay the user types in (stored only in this browser). Never guessed: a missing figure is reported as missing.
+// filing status and pay the user types in (kept in memory only). Never guessed: a missing figure is reported as missing.
 /** A traditional IRA, IRA annuity or old 401(k) the Convert to Roth card can draw on (math: site/js/roth-model.mjs). */
 export type PretaxAccount={id:string;label:string;owner?:string|null;balance:number;kind:'ira'|'401k'|'annuity'};
 export type TaxAccount={id:string;label:string;value:number;nonMarket:boolean};
@@ -30,6 +30,7 @@ export type Harvest={lots:LossLot[];count:number;washCount:number;shortTerm:numb
 /** This year's realized investment income in taxable accounts. A null figure is not available (never guessed). */
 export type Investment={asof:string|null;from:string|null;shortTerm:number|null;ordinaryDividends:number|null;longTerm:number|null;qualifiedDividends:number|null;lots:LossLot[]|null;carryover?:{shortTerm:number;longTerm:number}|null;harvest?:Harvest|null;status:string;/** Where a figure came from when not the hand-filled file. */sources?:Record<string,string>;realized?:Realized|null;dividends?:Dividends|null;/** Accounts whose recent purchases the files cannot show. */washUnchecked?:string[];/** This year's Roth conversions from the activity (absent: none). `unvalued` moves have no amount in any file. */rothConversion?:{amount:number;unvalued:number}};
 export type TaxData={
+ /** The published figures for estimated tax payments, by tax year (issue 1175). */estimatedTax?:import('./estimated-tax-model').EstimatedRules;
  whereTaxesApply:{total:number;groups:TaxGroup[]};
  gains:{accounts:{id:string;label:string;asof:string|null;holdings:TaxHolding[];lotsFlags?:string[]}[];noPositions:string[];cashOmitted:number;term:string;
   total:{basis:number;value:number;gain:number;gainPct:number|null;excluded:{account:string;symbol:string;value:number}[];excludedValue:number}};

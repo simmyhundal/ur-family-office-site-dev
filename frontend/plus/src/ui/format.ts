@@ -8,16 +8,24 @@ export function parseNumberInput(text:string,min=-Infinity,max=Infinity,decimals
  const t=text.replace(/[\s,$%]/g,'');if(!/^-?(\d+\.?\d*|\.\d+)$/.test(t))return null;
  const v=Number(t);return Number.isFinite(v)?Math.min(max,Math.max(min,Math.round(v*10**decimals)/10**decimals)):null;
 }
+/** What a money box keeps of what was typed or pasted: digits, one point with cents if asked for, and a minus if asked for. */
+export function moneyText(raw:string,{cents=false,signed=false}:{cents?:boolean;signed?:boolean}={}){
+ const t=raw.trim(),[whole,...rest]=t.replace(/[^\d.]/g,'').split('.');
+ return (signed&&/^[-−(]/.test(t)?'-':'')+whole.slice(0,cents?10:8)+(cents&&rest.length?'.'+rest.join('').slice(0,2):'');
+}
+/** The number in that text; null when there is none yet, so blank never reads as 0. */
+export const moneyValue=(text:string)=>/\d/.test(text)?Number(text):null;
 export const percent=(v:Numeric,signed=false)=>valid(v)?`${signed&&+(v*100).toFixed(1)>0?'+':''}${(+(v*100).toFixed(1)||0).toFixed(1)}%`:'—';
 /** The same, for a value already in percent points (the engine's `gap_pp`, `volatility_pct`): 1.34 -> "+1.3%". */
 export const percentPoints=(v:Numeric,signed=false)=>valid(v)?percent(v/100,signed):'—';
 export const ratio=(v:Numeric)=>valid(v)?(+(v.toFixed(2))||0).toFixed(2):'—';
 export const decimal=(v:Numeric)=>valid(v)?(+(v.toFixed(1))||0).toFixed(1):'—';
 export const duration=(months:Numeric)=>valid(months)?`${(months/12).toFixed(1)} years`:'—';
-export function formatDate(day:string|null|undefined,precision:'month'|'day'='month'){
+/** `long` spells the month out, for a deadline in a sentence: "January 15, 2027". */
+export function formatDate(day:string|null|undefined,precision:'month'|'day'|'long'='month'){
  if(!day)return '—';const monthly=/^\d{4}-\d{2}$/.test(day);const date=new Date((monthly?day+'-01':day)+'T00:00:00Z');
  if(!Number.isFinite(date.getTime()))return '—';
- return new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',...(!monthly&&precision==='day'?{day:'numeric'} as const:{}),timeZone:'UTC'}).format(date);
+ return new Intl.DateTimeFormat('en-US',{month:precision==='long'?'long':'short',year:'numeric',...(!monthly&&precision!=='month'?{day:'numeric'} as const:{}),timeZone:'UTC'}).format(date);
 }
 export function moneyTick(v:number){const a=Math.abs(v);return `${v<0?'−':''}$${a>=1e6?`${+(a/1e6).toFixed(1)}m`:a>=1000?`${+(a/1000).toFixed(1)}k`:+a.toFixed(1)}`;}
 export const comparisonTone=(v:Numeric,tolerance=.005)=>!valid(v)||Math.abs(v)<=tolerance?'neutral':v>0?'up':'down';

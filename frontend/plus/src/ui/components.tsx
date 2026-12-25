@@ -1,5 +1,5 @@
 import {useId,useState,type ReactNode,type HTMLAttributes} from 'react';
-import {PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput,breakdownLines,type BreakdownItem} from './format';
+import {moneyText,PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput,breakdownLines,type BreakdownItem} from './format';
 export type Tone='portfolio'|'benchmark'|'proposal'|'previous'|'neutral';
 export type Quality='observed'|'estimated'|'modeled';
 /** One colour per series everywhere (issue 264): your portfolio purple, the benchmark orange (dashed), a proposed mix blue, other references gray (dotted). */
@@ -92,6 +92,19 @@ export function InlineBar({value,scale}:{value:number|null|undefined;scale:numbe
  return <span className="ui-excess-cell"><span>{percent(value,true)}</span>{value!=null&&<span className="ui-bar-track ui-bar-inline" aria-hidden="true"><i className="ui-bar-zero"/><i className={tone} style={{width:`${width}%`,left:v<0?`${50-width}%`:'50%'}}/></span>}</span>;
 }
 /** The one-line conclusion a chart or table supports, written as a headline shown above it. */
+/** A dollar box that can be blank: `value` is the text kept by `moneyText`, shown with thousands separators. */
+export function MoneyInput({id,value,onChange,onBlur,onEnter,cents,signed,placeholder,describedBy}:{id:string;value:string;onChange(text:string):void;onBlur?():void;onEnter?():void;cents?:boolean;signed?:boolean;placeholder?:string;describedBy?:string}){
+ const [whole,part]=value.replace('-','').split('.'),shown=(value.startsWith('-')?'-':'')+(whole?(+whole).toLocaleString('en-US'):'')+(part!=null?'.'+part:'');
+ return <div className="money"><span>$</span><input id={id} inputMode={cents?'decimal':'numeric'} autoComplete="off" placeholder={placeholder} aria-describedby={describedBy} value={shown}
+  onChange={e=>onChange(moneyText(e.target.value,{cents,signed}))} onBlur={onBlur} onKeyDown={e=>{if(e.key==='Enter')onEnter?.();}}/></div>;
+}
+/** One question answered by picking a button; nothing is picked until the reader does. */
+export function ChoiceButtons<T extends string>({legend,options,value,onChange,hint}:{legend:string;options:readonly {value:T;label:string}[];value:T|null;onChange(value:T):void;hint?:string}){
+ const id=useId();
+ return <fieldset aria-describedby={hint?id:undefined}><legend>{legend}</legend>
+  <div className="seg">{options.map(o=><button type="button" key={o.value} aria-pressed={value===o.value} onClick={()=>onChange(o.value)}>{o.label}</button>)}</div>
+  {hint&&<p id={id} className="hint">{hint}</p>}</fieldset>;
+}
 export function Takeaway({children,tone}:{children:ReactNode;tone?:string}){return <p className="ui-takeaway" data-direction={tone}>{children}</p>;}
 /** Where the numbers come from, under an exhibit. */
 export function SourceLine({children}:{children:ReactNode}){return <p className="ui-source"><span>Source: </span>{children}</p>;}
