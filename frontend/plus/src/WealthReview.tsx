@@ -20,9 +20,9 @@ export function ExistingBalances({sources}:{sources?:Sources|null}){
 }
 
 function snapshots(w:OverviewWindow,years:YearEnd[]){
- const start=w.months[0],points=years.filter(y=>y.date>start&&y.date<=(w.current?.end??w.end));
- if(w.by_class&&w.sources?.opening){
-  const by=Object.fromEntries(Object.entries(w.by_class).map(([k,x])=>[k,x.opening]));
+ const start=w.current?.start??w.months[0],points=years.filter(y=>y.date>start&&y.date<=(w.current?.end??w.end));
+ const by=w.current?.opening_by_class??(w.by_class&&Object.fromEntries(Object.entries(w.by_class).map(([k,x])=>[k,x.opening])));
+ if(by&&(w.current?.sources??w.sources)?.opening){
   if(points.length>1&&Date.parse(points[0].date)-Date.parse(start)<90*86400000)points.shift();
   points.unshift({date:start,by});
  }
@@ -43,7 +43,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
  const delta=funds&&!w.starts_late?.length?balance-funds.opening-(funds.already_owned??0):null;
  const negative=points.some(c=>Object.values(c.by).some(v=>v<0));
  const excluded=[w.by_class?.re?.adjustment?'rent saved':'',(w.by_class?.biz?.adjustment||w.by_class?.biz?.prior_labor)?'forgone pay':''].filter(Boolean);
- const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0),0)}))
+ const driver=classes.map(c=>({name:c.name,gain:c.parts.reduce((n,i)=>n+(z?.parts?.[i]?.gain??0)+(z?.parts?.[i]?.transfers??0),0)}))
   .sort((a,b)=>Math.abs(b.gain)-Math.abs(a.gain))[0];
  function economic(c:typeof classes[number]){
   if(c.k!=='re'&&c.k!=='biz')return null;
@@ -57,7 +57,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   <section>
    <h2>Wealth by asset class</h2>
    <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total} · {COPY.returns.asOf(w.current?.end??w.end)}</small></div>
-   <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
+   <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.current?.start??w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
    {cols.length&&!negative?<><div className="wr-columns">{cols.map(c=>{
      const total=c.segments.reduce((n,p)=>n+p.value,0);
      return <div key={c.date} className="wr-col" role="img" aria-label={[formatDate(c.date),money(total),...c.segments.map(p=>p.label+' '+money(p.value))].join(', ')}>

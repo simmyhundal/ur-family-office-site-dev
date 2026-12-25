@@ -45,7 +45,12 @@ function SourcesRows({s,withheld}:{s:Sources;/** No return is claimed for the pe
  if(s.already_owned)rows.splice(1,0,['Already yours when added',s.already_owned,'var(--k5)','already_owned']);
  const max=Math.max(...rows.map(([,v])=>Math.abs(v)),1);
  const items=(k:keyof Omit<Sources,'parts'>,sign=1)=>s.parts?.map(p=>({label:p.label,value:sign*(p[k]??0)}));
- return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
+ // The total also holds a move with only one side in the period (or two sides that differ): that stays in the line of the account
+ // with the largest such move, so the gain lines still add up.
+ const moved=s.parts?.reduce((n,p)=>n+(p.transfers??0),0)??0;
+ const holder=s.parts?.reduce((best,p,i)=>(p.transfers??0)*moved>(s.parts![best].transfers??0)*moved?i:best,0)??0;
+ const gains=()=>items('gain')?.map((x,i)=>i===holder?{...x,value:x.value+moved}:x);
+ return <>{rows.map(([label,value,color,k])=><TotalBreakdown key={label} label={label.toLowerCase()} total={value} items={k==='gain'?gains():items(k,k==='withdrawals'?-1:1)} className="ui-source-row"><span>{label}<BreakdownChevron/></span><strong className="own-value">{money(value)}</strong><span className="ui-source-track"><i style={{width:`${Math.abs(value)/max*100}%`,background:color}}/></span></TotalBreakdown>)}
   <TotalBreakdown label="current value" total={s.value} items={items('value')} className="ui-source-total"><span>Current value<BreakdownChevron/></span><span className="own-value">{money(s.value)}</span></TotalBreakdown></>;
 }
 export function Overview({data,explore,onNavigate,benchmark,period:sharedPeriod,onBenchmark,onPeriod:setSharedPeriod,sel:sharedSel,setSel:setSharedSel,firstView=false,ready=true}:Props){

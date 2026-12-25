@@ -256,3 +256,23 @@ test('wealth, comparison and investments date the selected window and name stale
  assert.match(investments,/Starting value rebuilt from holdings and prices/);
  assert.match(investments,/History begins too late.*As of Dec 12, 2026/);
 });
+
+test('the first wealth column holds the same accounts as the balance and the later columns (issue 1153)',()=>{
+ const z=(opening:number,value:number)=>({opening,deposits:0,withdrawals:0,gain:value-opening,value});
+ // One account's latest value is months old: left out of the return (by_class), but still part of the wealth (current).
+ const w={start:'2025-12-14',end:'2026-12-14',annualized:true,irr:.1,value:110,months:['2025-12-14','2026-12-14'],values:[100,110],estimated:[true,true],benchmarks:{},
+  sources:z(100,110),by_class:{pub:{opening:100,value:110,irr:.1,parts:[]}},excluded_stale:['Quarterly'],
+  current:{start:'2025-12-10',end:'2026-12-14',opening_by_class:{pub:700},sources:z(700,750)}} as never;
+ const html=renderToStaticMarkup(React.createElement(WealthReview,{w,years:[{date:'2025-12-31',by:{pub:705}},{date:'2026-12-14',by:{pub:750}}],compare:noop}));
+ assert.deepEqual([...html.matchAll(/class="wr-col" role="img" aria-label="([^"]*)"/g)].map(m=>m[1].match(/\$\d+/)![0]),['$700','$750']);
+ assert.match(html,/Up \$50 since Dec 2025/);
+});
+
+test('a move with one side in the period stays in that account\'s gain line, so the rows add up without a new row (issue 1155)',()=>{
+ // The household gain still holds 40 that had left one account before the period began and arrived inside it.
+ const p=[part('Old IRA',100,0,0,90),{...part('New Roth',200,0,0,260),gain:20,transfers:40}];
+ const s={opening:300,deposits:0,withdrawals:0,gain:50,value:350,parts:p};
+ const html=page('1y',withParts(p,s));
+ assert.deepEqual(breakdowns(html).find(x=>x.label.includes('investment gain'))?.lines.slice().sort((a,b)=>a-b),[-10,60]);
+ assert.doesNotMatch(html,/Moved between/);
+});

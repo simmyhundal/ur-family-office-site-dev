@@ -94,7 +94,8 @@ export function earnings(w:import('./types').OverviewWindow|undefined,family:boo
  const parts=investments?investments.parts.map(i=>sources.parts?.[i]):sources.parts??[];
  if(parts.some(p=>!p||!Number.isFinite(p.gain))||investments&&!parts.length)return null;
  const sorted=parts.filter(p=>!!p).sort((a,b)=>b.gain-a.gain);
- const gain=investments?sorted.reduce((n,p)=>n+p.gain,0):sources.gain;
+ // A move between two accounts is in neither one's gain; where only one side is in the period, the total keeps it as before.
+ const gain=investments?sorted.reduce((n,p)=>n+p.gain+(p.transfers??0),0):sources.gain;
  const best=sorted[0],worst=sorted.at(-1);
  return {gain,value:investments?.value??w.value,irr:investments?investments.irr:w.irr,
   best:best?.gain>0?best:null,worst:worst&&worst.gain<0?worst:null,start:investments?.start??w.months?.[0],annual:investments?.annualized??w.annualized};

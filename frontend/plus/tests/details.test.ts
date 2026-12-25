@@ -181,3 +181,12 @@ test('Investments withholds incomplete risk, respects owner selection and expose
  assert.match(render(true,false,null),/Sharpe comparison unavailable/);
  assert.match(render(true,false,.7,2),/Combined risk is unavailable/);
 });
+test('money moved between accounts counts for each account and not for the total (issue 1155)',()=>{
+ const w={sources:{gain:25,parts:[{label:'Old IRA',gain:-5,transfers:-895},{label:'New Roth',gain:30,transfers:895}]}} as unknown as import('../src/types').OverviewWindow;
+ const a=earnings(w,false)!;
+ assert.equal(a.gain,25);assert.deepEqual([a.best?.label,a.best?.gain,a.worst?.label,a.worst?.gain],['New Roth',30,'Old IRA',-5]);
+});
+test('a move with only one side in the period leaves the investments total as it was',()=>{
+ const w={sources:{gain:925,parts:[{label:'Old IRA',gain:-5},{label:'New Roth',gain:30,transfers:895}]}} as unknown as import('../src/types').OverviewWindow;
+ assert.equal(earnings(w,false)!.gain,925);
+});

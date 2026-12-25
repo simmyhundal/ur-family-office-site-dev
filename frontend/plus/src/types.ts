@@ -7,13 +7,14 @@ export type Benchmark = {
 };
 
 /** One account or asset's share of each figure; the parts add up to the totals (src/ufo/performance/dashboard.py). */
-export type SourcePart = {label:string;owned_on?:string;already_owned?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number};
+export type SourcePart = {label:string;owned_on?:string;already_owned?:number;/** Net moved in from the other accounts (out is negative); already left out of `gain`. */transfers?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number};
 export type Sources = {already_owned?:number;opening:number;deposits:number;withdrawals:number;gain:number;value:number;parts?:SourcePart[]};
 
 export type OverviewWindow = {
   excluded_stale?: string[];
   /** The latest balances, when returns stop earlier; `waiting_for` names the accounts with nothing newer. */
-  current?: {end:string;sources:Sources;waiting_for?:string[]};
+  /** `start` and `opening_by_class`: every account's, when `by_class` above leaves out accounts with old balances. */
+  current?: {end:string;sources:Sources;waiting_for?:string[];start?:string;opening_by_class?:Partial<Record<import('./family-model').Kind,number>>};
   sources?: Sources;
   /** Indices refer to this window's sources.parts in the same order. */
   by_class?: Partial<Record<import('./family-model').Kind,{start?:string;annualized?:boolean;opening:number;value:number;irr:number|null;parts:number[];opening_at_cost?:boolean;prior_labor?:number;economic_irr?:number|null;adjustment?:number;part_returns?:(number|null)[]}>>;
