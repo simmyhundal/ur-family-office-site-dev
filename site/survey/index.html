@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Five quick questions · Ur Family Office</title>
-<meta name="description" content="I'm building one place for families to see all their money. Takes two minutes.">
+<title>Using AI for your finances · Ur Family Office</title>
+<meta name="description" content="Could you take about three minutes to answer a few questions?">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#f7f7fc" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0b1c" media="(prefers-color-scheme: dark)">
@@ -14,16 +14,16 @@
 <link rel="canonical" href="https://simmyhundal.github.io/ur-family-office-site/survey/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ur Family Office">
-<meta property="og:title" content="Five quick questions · Ur Family Office">
-<meta property="og:description" content="I&#39;m building one place for families to see all their money. Takes two minutes.">
+<meta property="og:title" content="Using AI for your finances · Ur Family Office">
+<meta property="og:description" content="Could you take about three minutes to answer a few questions?">
 <meta property="og:url" content="https://simmyhundal.github.io/ur-family-office-site/survey/">
 <meta property="og:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Ur Family Office: a higher view of your money">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Five quick questions · Ur Family Office">
-<meta name="twitter:description" content="I&#39;m building one place for families to see all their money. Takes two minutes.">
+<meta name="twitter:title" content="Using AI for your finances · Ur Family Office">
+<meta name="twitter:description" content="Could you take about three minutes to answer a few questions?">
 <meta name="twitter:image" content="https://simmyhundal.github.io/ur-family-office-site/img/og-card.png">
 <!-- /link preview -->
 <link rel="stylesheet" href="../style.css">
@@ -39,10 +39,10 @@
 <main id="main">
 <div class="page-top mesh">
 <div class="wrap survey-wrap">
-  <div class="page-head"><h1>Five quick questions</h1><p class="sub">I'm building one place for families to see all their money. Takes two minutes.</p></div>
+  <div class="page-head"><h1>Using AI for your finances</h1><p class="sub">Could you take about three minutes to answer a few questions?</p></div>
   <form id="survey" class="form form-card glass" novalidate>
-    <label>1. When did you last need one answer across all your family's accounts? What was it for?<textarea id="f-need" name="need" rows="3" maxlength="1000"></textarea></label>
-    <label>2. How did you get the answer, and roughly how long did it take?<textarea id="f-how" name="how" rows="3" maxlength="1000"></textarea></label>
+    <label>1. When did you last need an answer about your finances, or a loved one's? What was it for?<textarea id="f-need" name="need" rows="3" maxlength="1000"></textarea></label>
+    <label>2. How did you get the answer? Which accounts or apps did you check, and roughly how long did it take?<textarea id="f-how" name="how" rows="3" maxlength="1000"></textarea></label>
     <fieldset><legend>3. Which AI apps do you use on your computer?</legend><div class="choices">
       <label class="inline check"><input type="checkbox" name="apps" value="Claude"> <span>Claude</span></label>
       <label class="inline check"><input type="checkbox" name="apps" value="ChatGPT"> <span>ChatGPT</span></label>
@@ -61,12 +61,20 @@
       <label class="inline check"><input type="radio" name="shared" value="Yes"> <span>Yes</span></label>
       <label class="inline check"><input type="radio" name="shared" value="No"> <span>No</span></label>
     </div></fieldset>
-    <label>What did you use it for, or what held you back?<textarea id="f-detail" name="detail" rows="3" maxlength="1000"></textarea></label>
-    <fieldset id="f-try" aria-describedby="e-try"><legend>5. Want to try this with your own records? It takes 45 minutes with me.</legend><div class="choices">
-      <label class="inline check"><input type="radio" name="try" value="Yes, contact me" required> <span>Yes, contact me</span></label>
-      <label class="inline check"><input type="radio" name="try" value="Not now" required> <span>Not now</span></label>
+    <label id="held-field" hidden>What held you back?<textarea id="f-held" name="held" rows="3" maxlength="1000"></textarea></label>
+    <label id="used-field" hidden>What did you use it for?<textarea id="f-used" name="used" rows="3" maxlength="1000"></textarea></label>
+    <fieldset id="got-field" hidden><legend>Did you get what you needed?</legend><div class="choices">
+      <label class="inline check"><input type="radio" name="got" value="Yes"> <span>Yes</span></label>
+      <label class="inline check"><input type="radio" name="got" value="Partly"> <span>Partly</span></label>
+      <label class="inline check"><input type="radio" name="got" value="No"> <span>No</span></label>
     </div></fieldset>
-    <p class="field-error" id="e-try" role="alert"></p>
+    <label id="next-field" hidden>What did you do next?<textarea id="f-next" name="next" rows="3" maxlength="1000"></textarea></label>
+    <label id="blocked-field" hidden>What got in the way?<textarea id="f-blocked" name="blocked" rows="3" maxlength="1000"></textarea></label>
+    <fieldset id="f-demo" aria-describedby="e-demo"><legend>5. Would you take 20 minutes in January to see a demo of UFO, the personal wealth platform I'm building?</legend><div class="choices">
+      <label class="inline check"><input type="radio" name="demo" value="Yes, contact me" required> <span>Yes, contact me</span></label>
+      <label class="inline check"><input type="radio" name="demo" value="Not now" required> <span>Not now</span></label>
+    </div></fieldset>
+    <p class="field-error" id="e-demo" role="alert"></p>
     <label id="name-field" hidden>Name<input id="f-name" name="name" type="text" maxlength="120" autocomplete="name" aria-describedby="e-name"></label><p class="field-error" id="e-name" role="alert"></p>
     <label id="email-field" hidden>Email<input id="f-email" name="email" type="email" maxlength="254" autocomplete="email" aria-describedby="e-email"></label><p class="field-error" id="e-email" role="alert"></p>
     <div class="hp" aria-hidden="true"><label>Leave this empty<input id="f-gotcha" name="_gotcha" type="text" tabindex="-1" autocomplete="off"></label></div>
@@ -91,25 +99,28 @@
 <script type="module" src="../js/chrome.mjs"></script>
 <script type="module">
 import { cfg } from "../js/chrome.mjs";
-import { buildSurveyPayload, validateSurvey, submitSurvey, surveyOutcome, wantsContact } from "../js/survey.mjs";
+import { buildSurveyPayload, validateSurvey, submitSurvey, surveyOutcome, wantsContact, followUps, FOLLOW_UPS } from "../js/survey.mjs";
 const $ = (id) => document.getElementById(id);
 const form = $("survey");
 const picked = (name) => [...form.querySelectorAll(`input[name="${name}"]:checked`)].map((i) => i.value);
 // Name and email only when they ask to be contacted; both are then required.
 const contact = () => {
-  const on = wantsContact(picked("try")[0]);
+  const on = wantsContact(picked("demo")[0]);
   for (const k of ["name", "email"]) { $(k + "-field").hidden = !on; $("f-" + k).required = on; if (!on) { $("e-" + k).textContent = ""; $("f-" + k).removeAttribute("aria-invalid"); } }
 };
-$("f-try").addEventListener("change", () => { $("e-try").textContent = ""; contact(); }); contact();
+$("f-demo").addEventListener("change", () => { $("e-demo").textContent = ""; contact(); }); contact();
+// Question 4's follow-ups show only for the answers they belong to.
+const follow = () => { const on = followUps(picked("shared")[0], picked("got")[0]); for (const k of FOLLOW_UPS) $(k + "-field").hidden = !on.includes(k); };
+form.addEventListener("change", follow); follow();
 form.addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const p = buildSurveyPayload({ need: $("f-need").value, how: $("f-how").value, apps: picked("apps"), often: picked("often")[0], shared: picked("shared")[0],
-    detail: $("f-detail").value, try: picked("try")[0], name: $("f-name").value, email: $("f-email").value });
+    held: $("f-held").value, used: $("f-used").value, got: picked("got")[0], next: $("f-next").value, blocked: $("f-blocked").value, demo: picked("demo")[0], name: $("f-name").value, email: $("f-email").value });
   const errs = validateSurvey(p);
-  for (const k of ["try", "name", "email"]) $("e-" + k).textContent = errs[k] || "";
+  for (const k of ["demo", "name", "email"]) $("e-" + k).textContent = errs[k] || "";
   for (const k of ["name", "email"]) $("f-" + k).setAttribute("aria-invalid", String(!!errs[k]));
   const first = Object.keys(errs)[0];
-  if (first) { (first === "try" ? $("f-try").querySelector("input") : $("f-" + first)).focus(); return; }
+  if (first) { (first === "demo" ? $("f-demo").querySelector("input") : $("f-" + first)).focus(); return; }
   $("go").disabled = true; $("status").textContent = "Sending…";
   let r;
   try { r = await submitSurvey(p, cfg.signup_endpoint, fetch, $("f-gotcha").value); } catch { r = { sent: false, reason: "network" }; }
