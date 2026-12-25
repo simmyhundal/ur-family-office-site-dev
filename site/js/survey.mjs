@@ -22,6 +22,9 @@ export function followUps(shared, got) {
 const text = (v, n) => String(v ?? "").trim().slice(0, n);
 const one = (v, list) => (list.includes(v) ? v : "");
 
+// The form service refuses an answer with no email (the shared form requires one), so a person who leaves none gets this.
+export const NO_EMAIL = "no-email@example.com";
+
 // name and email are in the payload only for someone who asks to be contacted.
 export function buildSurveyPayload(f = {}) {
   const p = {
@@ -50,7 +53,7 @@ export function validateSurvey(p) {
 }
 
 export const submitSurvey = (payload, endpoint, fetchFn = globalThis.fetch, gotcha = "") =>
-  postForm({ ...buildSurveyPayload(payload), _gotcha: String(gotcha ?? "") }, endpoint, fetchFn);
+  postForm({ email: NO_EMAIL, ...buildSurveyPayload(payload), _gotcha: String(gotcha ?? "") }, endpoint, fetchFn);
 
 export function surveyOutcome(r) {
   if (r && r.sent) return { done: true, text: "" };

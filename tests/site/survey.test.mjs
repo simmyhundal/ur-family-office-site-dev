@@ -42,8 +42,10 @@ test("post: JSON with the honeypot, to the given endpoint only; outcomes", async
   assert.deepEqual(await submitSurvey(buildSurveyPayload(answers), "https://forms.invalid/f/s", fake(calls)), { sent: true });
   assert.equal(calls[0].url, "https://forms.invalid/f/s"); assert.equal(calls[0].init.method, "POST"); assert.equal(calls[0].init.headers.Accept, "application/json");
   const body = JSON.parse(calls[0].init.body);
-  assert.deepEqual(Object.keys(body).sort(), ["_gotcha", "apps", "demo", "form", "held", "how", "need", "often", "shared"]);
+  assert.deepEqual(Object.keys(body).sort(), ["_gotcha", "apps", "demo", "email", "form", "held", "how", "need", "often", "shared"]);
   assert.equal(body.form, "survey-ai-first-2"); assert.equal(body._gotcha, "");
+  assert.equal(body.email, "no-email@example.com", "the form service refuses an answer with no email");
+  await submitSurvey({ ...answers, demo: "Yes, contact me" }, "https://forms.invalid/f/s", fake(calls)); assert.equal(JSON.parse(calls.pop().init.body).email, "sam@example.com");
   assert.equal((await submitSurvey(answers, "", fake(calls))).reason, "no-endpoint"); assert.equal(calls.length, 1, "no endpoint, nothing sent");
   assert.equal(surveyOutcome({ sent: true }).done, true);
   assert.match(surveyOutcome(await submitSurvey(answers, "https://forms.invalid/f/s", fake([], 422, { errors: [{}] }))).text, /try again/);
