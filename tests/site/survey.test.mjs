@@ -56,7 +56,7 @@ test("page: the owner's wording, the choices the script sends, fieldsets with le
   for (const words of ["Using AI for your finances", "Could you take about three minutes to answer a few questions?",
     "When did you last need an answer about your finances, or a loved one's? What was it for?", "How did you get the answer? Which accounts or apps did you check, and roughly how long did it take?",
     "Which AI apps do you use on your computer?", "How often?", "Have you ever given an AI app a financial document or your balances?", "What held you back?", "What did you use it for?", "Did you get what you needed?", "What did you do next?", "What got in the way?",
-    "Would you take 20 minutes in January to see a demo of UFO, the personal wealth platform I'm building?", "Please don't include account numbers or balances. Your answers go to Formspree, our form service, and are only used to decide what to build.",
+    "Would you take 20 minutes in January to see a demo of <span data-product-name>UFO</span>, the personal wealth platform I'm building?", "Please don't include account numbers or balances. Your answers go to Formspree, our form service, and are only used to decide what to build.",
     ">Send</button>", "Thank you. That helps a lot."]) assert.ok(html.includes(words), words);
   const values = (name) => [...html.matchAll(new RegExp(`name="${name}" value="([^"]*)"`, "g"))].map((m) => m[1]);
   assert.deepEqual(values("apps"), APPS); assert.deepEqual(values("often"), OFTEN); assert.deepEqual(values("shared"), SHARED); assert.deepEqual(values("got"), GOT); assert.deepEqual(values("demo"), DEMO);
