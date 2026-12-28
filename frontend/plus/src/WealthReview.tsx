@@ -31,7 +31,7 @@ function snapshots(w:OverviewWindow,years:YearEnd[]){
  return points.length<=6?points:Array.from({length:6},(_,i)=>points[Math.round(i*(points.length-1)/5)]);
 }
 
-export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWindow;years:YearEnd[];fam?:FamilyData}){
+export function WealthReview({w,years,fam,compare,show='both'}:{show?:'wealth'|'returns'|'both';compare?():void;w:OverviewWindow;years:YearEnd[];fam?:FamilyData}){
  const [picked,setPicked]=useState('');
  const points=snapshots(w,years);
  const cols=yearColumns(points,fam)??[];
@@ -57,8 +57,8 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
   const note=home?'The main return includes changes in equity, mortgage payments, property taxes and net rents received.':'The main return uses estimated business values, cash invested and distributions.';
   return <Info title={c.name+' economic return'}>{c.adjustment||c.prior_labor?result+' '+(c.prior_labor?'Opening cost includes '+money(c.prior_labor)+' of earlier forgone pay. ':'')+note:note+' No separate '+(home?'rent saved':'forgone pay')+' estimate for this period.'}</Info>;
  }
- return <div className="wr-pair">
-  <section>
+ return <div className={show==='both'?'wr-pair':'wr-pair wr-single'}>
+  {show!=='returns'&&<section>
    <h2>Wealth by asset class</h2>
    <div className="wr-number" aria-live="polite">{money(balance)} <small>{COPY.overview.total} · {COPY.returns.asOf(w.current?.end??w.end)}</small></div>
    <p>{delta==null?'Current balance':(Math.abs(delta)<.5?'Unchanged':(delta>0?'Up ':'Down ')+money(Math.abs(delta)))+' since '+formatDate(w.current?.start??w.months[0])+(funds?.already_owned?', excluding existing balances added during the period':'')}</p>
@@ -70,16 +70,16 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
    })}</div><div className="wr-legend">{kinds(fam).filter(t=>cols.some(c=>c.segments.some(x=>x.key===t.k))).map(t=><span key={t.k}><i style={{background:t.c}}/>{t.name}</span>)}</div></>:<p>Asset mix history unavailable for this selection.</p>}
    <ExistingBalances sources={funds}/>
    {funds&&<div className="wr-net"><span>{w.activity_gap?.length||w.starts_late?.length?'Recorded additions':'Net additions'} <b>{money(funds.deposits-funds.withdrawals)}</b></span><span>{!w.withheld&&funds.gain<0?'Loss':'Gain'} <b>{w.withheld?'—':money(funds.gain)}</b></span></div>}
-  </section>
-  <section>
+  </section>}
+  {show!=='wealth'&&<section>
    <h2>{w.annualized?'Annualized return':'Period return'} by asset class</h2>
    <div className="wr-number" aria-live="polite">{percent(w.irr)} <small>{w.irr==null?'Unavailable':(w.annualized?'a year':'for the period')+', to '+formatDate(w.end,'day')}</small></div>
    {stoppedNote(w)&&<p>{stoppedNote(w)}</p>}
    {returnCoverage(w)&&<p>{returnCoverage(w)}</p>}
    {w.withheld&&<p>{withheldNote(w)}</p>}
    {w.by_class?.biz?.opening_at_cost&&<p>Business opening value uses cost. Growth may include earlier years.</p>}
-   <p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}
-    <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>
+   {compare&&<p>{driver?.gain&&!w.withheld?<>{driver.name} contributed {money(Math.abs(driver.gain))} in {driver.gain>0?'gains':'losses'}{w.current&&' to '+formatDate(w.end,'day')} · </>:null}
+    <button type="button" className="wr-link" onClick={compare}>Compare with an index →</button></p>}
    <div className="wr-bars">
     <div className="wr-bar-head" aria-hidden="true"><span>Asset class</span><span>Balance</span><span>Return</span></div>
     {classes.map(c=><div className="wr-row" key={c.k}>
@@ -95,7 +95,7 @@ export function WealthReview({w,years,fam,compare}:{compare():void;w:OverviewWin
     {chosen.economic_irr!=null&&<p>Economic return including {chosen.k==='re'?'estimated rent saved':'forgone pay'} <b>{percent(chosen.economic_irr)}{w.annualized?' a year':' for the period'}</b></p>}
     {chosen.irr==null&&<p>{chosen.k==='cash'?'Bank balances have no interest history.':'Insufficient history for a return.'}</p>}</div>}
    <p className="wr-note">{!classes.length?'Class returns unavailable. ':''}Estimated · {formatDate(w.months[0],'day')} – {formatDate(w.end,'day')}{classes.some(c=>c.irr==null||c.part_returns?.includes(null))?' · — means unavailable':''}{excluded.length?' · '+COPY.overview.excludes(excluded):''}</p>
-  </section>
+  </section>}
  </div>;
 }
 

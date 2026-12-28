@@ -227,3 +227,6 @@
  & .evidence{border:0;margin:0;padding:0}
 }
 :root .plus-ui .details>.details-risk,:root .plus-ui .details>.ppl{grid-column:1/-1}
+
+:root[data-family-review] .plus-ui .overview.wr-overview .wr-pair.wr-single{grid-template-columns:minmax(0,1fr)}
+:root[data-family-review] .plus-ui .details>.wr-overview{grid-column:1/-1}

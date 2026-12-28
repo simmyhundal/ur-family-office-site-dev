@@ -96,8 +96,8 @@ test('public household runs all three shared tabs and changes benchmark, period 
  }finally{dom.window.close();}
 });
 
-test('dev review opens the actual published page with the family selection intact',{skip:!page.includes(' data-family-review>')},async()=>{
- const dom=new JSDOM(page,{url:'https://example.test/plus-demo/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}}) as unknown as MediaQueryList;}});
+test('extended demo keeps the family selection intact',{skip:!page.includes(' data-family-review>')},async()=>{
+ const dom=new JSDOM(page,{url:'https://example.test/plus-demo/?family=extended',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}}) as unknown as MediaQueryList;}});
  try{
   const doc=dom.window.document;
   await until(()=>!!doc.querySelector('.wr-bar'));
@@ -117,5 +117,29 @@ test('dev review opens the actual published page with the family selection intac
   assert.match(doc.querySelector('#react-details .details-table')!.textContent!,/Mom & Dad’s investment accounts/);
   dom.window.UFOBridge.navigate('next');
   await until(()=>!!doc.querySelector('#react-next .review-choice'));
+ }finally{dom.window.close();}
+});
+
+test('interview preview scopes Alex to the couple and puts returns in Investments',async()=>{
+ const dom=new JSDOM(page,{url:'https://example.test/plus-demo/?household=alex&ui=react',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:new VirtualConsole(),beforeParse(w){w.scrollTo=()=>{};w.matchMedia=()=>({matches:false,addListener(){},removeListener(){}} as unknown as MediaQueryList);}});
+ try{
+  const doc=dom.window.document;
+  const people=(id:string)=>[...doc.querySelectorAll('#react-'+id+' .review-top .pt')].map(el=>el.textContent);
+  await until(()=>!!doc.querySelector('#react-overview .wr-number'));
+  assert.equal(doc.querySelector('.ver')?.textContent,'UFO 0.6.0 Preview');
+  assert.deepEqual(people('overview'),['You','Sam (partner)']);
+  assert.equal(doc.querySelector('#react-overview .wr-bars'),null);
+  doc.querySelectorAll<HTMLButtonElement>('#react-overview .review-top .pt')[1].click();
+  await until(()=>doc.querySelectorAll('#react-overview .review-top .pt')[1]?.getAttribute('aria-pressed')==='false');
+  dom.window.UFOBridge.navigate('details');
+  await until(()=>!!doc.querySelector('#react-details .wr-bar'));
+  assert.match(doc.querySelector('#react-details .wr-pair')!.textContent!,/Annualized return by asset class/);
+  assert.equal(doc.querySelector('#react-details .investment-report'),null);
+  assert.equal(doc.querySelectorAll('#react-details .review-top .pt')[1].getAttribute('aria-pressed'),'false');
+  for(const id of ['details','next','tax']){
+   dom.window.UFOBridge.navigate(id);
+   await until(()=>people(id).length>0);
+   assert.deepEqual(people(id),['You','Sam (partner)']);
+  }
  }finally{dom.window.close();}
 });

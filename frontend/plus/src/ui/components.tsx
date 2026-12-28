@@ -1,3 +1,4 @@
+import {interviewPreview} from './demo';
 import {useId,useState,type ReactNode,type HTMLAttributes} from 'react';
 import {moneyText,PERIODS,percent,money,formatDate,comparisonTone,groupedNumber,parseNumberInput,breakdownLines,type BreakdownItem} from './format';
 export type Tone='portfolio'|'benchmark'|'proposal'|'previous'|'neutral';
@@ -123,5 +124,7 @@ export const toggleName=(p:{name:string;sub?:string})=>p.name==='You'&&p.sub?p.s
 /** The toggles read by role, "You" and "Mom & Dad": "Alex & Sam" on a button read as the visitor's kids (interview, 2026-12-18; issue 1015).
  * The couple's names stay in the button's title. */
 export function PeopleToggles({people,on,onToggle}:{people:{id:string;name:string;sub?:string}[];on:Record<string,boolean>;onToggle(id:string):void}){
+ if(interviewPreview()&&people.some(p=>p.id==='sam')&&people.some(p=>p.id==='you'))
+  people=people.filter(p=>p.id==='you'||p.id==='sam');
  return <div className="ppl ppl-inline" role="group" aria-label="Whose money to show" data-tier="family"><span>Showing</span>{people.map(p=><button type="button" key={p.id} className="pt" title={p.sub||undefined} aria-pressed={!!on[p.id]} onClick={()=>onToggle(p.id)}><i aria-hidden="true"/>{p.name}</button>)}</div>;
 }

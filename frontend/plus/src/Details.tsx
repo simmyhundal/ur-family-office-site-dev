@@ -8,7 +8,8 @@ import type {DashboardData} from './types';
 import {CompanyStock} from './CompanyStock';
 import {shareLine} from './company-stock-model';
 import {RefreshBalances} from './Balances';
-import {isPublicDemo} from './ui/demo';
+import {WealthReview} from './WealthReview';
+import {isPublicDemo,interviewPreview} from './ui/demo';
 import {freshnessFor,STALE_DAYS} from './balances-model';
 import {viewKey,hasFamily,type FamilyAsset,toggleOwner,ownIds,ownOn,ownAllOn,shows,accountShown,type Selection} from './family-model';
 import {FamilyMark,PeopleToggles,DataQualityBadge,Card,CardStack,CardHeader,PageHeader,SelectField,PeriodSelector,Metric,Disclosure,DataTable,DataCoverage,StatusMessage,Legend,DivergingBars,InlineBar,Takeaway,SourceLine,compareWords} from './ui/components';
@@ -99,6 +100,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  const key=period==='all'?'inception':period;
  const familyScope=!!(fam&&sel);
  const windowData=familyScope?fam?.views?.[viewKey(sel!.on)]?.windows[key]:data.overview?.windows?.[key];
+ const split=explore&&interviewPreview()&&fam&&sel&&windowData?.by_class;
  const earned=earnings(windowData,familyScope);
  const single=earned?.best??earned?.worst;
  const stale=investments.filter(e=>fresh(e.label)?.stale||e.stale);
@@ -108,8 +110,10 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
  {explore?<div className="review-top">{fam&&sel&&setSel&&fam.people.length>1?<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>:<span/>}<PeriodSelector value={period} onChange={onPeriod}/></div>
   :fam&&sel&&setSel&&fam.people.length>1&&<PeopleToggles people={fam.people} on={sel.on} onToggle={toggle}/>}
  {!investments.length&&<Card><StatusMessage kind="info">{fam?'No investment accounts available for this selection.':'No accounts yet. In the UFO app, choose “Add accounts”, then refresh.'}</StatusMessage></Card>}
+ {split&&<div className="overview wr-overview"><WealthReview key={viewKey(sel!.on)} show="returns" w={windowData!} years={[]} fam={fam}/></div>}
  <Card className="details-table">
- <CardHeader title={explore?"Investment results":"Account performance"} action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/>{!explore&&<PeriodSelector value={period} onChange={onPeriod}/>}
+ <CardHeader title={explore&&!split?"Investment results":"Account performance"} action={<BenchmarkSelect data={data} value={benchmark} onChange={onBenchmark}/>}/>{!explore&&<PeriodSelector value={period} onChange={onPeriod}/>}
+ {!split&&<>
  {earned&&!windowData?.withheld&&<Takeaway>{`Investments ${earned.gain<0?'lost':'earned'} ${money(Math.abs(earned.gain))} after accounting for money in and out`}</Takeaway>}
 
  {earned?<div className="investment-report">
@@ -127,6 +131,7 @@ export function Details({data,explore,benchmark,period,onBenchmark,onPeriod,onRe
    {name:'Loss · '+earned.worst.label,value:earned.worst.gain,role:'portfolio'}
   ]}/>:single&&<Metric label={`${earned.best?'Largest gain':'Largest loss'} · ${single.label}`} value={money(single.gain)}/>}
  </div>:<p className="ui-caption">Dollar earnings unavailable for this selection.</p>}
+ </>}
  {behind.length>0&&<Insight><b>Behind {benchmark} over 1, 3 and 5 years</b> · {behind.map(e=>e.label).join(', ')}. These periods overlap. {stale.length>0&&<>Excluded stale accounts: {stale.map(e=>e.label).join(', ')}. </>} Compare risk and holdings below before drawing conclusions.</Insight>}
  {compared>0&&<Takeaway>{`${ahead} of ${compared} ${grouped.size?(compared===1?'investment':'investments'):compared===1?'account':'accounts'} ${compared===1||ahead===1?'is':'are'} ahead of ${benchmark} ${periodWords(period)}`}</Takeaway>}{(period==='inception'||period==='all')&&<p className="ui-caption">Each account from its own first record</p>}
  <DataTable label="Account performance"><thead><tr><th>Account</th><th>Value</th><th>IRR</th><th className="benchmark-value">{benchmark} IRR</th><th>Excess</th></tr></thead><tbody>{rows.map(({entity:e,stats:s})=><tr key={e.label}><th scope="row">{grouped.has(e)?<>{e.label}<p className="ui-caption">Group total · Individual histories unavailable</p></>:<button type="button" className="ui-account-link account-name" aria-pressed={entity===e} onClick={()=>{setSelected(e.label);document.getElementById('solo-account-analysis')?.scrollIntoView?.({behavior:explore?'auto':'smooth',block:'start'});}}>{e.label}</button>}{fresh(e.label)?.stale&&<> <DataQualityBadge>Stale</DataQualityBadge><Info title="Stale">{`A balance older than ${STALE_DAYS} days.`}</Info></>}{caption(e,s)&&<p className="ui-caption">{caption(e,s)}</p>}</th><td className="own-value">{money(s?.value??latestValue(e))}</td><td className="own-value">{percent(s?.irr,true)}</td><td className="benchmark-value">{percent(s?.bench_irr,true)}</td><td className={comparisonTone(s?.excess)}><InlineBar value={s?.excess} scale={excessScale}/></td></tr>)}</tbody></DataTable>
