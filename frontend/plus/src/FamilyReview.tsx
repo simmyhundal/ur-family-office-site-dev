@@ -7,6 +7,7 @@ import {portfolios,type NextData} from './next-model';
 import {type TaxData} from './tax-model';
 import type {WhatIfData} from './whatif-model';
 import {HOME,RES,demoWhatIfMixes} from './WhatIf';
+import {COPY} from './copy';
 import {isPublicDemo} from './ui/demo';
 
 export type ReviewData=NextData & DetailsData & {whatif?:WhatIfData;tax?:TaxData};
@@ -96,6 +97,9 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
   ...(asset?.kind==='account'&&!asset.sheltered&&!asset.growth.startsWith('stock:')?[{value:HOME,label:'Buy a primary home'}]:[]),
  ];
  const dest=options.find(o=>o.value===choice)?.value??options[0]?.value;
+ // Offer a concrete comparison only for a rental in the selected family scope.
+ const rental=isPublicDemo(data)&&market?eligible('property').find(a=>a.kind==='rental'):undefined;
+ const rentalPrompt=rental&&market?COPY.preview.rental(rental.name,Object.keys(market.weights)[0]):undefined;
  const available=startingPoints.filter(x=>eligible(x.key).length);
  const toggle=(id:string)=>setSel?.(s=>toggleOwner(s,id));
  return <CardStack><PageHeader title="Decisions"/>
@@ -103,11 +107,11 @@ export function Decisions({data,sel,setSel,benchmark,explore}:{data:ReviewData;s
  <Card className="family-review review-decisions">
   <h2>What are you considering changing?</h2>
   {available.length?<div className="review-grid">{available.map(x=>
-   <button type="button" key={x.key} className="review-choice" aria-pressed={x.key===group} onClick={()=>{setGroup(x.key);setId('');setChoice('');}}>
+   <button type="button" key={x.key} className="review-choice" aria-pressed={x.key===group} onClick={()=>{setGroup(x.key);setId(x.key==='property'&&rental?rental.id:'');setChoice('');}}>
     <svg viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" strokeLinecap="round"><path d={x.icon}/></svg>
-    <strong>{x.title}</strong><span>{x.example}</span>
+    <strong>{x.title}</strong><span>{x.key==='property'&&rentalPrompt?rentalPrompt:x.example}</span>
    </button>)}</div>:<p>No scenarios for this selection. Add someone above.</p>}
-  {(!group||group==='liquid')&&unavailable.length>0&&<p className="ui-caption">
+  {(group==='liquid'||(!group&&!isPublicDemo(data)))&&unavailable.length>0&&<p className="ui-caption">
    Unavailable for comparison: {unavailable.map(a=>a.label).join(', ')}. Check account type, return history and cost basis for taxable holdings.
   </p>}
   {group&&asset&&<div className="review-config">

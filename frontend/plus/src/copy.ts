@@ -31,6 +31,11 @@ export const COPY={
   byHand:'No return for this period: entered by hand, with no balance from when it began',
   covers:(from:string,to:string)=>`Return covers ${from} to ${to}`,
  },
+ preview:{
+  stock:'Employer stock stress test',
+  losses:(amount:number)=>`Review ${money(amount)} in unrealized losses with no recent purchase flag.`,
+  rental:(name:string,index:string)=>`Keep ${name} or invest the proceeds in ${index}?`,
+ },
  overview:{
   total:'total',
   excludes:(what:string[])=>`Excludes ${what.join(' and ')}.`,

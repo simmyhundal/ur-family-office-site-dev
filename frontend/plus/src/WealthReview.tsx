@@ -1,4 +1,5 @@
 import {withheldNote,returnCoverage,stoppedNote} from './details-model';
+import {isPublicDemo} from './ui/demo';
 import {COPY} from './copy';
 import {Info} from './ui/definitions';
 import {useState,type ReactNode} from 'react';
@@ -102,12 +103,13 @@ type Topic={key:string;label:string;impact:number;urgent?:boolean;context?:boole
 export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navigate(tab:string):void}){
  const [key,setKey]=useState(''),[drop,setDrop]=useState(20);
  const f=familyOf(data);if(!f)return null;
+ const preview=isPublicDemo(data);
  const owner=householdName(f),topics:Topic[]=[];
  const action=(name:string,tab:string)=><button type="button" className="wr-link" onClick={()=>navigate(tab)}>{name} →</button>;
  const stock=f.stock?.filter(x=>shows(f,sel.on,x.p)&&x.value>0).sort((a,b)=>b.value-a.value)[0];
  if(stock){
   const person=f.people.find(p=>p.id===stock.p),base=householdTotal(f,stock.p),loss=stock.value*drop/100;
-  if(base>0)topics.push({key:'stock',label:'Employer stock',owner:person&&!ownIds(f).includes(person.id)?person.sub||person.name:owner,impact:stock.value,
+  if(base>0)topics.push({key:'stock',label:preview?COPY.preview.stock:'Employer stock',owner:person&&!ownIds(f).includes(person.id)?person.sub||person.name:owner,impact:stock.value,
    headline:COPY.overview.stock(drop,stock.name,ownIds(f).includes(stock.p)?'your':(person?.sub||person?.name||owner)+'’s',loss/base),
    action:<><div className="wr-allocation"><i style={{width:Math.min(100,stock.value/base*100)+'%'}}/></div><div className="wr-line"><span>{COPY.overview.exposure(stock.value/base,stock.ticker)} · {money(stock.value)}</span><span>{money(base)} total</span></div><Disclosure title="Review vested shares">{stock.lots.map((l,i)=><div key={i} className="wr-line"><span>{formatDate(l.vested)} · {l.shares} shares</span><b>{money(l.value)}</b></div>)}</Disclosure></>,
    body:<><SliderField label={COPY.overview.stockTest(stock.ticker)} value={drop} min={0} max={60} unit="%" onChange={setDrop}/>
@@ -115,19 +117,20 @@ export function Findings({data,sel,navigate}:{data:ReviewData;sel:Selection;navi
  }
  if(ownOn(f,sel.on)){
   const stale=data.balances?balancesView(data.balances).rows.filter(x=>x.stale):[];
-  if(stale.length)topics.push({key:'updates',label:'Account updates',owner,impact:stale.reduce((n,r)=>n+Math.abs(r.value),0),
+  if(!preview&&stale.length)topics.push({key:'updates',label:'Account updates',owner,impact:stale.reduce((n,r)=>n+Math.abs(r.value),0),
    headline:stale.length===1?'One balance needs an update.':stale.length+' balances need an update.',action:action('Review accounts','details'),
    body:stale.map((r,i)=><div className="wr-line" key={i}><span>{r.label}</span><b>{r.days==null?'Date unknown':r.days+' days old'}</b></div>)});
   const inv=data.tax?.investment,lots=inv?.lots?.filter(l=>l.loss>0)??[],flagged=lots.filter(l=>l.wash||l.washClears);
   const today=data.overview?.as_of||inv?.asof;
   const upcoming=flagged.map(l=>l.washClears).filter((d):d is string=>!!d&&!!today&&d>=today).sort()[0];
   const deadlines=flagged.map(l=>today&&l.washClears&&l.washClears>=today?daysOld(today,l.washClears):null).filter((n):n is number=>n!=null);
+  const unflagged=lots.filter(l=>!flagged.includes(l)).reduce((sum,l)=>sum+l.loss,0);
   if(lots.length)topics.push({key:'tax',label:'Tax losses',owner,impact:lots.reduce((n,l)=>n+l.loss,0),urgent:deadlines.some(n=>n<=7),
-   headline:flagged.length?lots.length===1?'A recent purchase may affect this loss.':flagged.length+' of '+lots.length+' loss lots have recent purchase flags.':'Review '+money(lots.reduce((n,l)=>n+l.loss,0))+' in unrealized losses.',
+   headline:preview&&unflagged>0?COPY.preview.losses(unflagged):flagged.length?lots.length===1?'A recent purchase may affect this loss.':flagged.length+' of '+lots.length+' loss lots have recent purchase flags.':'Review '+money(lots.reduce((n,l)=>n+l.loss,0))+' in unrealized losses.',
    action:action('Explore taxes','tax'),body:<>{lots.length>5&&<p>Largest five of {lots.length} unrealized losses</p>}{lots.slice().sort((a,b)=>b.loss-a.loss).slice(0,5).map(l=><div className="wr-line" key={l.lotId}><span>{l.symbol} {flagged.includes(l)?'· flagged':''}</span><b>{money(-l.loss)}</b></div>)}{upcoming&&<p>Next purchase flag clears {formatDate(upcoming,'day')}.</p>}</>});
  }
  const buy=ownOn(f,sel.on)&&data.whatif?.assets.find(a=>a.buy);
- if(buy)topics.push({key:'buy',label:'First home',owner,context:true,impact:0,headline:'How would buying a first home change your housing costs?',action:action('Compare housing costs','next'),body:<p>Review the home price, rent and how long you plan to stay.</p>});
+ if(!preview&&buy)topics.push({key:'buy',label:'First home',owner,context:true,impact:0,headline:'How would buying a first home change your housing costs?',action:action('Compare housing costs','next'),body:<p>Review the home price, rent and how long you plan to stay.</p>});
  // Urgent flags first, then dollars exposed. Informational topics come last.
  const ordered=topics.sort((a,b)=>Number(!!b.urgent)-Number(!!a.urgent)||Number(!!a.context)-Number(!!b.context)||b.impact-a.impact).slice(0,4);
  const topic=ordered.find(t=>t.key===key)??ordered[0];
